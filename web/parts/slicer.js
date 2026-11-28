@@ -398,6 +398,9 @@ window.akordSync=akordSync;
 const slicerOpen=(open,tylus)=>{
   const body=$('slicerBody'); if(!body)return;
   if(slicerIsOpen()===open)return;
+  /* Suskleidus kortele pele vel turi sukti vaizda - rezimas lieka tik tol, kol
+     sienelės rinkimas yra matomas (SL-face). */
+  if(!open&&window.slicerFaceOff)slicerFaceOff();
   body.style.display=open?'block':'none';
   akordSync(open);
   slicerToggleUI(open);
@@ -443,8 +446,10 @@ const slicerLoadMod=async()=>{
      pultas vis dar prase 3.1.1, tad kiekvienas krovimas eidavo per interneta
      (1,1 MB) ir pazadas veikti be tinklo buvo sulauzytas. */
   /* 3.7.0 - `abort()`: pjaustyma galima tikrai nutraukti (SL-abort), tad grizo
-     raudonas „Stop". Pats variklis (`sla-web`) nepakito - keitesi tik adapteris. */
-  const SV='3.7.0';
+     raudonas „Stop". 3.8.0 - `faceAt`/`faceDownTilt`: guldymas ant pasirinktos
+     sienelės (SL-face). Pats variklis (`sla-web`) nepakito nei karta - keitesi
+     adapteris ir baze. */
+  const SV='3.8.0';
   slicerMod=await loadModule('slicer-wasm-'+SV,SV,
       'https://slibbinas.github.io/TinyMakerWifi/lib/slicer-wasm-'+SV+'.js');
   /* Piliuleje - `slicerMod.VERSION`, t. y. ka atsakė PATS uzsikroves modulis, o ne
@@ -686,6 +691,7 @@ $('slicerFile').addEventListener('change',async e=>{
      niekas nespaude) - tada palaukiam jo cia, o ne tyliai nieko nedarom. */
   if(!slicerMod){await slicerLoadMod(); if(!slicerMod)return;}
   if(slicerBusyStop())return;
+  slicerFaceOff();                 // kitas modelis - kitos sienelės
   slicerHome=true;                 // naujas failas - vaizda pastatom is naujo
   slicerSay('slicerInfo','Reading '+f.name+'…');slicerSay('slicerFit','');
   try{
@@ -932,7 +938,119 @@ const slicerFitFlat=async()=>{
 };
 $('slicerAutoFit').addEventListener('click',()=>{
   if(!slicerRaw)return;
+  slicerFaceOff();
   slicerBusyPaint('Turning the part to fit…',slicerFitFlat);
+});
+
+/* ---- „Place on face": guldymas ant pasirinktos sienelės (SL-face, 1.1) ------
+   Ko truko (V 09-19): automatinis pastatymas renkasi PATS, o rankiniai mygtukai
+   suka tik ketvirciais - tad padeti detale ant konkrecios sienelės (pvz.
+   nuozulnios) nebuvo kaip. Dabar - kaip PrusaSlicer: vedi pele per modeli,
+   uzsidega sienele, ant kurios detale gali stoveti, spusteli - ji ta sienele ir
+   atsistoja.
+   Trys dalys ir kur jos gyvena:
+   · KURI sienele - `faceAt` bazeje: visa plokstuma, o ne gretimi trikampiai, nes
+     detale gali stoveti ant keturiu atskiru kojeliu, ir zmogui reikia matyti visas;
+   · AR ant jos stovetu - ten pat: visas kunas turi likti vienoje plokstumos
+     puseje. Idubos dugnas ar kreivas pavirsius sito nepraeina, tad ir neuzsidega -
+     butent to V ir prase („spausti galima tik ant paryskinamu");
+   · PAPELS ir paryskinimas - 3D tiltelyje (`slicer-3d-bridge.js`), nes ten yra scena.
+   Kampai skaiciuojami ZALIAME modelyje (`triNormal` + `faceDownTilt`), o sienele
+   ieskoma PASTATYTAME: vienas trikampio numeris tinka abiem, nes `place` ir
+   `toSceneMesh` trikampiu tvarkos nekeicia. Taip niekur nebelieka asiu vertimo. */
+let faceOn=false, facePlaced=null;
+const slicerFaceMoka=()=>!!(slicerMod&&slicerMod.faceAt&&slicerMod.faceDownTilt
+                            &&window.gl3dFaceMode);
+const slicerFaceBtn=()=>{const t=$('gl3dTools');
+  return t&&t.querySelector("[data-tool='face']");};
+
+function slicerFaceOff(){
+  if(!faceOn)return;
+  faceOn=false; facePlaced=null; faceKesas=null;
+  if(window.gl3dFaceMode)window.gl3dFaceMode(false,null);
+  const b=slicerFaceBtn(); if(b)b.classList.remove('on');
+}
+/* Pultui (kortele uzdaroma, modelis atimamas perziurai) - jam `faceOn` nematomas. */
+window.slicerFaceOff=slicerFaceOff;
+
+/* Sienelių kesas. `faceAt` pereina VISUS trikampius (300 tukst. modeliui - 10,2 ms,
+   ismatuota stende), o pelė duoda iki 60 judesiu per sekunde: be kešo vedziojimas
+   per detale sunaudotu po pusę sekundes procesoriaus kiekvienai sekundei. Kesas
+   gyvena tik tol, kol ijungtas rezimas - jo pabaigoje modelis vis tiek pasisuka. */
+let faceKesas=null;
+function faceSienele(tri){
+  if(tri<0)return null;
+  if(faceKesas.has(tri))return faceKesas.get(tri);
+  const f=slicerMod.faceAt(facePlaced,tri)||null;
+  faceKesas.set(tri,f);
+  return f;
+}
+
+function slicerFaceHover(tri){
+  if(!faceOn||!facePlaced)return;
+  const f=faceSienele(tri);
+  /* Netinkama sienele NIEKO neuzdega. Tyla cia yra atsakymas: paryskinimas ir
+     reiskia „ant sios galima", tad jo nebuvimas - „ant sios ne". */
+  if(!f||!f.stovi){window.gl3dFaceHi(null);return;}
+  window.gl3dFaceHi(slicerMod.toSceneMesh(slicerMod.faceMesh(facePlaced,f.tris)));
+}
+
+function slicerFaceTake(tri){
+  if(!faceOn||!facePlaced)return;
+  const f=faceSienele(tri);
+  if(!f||!f.stovi){
+    /* Cia zinute BUTINA: paspaudimas yra klausimas, ir i ji reikia atsakyti.
+       Paryskinimo nebuvimas atsako tik tam, kas ji jau pastebejo. */
+    msg(tri<0?'Click on the part itself.'
+             :'The part would not stand on that face - pick one that lights up.',true);
+    return;}
+  const n=slicerMod.triNormal(slicerRaw,tri);
+  if(!n){msg('That face is too small to measure.',true);return;}
+  const tilt=slicerMod.faceDownTilt(n);
+  /* Ketvirciai ir posukis - is naujo: pakrypimas taikomas ZALIAM modeliui, tad
+     senieji ketvirciai butu uzdeti ant jau pasuktos detales. Masteli paliekam -
+     zmogus jo neprase keisti. */
+  const tr=Object.assign(slicerMod.makeTransform(),tilt,{scale:slicerTr.scale});
+  /* Posuki ant plokstes ir istriza talpinima sprendziam taip pat, kaip po
+     Rotfinder pakrypimo (`autoOrientPro`) - viena uodega abiem keliams. */
+  slicerTr=slicerMod.fitOnPlate(slicerRaw,tr).tr;
+  slicerPlaceNote(null,null);          // pastatymas pasikeite - verdiktas nebegalioja
+  /* `false` - NEMAZINAM: zmogus pasirinko puse, ne dydi. Jei po pasukimo netelpa,
+     verdiktas tai pasako ir pasiulo „Fit"; tylus mazinimas butu atsakymas i
+     klausima, kurio niekas neuzdave (`max` rezimas savo darba padaro pats). */
+  slicerSizeNote('Place on face',slicerDydis(false));
+  slicerNuimkNetelpa();
+  slicerHome=true;                     // detale pasisuko - zvilgsnis statomas is naujo
+  slicerFaceOff();
+  slicerRender();
+}
+
+function slicerFaceToggle(){
+  if(faceOn){slicerFaceOff();return;}
+  if(!slicerRaw||!slicerMod)return;
+  if(!slicerFaceMoka()){
+    msg('Place on face needs a newer slicer module - Settings > Update > Slicer module, '
+        +'then reload the page.',true);
+    return;}
+  if(slicerBusyStop())return;
+  /* Vaizde turi stoveti PATS modelis: po pjaustymo ten modelis su atramomis, ir
+     pakeltu padu jis dar ir pakeltas - sienelę paryskintume ne ten, kur ji
+     matoma. Pastatymo irankis rezultata vis tiek panaikina (kaip Flip ar Lay
+     flat), tad perpiesiam is karto, o ne tyliai vidury pasirinkimo. */
+  if(typeof slicerOut!=='undefined'&&slicerOut)slicerRender();
+  facePlaced=slicerMod.place(slicerRaw,slicerTr);
+  faceKesas=new Map();
+  faceOn=true;
+  const b=slicerFaceBtn(); if(b)b.classList.add('on');
+  window.gl3dFaceMode(true,z=>{
+    if(z.ka==='virs')slicerFaceHover(z.tri); else slicerFaceTake(z.tri);});
+  msg('Place on face: move over the part - the faces it can stand on light up. '
+      +'Click one to stand the part on it; drag still turns the view, Esc leaves.');
+}
+/* Esc - toks pat isejimas, kaip antras paspaudimas ant mygtuko. Be jo vienintelis
+   kelias atgal butu rasti ta pati mygtuka, o pele tuo metu vaizdo nebesuka. */
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&faceOn){slicerFaceOff();msg('');}
 });
 /* Kruopstusis kelias (modulis 3.1.0): PAKRYPIMA - kuria puse guldyti - parenka
    tikras PrusaSlicer Rotfinder, sukamas variklio gijoje, o posuki ant plokstes,
@@ -1497,6 +1615,9 @@ $('slicerGo').addEventListener('click',async()=>{
      puslapi). Zr. `slicerPerDidelis`. */
   const perDidelis=slicerPerDidelis();
   if(perDidelis){msg(perDidelis,true);return;}
+  /* Pjaustant sienelės nebesirenkam: juosta uzrakinama, o kryzelis ir uzblokuota
+     pelė ant vaizdo liktu kaboti be jokio irankio (SL-face). */
+  slicerFaceOff();
   const placed=slicerMod.place(slicerRaw,slicerTr);
   const f=slicerMod.fitCheck(slicerMod.bounds(placed).size);
   if(!f.fits){msg('It does not fit yet - turn or scale it first.',true);return;}
@@ -1819,6 +1940,9 @@ const slicerCage=enter=>{
   if(typeof syncCageBtn==='function')syncCageBtn();
 };
 const slicerOwns=v=>{slicerOwnsPreview=v; window.slicerOwnsPreview=v;
+                     /* Drobe ne musu - paryskinta sienele liktu gulėti ant kito
+                        modelio, o pele toje drobeje nebesisuktu (SL-face). */
+                     if(!v&&window.slicerFaceOff)slicerFaceOff();
                      /* Isdidinimo mygtukas klausia TURINIO, o turinys ka tik pasikeite. */
                      if(window.setStageGrowUI)
                        setStageGrowUI(!(typeof statusData!=='undefined'&&statusData&&
@@ -1958,6 +2082,13 @@ const popClose=()=>{
        ikonos dubliavo „Fit by". Ikona lieka tam, kad po rankiniu posukiu ar mastelio
        pastatyma butu galima grazinti vienu paspaudimu - pazymeto radijo mygtuko
        paspaudimas nieko nedaro. */
+    /* SL-face: vienintelis irankis, kuris ne atlieka veiksma, o ijungia rezima -
+       tad ir jungiamas atskirai, pries bendra „paspausk ta pati, ka kortelej". */
+    if(t==='face'){slicerFaceToggle();return;}
+    /* Bet kuris kitas irankis reiskia, kad sienelės rinkimas baigtas: kitaip
+       pasuktum detale, o po kursoriumi paryskinta liktu sienele, kurios ten jau
+       nebera. */
+    slicerFaceOff();
     if(t==='fit'){slicerFitNumatytas();return;}
     const id={flat:'slicerFlat',flip:'slicerFlip',tilt:'slicerRotX',rot:'slicerRotZ'}[t];
     const b=id&&$(id); if(b&&!b.disabled)b.click();

@@ -36,6 +36,14 @@ export const {
   pillarDiscs, braceDiscs, supportMesh,
   /* Posukis ant plokstes ir talpinimas - reikalingas ir `autoOrientPro` viduje. */
   fitOnPlate,
+  /* SL-face: sienele po kursoriumi, jos tinklelis paryskinimui ir kampai, po
+     kuriu ji atsistoja ant ploksces. Ne algoritmas, o geometrija - tad bazeje. */
+  faceAt, faceMesh, faceDownTilt, triNormal,
+  /* Tuscias pastatymas. Adapteris ji turejo tik sau (`BAZE.makeTransform`), tad
+     pulte `slicerMod.makeTransform` buvo `undefined` - ir „Place on face"
+     tinkamai sienelei atsakydavo tyliu TypeError konsoleje, o ne pasukimu.
+     Pagavo stendas, ne kodo perziura. */
+  makeTransform,
 } = BAZE;
 
 /* ------------------------------------------------------------- pastatymas */
