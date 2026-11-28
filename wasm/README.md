@@ -101,6 +101,12 @@ PrusaSlicer tam pačiam puodeliui elgiasi vienodai: su `tree` jo pirmi sluoksnia
    bus visada - jei salų sėja kada nors duos keistą rezultatą, tikrinti pirma čia.
 2. **Vienagijis.** Gijos naršyklėje reikalautų `SharedArrayBuffer` ir COOP/COEP
    antraščių, kurių gh-pages nustatyti negalima. Aukščiau esantis greitis - be jų.
-3. **Licencija.** `libslic3r` yra AGPL-3.0-or-later, tad ir šis modulis yra
+3. **Nutraukimo variklis neturi** - nei `abort`, nei `cancel`. Todėl adapterio
+   `abort()` (nuo 3.7.0) uzmusa pacias gijas (`terminate`) ir pasidaro naujas:
+   kitas darbas prasideda per ~0,15 s, nes WASM jau narsykles podelyje. Kartu
+   atmetami visi laukiantys pazadai (zyme `e.nutraukta`) ir pakeliama karta -
+   be jos nutraukimas tarp dvieju pjaustymo ratu (FIT-real mazinimas) butu
+   tyliai pradejes antra rata. Matuota: `.claude/bench/abort*.html`.
+4. **Licencija.** `libslic3r` yra AGPL-3.0-or-later, tad ir šis modulis yra
    išvestinis kūrinys su ta pačia licencija. `bridge.cpp` - taip pat. Likusi
    projekto dalis (firmware, pultas) lieka MIT ir yra atskirai.

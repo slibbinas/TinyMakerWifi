@@ -95,6 +95,13 @@ function slicerModulisMokaNo(){
   for(let i=0;i<3;i++){if((d[i]||0)!==NO_MODULIS_NUO[i])return (d[i]||0)>NO_MODULIS_NUO[i];}
   return true;
 }
+/* SL-abort: ar siandien uzsikroves modulis moka tikrai nutraukti pjaustyma.
+   Tikrinam PACIA funkcija, ne versijos numeri (kaip „no" virsuje): `abort` yra
+   modulio eksportas, tad jo buvima galima pamatyti, o ne nuspeti. Senam moduliui
+   „Stop" nerodomas visai - mygtukas lieka uzrakintas su suktuku, kaip iki 1.1. */
+function slicerModulisMokaAbort(){
+  return !!(slicerMod&&typeof slicerMod.abort==='function');
+}
 /* Pavadinimas sako REZULTATA, ne greiti (V 09-13): po ROT-par abu budai greiti,
    o skiriasi tuo, ar detale guli plokscia, ar pakreipta del atramu. */
 function slicerFitVardas(budas){
@@ -199,7 +206,12 @@ const slicerStep=()=>{
         ||(e.name==='slicerSupType'&&e.value==='no'&&!slicerModulisMokaNo());
     });
     if(card&&spausdina)card.querySelectorAll('button').forEach(b=>{
-      if(b.id!=='slicerToggle')b.disabled=true;             // akordeonas lieka gyvas
+      if(b.id==='slicerToggle')return;                      // akordeonas lieka gyvas
+      /* Ir „Stop" lieka gyvas, kol pjaustoma: butent pjaustymas ir pakelia
+         `uiBusy`, tad be sios islygos vienintelis mygtukas, kuriuo zmogus gali
+         apsigalvoti, uzsirakintu pats save (SL-abort). */
+      if(b.id==='slicerGo'&&sliceRunning&&slicerModulisMokaAbort())return;
+      b.disabled=true;
     });
     /* „Reset“ yra NUORODA, tad i ejima per input/select/textarea ji nepatenka.
        Ta pati idioma, kaip `slicerDiscardLink` virsuje: klase ant konteinerio,
@@ -430,7 +442,9 @@ const slicerLoadMod=async()=>{
      nebelieka. 08-24 buvo atvirkscias atvejis - kortelej jau gulejo 3.2.0, o
      pultas vis dar prase 3.1.1, tad kiekvienas krovimas eidavo per interneta
      (1,1 MB) ir pazadas veikti be tinklo buvo sulauzytas. */
-  const SV='3.6.2';
+  /* 3.7.0 - `abort()`: pjaustyma galima tikrai nutraukti (SL-abort), tad grizo
+     raudonas „Stop". Pats variklis (`sla-web`) nepakito - keitesi tik adapteris. */
+  const SV='3.7.0';
   slicerMod=await loadModule('slicer-wasm-'+SV,SV,
       'https://slibbinas.github.io/TinyMakerWifi/lib/slicer-wasm-'+SV+'.js');
   /* Piliuleje - `slicerMod.VERSION`, t. y. ka atsakė PATS uzsikroves modulis, o ne
@@ -1434,23 +1448,48 @@ const slicerShowLayer=n=>{
 };
 
 /* Pjaustymas trunka minutemis, o iki 08-17 is jo nebuvo isejimo: mygtukai
-   uzrakinti, ir apsigalvojus liko tik perkrauti puslapi (V klausimas). Modulis
-   nutraukimo nemoka, bet jam to ir nereikia - jis kas kelis sluoksnius kviecia
-   MUSU eigos funkcija, o is jos galima ismesti klaida. Ji niekur viduje nera
-   gaudoma, tad `slice()` nutrūksta ties artimiausiu sluoksniu (paieskoje kas 32,
-   piesime kas 8) ir isnyra cia, apacioje, kaip iprasta klaida. */
-/* „Stop" isimtas (V 08-22). Jis atrodė kaip stabdymas, bet variklio nestabdė:
-   modulis sukasi VIENAME bendrame Web Worker'yje ir nutraukimo neturi (jo kode
-   nera nei abort, nei cancel, nei terminate). Paspaudus tik nustodavom laukti
-   atsakymo, o darbas fone likdavo suktis - ir kitas „Slice" atsistodavo i to
-   paties darbininko EILE, tad juostele stovedavo ties nuliu, kol senasis
-   pasibaigs. Atrodytu kaip pakibimas.
-   Dabar sasaja sako tiesa: pjaustymo metu mygtukas lieka „Slice", uzrakintas ir
-   su suktuku (`btnBusy` - ta pati idioma, kaip „Start" laukiant perziuros).
-   Antro paleidimo neimanoma, ir niekas nemeluoja. Tikras nutraukimas grizs, kai
-   modulis atiduos `abort()` - suplanuota 1.1. */
+   uzrakinti, ir apsigalvojus liko tik perkrauti puslapi (V klausimas).
+   ⚠️ Zenklas eigos funkcijoje (ismesta klaida) cia nebeveiktu: variklis ilgus
+   tarpsnius - paskutini praejima ir .sl1 surinkima - dirba visai be eigos
+   kvietimu, tad „Stopping…" likdavo kabeti iki darbo pabaigos (V 08-20). Todel
+   stabdoma gija, ne ciklas. */
+/* „Stop" GRIZO (SL-abort, 1.1). Trumpa istorija, kad nebutu apsukta atgal:
+   iki 08-22 jis buvo ir MELAVO - paspaudus pultas tik nustodavo laukti atsakymo,
+   o darbas fone likdavo suktis, ir kitas „Slice" atsistodavo to paties darbininko
+   EILEN (juosta stovedavo ties nuliu, kol senasis baigsis - kaip pakibimas).
+   Todel jis buvo isimtas, o mygtukas liko uzrakintas su suktuku.
+   Dabar modulis atiduoda `abort()`, kuris uzmusa pacias gijas ir pasidaro naujas,
+   tad fone nebelieka nieko - ir „Stop" vel gali buti rodomas, jau nemeluojantis.
+   Senam moduliui (be `abort`) viskas lieka kaip buvo: `slicerModulisMokaAbort`. */
 $('slicerGo').addEventListener('click',async()=>{
-  if(sliceRunning)return;                 // uzrakintas, bet sarga pigi
+  if(sliceRunning){
+    /* Tas pats mygtukas, kuris pradejo, ir sustabdo: kito ieskoti nereikia, o
+       eilute lieka dvieju mygtuku plocio. Su senu moduliu cia neatsirandam -
+       mygtukas tada uzrakintas. */
+    if(!slicerModulisMokaAbort())return;
+    slicerMod.abort();
+    /* Numeri keiciam CIA: nutraukto darbo uodega (eigos zinute, kuri jau buvo
+       kelyje) neturi liesti nei vaizdo, nei mygtuku. Del to `finally` iseis
+       anksti, tad spalva ir uzraktus nuimam patys - 08-21 butent to ir pritruko
+       (mygtukas likdavo raudonas su uzrasu „Slice"). */
+    sliceRun++;
+    sliceRunning=false;
+    slicerBusyNow=false;
+    if(typeof syncActionLocks==='function')syncActionLocks();
+    slicerOverlayOff(); slicerWorkUI(false);
+    {const go=$('slicerGo');
+     btnBusy(go,false);
+     go.textContent='Slice'; go.disabled=false; go.classList.remove('danger');}
+    slicerButtons(true);
+    if(window.slicerResRowSync)window.slicerResRowSync();
+    /* Snacko cia nebera (V 08-21): ta pati zinia jau stovi korteleje, o mygtukas
+       grizes i „Slice" - trecias pranesimas apie ta pati tik uzstoja vaizda. */
+    slicerRender();          // vaizde vel modelis, ne eigos uzrasas
+    /* Uzrasas - PO perpiesimo: `slicerRender` per `slicerInvalidate` uzrasytu
+       „Settings changed - slice again to save.", ir sustabdymas atrodytu kaip
+       nustatymu pakeitimas (auditas 08-17). */
+    $('slicerProg').textContent='Slicing stopped. Nothing was changed.';
+    return;}
   if(!slicerRaw||!slicerMod)return;
   if(slicerBusyStop())return;
   /* Dydzio sarga PRIES darba: kitaip vienintelis atsakymas butu „Aborted()"
@@ -1469,8 +1508,13 @@ $('slicerGo').addEventListener('click',async()=>{
      kai zmogus ziuri i rezultata. Kviesti PO `sliceRunning=true`: pries ji
      patikra dar mato `false` (pirmas bandymas 09-03 tuo ir sukluppo). */
   if(window.slicerResRowSync)window.slicerResRowSync();
-  /* Uzrakintas ir su suktuku. Raudono „Stop" cia nebera - zr. komentara virsuje. */
-  btnBusy(go,true);
+  /* Modulis moka nutraukti -> raudonas „Stop", kaip spausdinimo „Stop" (V 08-21:
+     tas pats zodis ir ta pati prasme, tad ir spalva ta pati), ir jis vienintelis
+     gyvas mygtukas. Nemoka -> lieka „Slice", uzrakintas ir su suktuku (`btnBusy`
+     - ta pati idioma, kaip „Start" laukiant perziuros). */
+  const galiStoti=slicerModulisMokaAbort();
+  if(galiStoti){go.textContent='Stop'; go.disabled=false; go.classList.add('danger');}
+  else btnBusy(go,true);
   /* Ir visas pultas uzsirakina, kaip per printerio darba: uzraktai skaito `uiBusy`,
      tad uztenka pakelti zyme ir paprasyti ju persiskaiciuoti dabar pat - apklausa
      tai padarytu tik po dvieju sekundziu (V 08-22). */
@@ -1517,8 +1561,9 @@ $('slicerGo').addEventListener('click',async()=>{
         if(RATO_PRIEZASTIS[etapas]){ratas++;ratoPriezastis=RATO_PRIEZASTIS[etapas];}
         /* `btnBusy` turi 60 s isleidimo voztuva (kad negyva uzklausa nepaliktu
            mygtuko amzinai suktis). Didelis modelis pjaustomas ilgiau, tad zyme
-           gali nukristi vidury darbo - uzdedam atgal. */
-        if(!go.classList.contains('btnBusy'))btnBusy(go,true);
+           gali nukristi vidury darbo - uzdedam atgal. Su „Stop" suktuko nera ir
+           buti negali: mygtukas turi likti paspaudziamas. */
+        if(!galiStoti&&!go.classList.contains('btnBusy'))btnBusy(go,true);
         const f=phase==='scan'?done/total*0.3
                :phase==='draw'?0.3+done/total*0.7
                :done/total;                      // senas modulis - viena faze
@@ -1632,18 +1677,23 @@ $('slicerGo').addEventListener('click',async()=>{
     slicerStep();
     slicerShowLayer(slicerLayerN);
   }catch(e){
-    /* Sustabdymo sakos cia nebeliko kartu su paciu „Stop“ (V 08-22): pjaustymo
-       nutraukti neimanoma, tad kiekviena klaida cia yra tikra klaida. */
+    /* Nutraukimas nera klaida. Modulis `abort()` metu atmeta laukianti pazada su
+       zyme `nutraukta` - kitaip `await slice()` niekada nebegristu ir pultas
+       liktu uzrakintas, bet kelias cia yra tas pats, kaip tikrai klaidai. Todel
+       nei raudono snako, nei „kazkas nutiko": zinute apie sustojima jau parasyta
+       stabdymo sakoje virsuje, ir ji perrasyti butu meluoti antra karta.
+       `sliceRun` tikrinam irgi: taip atpazintume ir nutraukima, kuris ateitu be
+       zymes (senas modulis, kito kelio klaida). */
+    if(e&&(e.nutraukta||sliceRun!==myRun))return;
     prog.textContent=e.message;
     msg(e.message,true);
   }finally{
     clearInterval(tiksi);
-    /* Vėliava nuleidziama PIRMA, dar pries isejima. Siandien sitas kelias
-       nepasiekiamas (antro ejimo neileidzia `if(sliceRunning)return`), bet
-       1.1 ateis tikras `abort()` (zr. komentara ties mygtuku), ir nutrauktas
-       ejimas paliktu `sliceRunning=true` amziams: „Slice“ liktu uzrakintas, o
-       rezultato eilute - amzinai issiskleitusi. Viena eilute dabar, valanda
-       ieskojimo tada (pasiule printerio sesija 09-03). */
+    /* Vėliava nuleidziama PIRMA, dar pries isejima. Nutrauktas ejimas kitaip
+       paliktu `sliceRunning=true` amziams: „Slice“ liktu uzrakintas, o rezultato
+       eilute - amzinai issiskleitusi. Kelias tikras nuo SL-abort (iki tol buvo
+       nepasiekiamas); eilute cia stovi nuo 09-03, kai printerio sesija ji
+       pasiule kaip saugikli butent siam atvejui. */
     sliceRunning=false;
     if(window.slicerResRowSync)window.slicerResRowSync();
     /* Sustabdyto (arba pakeisto nauju) pjaustymo uodega neturi liesti nieko: pultas

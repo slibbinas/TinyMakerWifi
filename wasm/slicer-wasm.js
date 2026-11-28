@@ -203,7 +203,13 @@ export async function autoOrientPro(pos, onProgress, o) {
   const retinam = o && o.maxTrikampiu;
   if (!retinam && pos.length / 9 >= ROT_PAR_NUO) {
     let k = null;
-    try { k = await pastatymasDalimis(pos, onProgress); } catch (e) { k = null; }
+    /* ⚠️ Nutraukima PRALEIDZIAM aukstyn (SL-abort). Visos kitos klaidos cia
+       reiskia „siuo keliu nepavyko, eikim kitu", bet `abort()` reiskia „zmogus
+       apsigalvojo": nuejus i atsargini kelia pastatymas tyliai pradetu nuo
+       nulio ir dar pasidarytu nauja darbininka, t. y. nutraukimas pats gamintu
+       darba, kuri ka tik nutraukem. */
+    try { k = await pastatymasDalimis(pos, onProgress); }
+    catch (e) { if (e && e.nutraukta) throw e; k = null; }
     if (k) {
       const tr = Object.assign(BAZE.makeTransform(), {
         rxDeg: k.rx * 180 / Math.PI,
@@ -228,6 +234,8 @@ export async function autoOrientPro(pos, onProgress, o) {
       [kopija.buffer],
       (z) => { if (onProgress) onProgress(z.proc || 0, 100, z.etapas); });
   } catch (e) {
+    /* Nutraukimas - ne „variklis neatsake" (zr. komentara virsuje). */
+    if (e && e.nutraukta) throw e;
     /* Variklis neatsake - grazinam greitaji atsakyma, o ne klaida: zmogui
        geriau pastatytas modelis nei pranesimas, kad nepavyko. */
     return { ...BAZE.autoOrient(pos), atsargin: String((e && e.message) || e) };
@@ -248,6 +256,28 @@ export async function autoOrientPro(pos, onProgress, o) {
 
 let W = null, kitasId = 1;
 const laukia = new Map();
+
+/* Visi gyvi variklio darbininkai. Reikalingas `abort()`: pjaustymas sukasi
+   viename (`W`), bet pastatymo telkinys (ROT-par) laiko dar iki triju tokiu
+   paciu, ir visi jie atsako per ta pati `laukia` sarasa. */
+const GYVI = new Set();
+
+/* Karta. Nutraukti gijos NEPAKANKA: `slice()` yra kelio ejimu grandine (po
+   pirmo rato gali eiti antras - sumazintas arba pakeltas - ir tik tada .sl1
+   isskleidimas bei kaukes). Jei `abort()` pataiko tarp dvieju ratu, pazadu
+   sarase tuo metu nera NIEKO, tad antras ratas tyliai pasidarytu nauja
+   darbininka ir pjaustytu toliau - butent tai, ko zmogus ka tik atsisake.
+   Kiekvienas `slice()` pasiima karta pradzioje ir tikrina ja pries kiekviena
+   tolesni zingsni. */
+let KARTA = 0;
+
+/** Ar sis darbas dar aktualus; jei ne - baigiam taip pat, kaip per `abort()`. */
+function patikrinkKarta(mano) {
+  if (mano === KARTA) return;
+  const e = new Error('slicing aborted');
+  e.nutraukta = true;
+  throw e;
+}
 
 /* Kur gyvena sis modulis - is ten imami ir darbininkas bei WASM variklis.
    ⚠️ NE `BAZE`: tas vardas jau uzimtas importo virsuje (`slicer-core.js`), ir
@@ -279,6 +309,7 @@ function naujasDarbininkas() {
   const url = URL.createObjectURL(new Blob([uzkrovejas], { type: 'text/javascript' }));
   const w = new Worker(url);
   URL.revokeObjectURL(url);
+  GYVI.add(w);
   w.onmessage = (ev) => {
     const z = ev.data || {};
     const p = laukia.get(z.id);
@@ -294,6 +325,52 @@ function naujasDarbininkas() {
 function darbininkas() {
   if (!W) W = naujasDarbininkas();
   return W;
+}
+
+/**
+ * SL-abort: tikras nutraukimas.
+ *
+ * Variklis jokio „stop" nemoka: jis skaiciuoja WASM viduje ir valdymo
+ * negrazina, kol nebaigia etapo (ismatuota: 9,9 s tylos 700 tukst. trikampiu
+ * modeliui). Vienintelis budas tikrai sustoti - uzmusti pacia gija, o po jos
+ * pasidaryti nauja.
+ *
+ * Kodel to reikejo. Iki 1.1 pultas galejo tik nustoti laukti atsakymo, o darbas
+ * fone likdavo suktis: kitas „Slice" atsistodavo to paties darbininko EILEN ir
+ * juosta stovedavo ties nuliu, kol senasis baigsis - atrodydavo kaip pakibimas.
+ * Butent del to „Stop" 08-22 ir buvo isimtas.
+ *
+ * Uzmusam VISUS, ne tik `W`: telkinio darbininkas ir toliau maltu varikli, o
+ * telefone tai jaustusi. `GYVI` kaip tik tam ir yra.
+ *
+ * Laukiantys pazadai privalo baigtis, kitaip `await slice()` niekada
+ * nebegristu ir pultas liktu uzrakintas. Zyme `e.nutraukta` leidzia
+ * kviecianciam atskirti nutraukima nuo tikros klaidos.
+ *
+ * Greitosios pastatymo gijos (`WG`) neliecia: ten grynas JS be variklio, ji
+ * turi savo laukiancius (`laukiaG`), ir jos niekas nestabdo - „Stop" mygtuko
+ * prie guldymo nera.
+ *
+ * ⚠️ Kaina: naujas darbininkas is naujo uzkrauna WASM varikli, tad pirmas
+ * darbas po nutraukimo prasideda ne akimirksniu. Ismatuota stende - zr.
+ * `.claude/bench/abort.html`.
+ *
+ * @returns kiek darbininku uzmuse (0 - nebuvo ko nutraukti)
+ */
+export function abort() {
+  KARTA++;
+  const kiek = GYVI.size;
+  for (const w of GYVI) { try { w.terminate(); } catch (e) {} }
+  GYVI.clear();
+  W = null;
+  TELKINYS = null;
+  for (const p of laukia.values()) {
+    const e = new Error('slicing aborted');
+    e.nutraukta = true;
+    p.blogai(e);
+  }
+  laukia.clear();
+  return kiek;
 }
 
 function paklauskKa(w, zinute, perduoti, eiga) {
@@ -365,6 +442,13 @@ function reikiamasMastelis(pedsakas) {
  */
 export async function slice(pos, opts, onProgress) {
   const o = opts || {};
+  /* Sio darbo karta - zr. `patikrinkKarta`. Antras ratas (`_karta`) paveldi
+     PIRMOJO: jei nutraukta pirmo rato metu, antrasis nebeturi teises prasideti.
+     Savos kartos pasiemimas butu tyli skyle - stendas ja ir pagavo: „Stop" ties
+     etapu „per didelis - pjaunam is naujo" nutraukdavo pirma rata, o antrasis
+     gimdavo jau su nauja karta ir pjaustydavo iki galo
+     (`.claude/bench/abort-tarp-ratu.html`). */
+  const mano = (o._karta !== undefined) ? o._karta : KARTA;
   const medis = o.supportType === 'tree' || o.tree === true;
   /* SL-nosup (V 09-19): „no" - nei atramu, nei rafto; modelis pjaustomas, koks yra. */
   const beAtramu = o.supportType === 'no';
@@ -398,6 +482,10 @@ export async function slice(pos, opts, onProgress) {
                  galutine < 0.78 ? 'scan' : 'draw', z.etapas);
     });
 
+  /* Nutraukta, kol variklis skaiciavo? Tada viskas, kas toliau - antras ratas ir
+     24 MB perziuros isskleidimas pulto gijoje - butu darbas niekam. */
+  patikrinkKarta(mano);
+
   /* FIT-real: ar tilpo, sprendziam CIA - kai atramos ir padas jau pastatyti, o
      ne is anksto, is blogiausio atvejo. Jei pedsakas isleida uz ploksces,
      perpjaunam sumazinta TIEK, kiek realiai truko, ir pasakom kodel. Antro rato
@@ -430,7 +518,12 @@ export async function slice(pos, opts, onProgress) {
       if (onProgress) onProgress(0, 1000, 'scan', 'per didelis - pjaunam is naujo');
       const maz = new Float32Array(pos.length);
       for (let i = 0; i < pos.length; i++) maz[i] = pos[i] * mastelis;
-      const antras = await slice(maz, Object.assign({}, o, { _fitAntras: true }), onProgress);
+      /* Zmogus galejo paspausti „Stop" kaip tik dabar - ir tai ne teorija:
+         nutraukimas dazniausiai ateina BUTENT is eigos kvietimo, o paskutinis
+         ju buvo viena eilute auksciau. */
+      patikrinkKarta(mano);
+      const antras = await slice(maz,
+        Object.assign({}, o, { _fitAntras: true, _karta: mano }), onProgress);
       const proc = Math.round((1 - mastelis) * 1000) / 10;
       /* Ar antras ejimas TIKRAI tilpo. Mastelis skaiciuotas taip, tarsi pedsakas
          mazetu proporcingai, bet atramos peda (1,5 mm) ir pado apvadas (1,6 mm)
