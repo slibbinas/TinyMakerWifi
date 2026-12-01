@@ -116,3 +116,121 @@
 
   // Sliceris pakeite tinkleli uz musu nugaros - kitas piesimas privalo persistatyti.
   window.key3dReset=()=>{key3d='';framedFor='';};
+
+  /* ---- „Place on face" durys (SL-face) --------------------------------------
+     Pultui reikia dvieju dalyku, kuriu is savo failo neprisieks: KURIS trikampis
+     yra po kursoriumi ir kaip paryskinti rasta sienele. Abu gyvena cia, nes cia
+     yra ir scena, ir `T`.
+     Trikampio NUMERIS (ne normale) - samoningai: scenos tinklelis yra tie patys
+     trikampiai ta pacia tvarka, tik kitomis asimis (`toSceneMesh`), tad pultas
+     normalę susiskaiciuoja ZALIAME modelyje ir asiu vertimo niekur nebelieka. */
+  let hiMesh=null, faceOn=false, faceCb=null, faceTri=-1, faceFrom=null, faceRay=null;
+  /* Kadro koalescencijos busena - prie kitu, o ne prie savo klausytojo: `gl3dFaceMode`
+     ja irgi nuleidzia, o kintamasis, deklaruotas uz ji faile, butu trapus. */
+  let faceKadras=0, facePaskutinis=null;
+
+  window.gl3dFacePick=(cx,cy)=>{
+    if(!ren||!cam||!mesh)return null;
+    const el=ren.domElement,r=el.getBoundingClientRect();
+    if(!r.width||!r.height)return null;
+    /* Savas raycaster'is, nors zymejimo irankis sale turi savo: jo busena
+       nustatoma kiekvieno kvietimo metu, tad dalintis butu saugu, bet du irankiai
+       viename objekte yra kaip tik tas bendrinimas, kuris veliau virsta klaida. */
+    if(!faceRay)faceRay=new T.Raycaster();
+    faceRay.setFromCamera(new T.Vector2(((cx-r.left)/r.width)*2-1,
+                                        -(((cy-r.top)/r.height)*2-1)),cam);
+    /* TIK modelis: atramu dar nera (pastatymas vyksta pries pjaustyma), o padas,
+       narvas ir plokste nera daikto sienelės. */
+    const hits=faceRay.intersectObject(mesh,false);
+    if(!hits.length||hits[0].faceIndex===undefined)return null;
+    return {tri:hits[0].faceIndex};
+  };
+
+  /* Paryskinimas. `null` nuima. Pozicijos - SCENOS koordinatemis (pultas verčia
+     pats per `toSceneMesh`), tad cia nieko neperskaiciuojam. */
+  window.gl3dFaceHi=positions=>{
+    if(!ren||!scene)return false;
+    if(hiMesh){scene.remove(hiMesh);hiMesh.geometry.dispose();
+               hiMesh.material.dispose();hiMesh=null;}
+    if(positions&&positions.length){
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.BufferAttribute(positions,3));
+      hiMesh=new T.Mesh(geo,new T.MeshBasicMaterial({color:0x3ddc84,transparent:true,
+        opacity:.62,side:T.DoubleSide,depthWrite:false,
+        /* Sienele guli TIKSLIAI ant modelio pavirsiaus, tad be poslinkio ji
+           mirgetu (z-fight) - su kameros judesiu issijungdama ir isijungdama. */
+        polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+      scene.add(hiMesh);
+    }
+    if(scene&&cam)ren.render(scene,cam);
+    return true;
+  };
+
+  /* Rezimas. Vaizdas SUKASI kaip visada - velkimas lieka velkimu, o sienelę renka
+     tik bakstelejimas (judesys ≤6 px). Pirmas bandymas buvo kitoks: `pointerdown`
+     stabdydavo orbita, kaip zymejimo irankyje. Stendas parode, kodel taip negalima -
+     ant kronsteino is tos kameros puses buvo matomos TIK sienelės, ant kuriu stoveti
+     negalima, o pasukti vaizdo nebuvo kaip: zmogus uzstringa rezime, kuriame
+     nieko negali pasirinkti.
+     Klausom `host` su `capture`: orbitos klausytojai sedi ant pacios drobes, tad
+     tevo gaudymo fazeje mes esam pirmi - tiek, kad nuspresti, ar sis paspaudimas
+     yra pasirinkimas. */
+  window.gl3dFaceMode=(on,cb)=>{
+    faceOn=!!on; faceCb=on?cb:null; faceTri=-1; faceFrom=null;
+    /* Suplanuotas kadras isjungus butu paskutinis sauvalės gurkšnis: jis dar
+       kviestu jau nuimta atgalini kvietima. */
+    if(faceKadras){cancelAnimationFrame(faceKadras);faceKadras=0;}
+    facePaskutinis=null;
+    host.style.cursor=faceOn?'crosshair':'';
+    if(!faceOn)window.gl3dFaceHi(null);
+    return true;
+  };
+
+  /* Pelė duoda iki 60 judesiu per sekunde, o vienas pataikymas i 300 tukst.
+     trikampiu modeli kainuoja ir raycast'a, ir sienelės paieska - tad per kadra
+     darom ne daugiau vieno. Be sito eilė auga greiciau, nei spejam skaiciuoti, ir
+     paryskinimas pradeda veluoti nuo kursoriaus. */
+  host.addEventListener('pointermove',e=>{
+    if(!faceOn||!faceCb)return;
+    if(e.target.closest('button,input,a,#gl3dPop,#gl3dLayer'))return;
+    facePaskutinis={x:e.clientX,y:e.clientY};
+    if(faceKadras)return;
+    faceKadras=requestAnimationFrame(()=>{
+      faceKadras=0;
+      if(!faceOn||!faceCb||!facePaskutinis)return;
+      const h=window.gl3dFacePick(facePaskutinis.x,facePaskutinis.y);
+      const tri=h?h.tri:-1;
+      if(tri===faceTri)return;            // tas pats trikampis - nera ko skaiciuoti
+      faceTri=tri;
+      faceCb({ka:'virs',tri:tri});
+    });
+  },true);
+  /* Pele isejo is vaizdo - paryskinimas nuimamas. Kitaip uzsidegusi sienele
+     liktu sviesti tol, kol pele grizta, ir atrodytu kaip jau padarytas
+     pasirinkimas. */
+  host.addEventListener('pointerleave',()=>{
+    if(!faceOn||!faceCb)return;
+    if(faceTri===-1)return;
+    faceTri=-1;
+    faceCb({ka:'virs',tri:-1});
+  },true);
+  host.addEventListener('pointerdown',e=>{
+    if(!faceOn||!faceCb)return;
+    if(e.target.closest('button,input,a,#gl3dPop,#gl3dLayer'))return;
+    /* ⚠️ Jokio `stopPropagation`: orbitai paspaudimas PRIVALO ateiti, kitaip
+       vaizdo nebeapsuksi (zr. komentara prie `gl3dFaceMode`). Mes tik
+       uzsirasom, kur pirstas nusileido. */
+    faceFrom={x:e.clientX,y:e.clientY};
+  },true);
+  host.addEventListener('pointerup',e=>{
+    if(!faceOn||!faceCb||!faceFrom)return;
+    const nuo=faceFrom; faceFrom=null;
+    /* Velkimas - vaizdo sukimas, ne pasirinkimas: toks judesys reiskia „norejau
+       pasukti", o ne „noriu si pavirsiu". Tada ir orbita paliekam ramybeje. */
+    if(Math.abs(e.clientX-nuo.x)+Math.abs(e.clientY-nuo.y)>6)return;
+    /* O bakstelejimas yra MUSU: stabdom ji, kad orbitos uodega nepalaikytu jo
+       mikroskopiniu posukiu. */
+    e.stopPropagation();e.preventDefault();
+    const h=window.gl3dFacePick(e.clientX,e.clientY);
+    faceCb({ka:'imk',tri:h?h.tri:-1});
+  },true);
