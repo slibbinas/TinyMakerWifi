@@ -216,6 +216,10 @@
   },true);
   host.addEventListener('pointerdown',e=>{
     if(!faceOn||!faceCb)return;
+    /* Renkasi tik kairys mygtukas arba VIENAS pirstas: desinys stumia vaizda, o
+       antras pirstas reiskia stumima ar artinima - tada ir pirmojo bakstelejimas
+       nebegalioja. */
+    if(!e.isPrimary||e.button!==0){faceFrom=null;return;}
     if(e.target.closest('button,input,a,#gl3dPop,#gl3dLayer'))return;
     /* ⚠️ Jokio `stopPropagation`: orbitai paspaudimas PRIVALO ateiti, kitaip
        vaizdo nebeapsuksi (zr. komentara prie `gl3dFaceMode`). Mes tik
@@ -226,11 +230,13 @@
     if(!faceOn||!faceCb||!faceFrom)return;
     const nuo=faceFrom; faceFrom=null;
     /* Velkimas - vaizdo sukimas, ne pasirinkimas: toks judesys reiskia „norejau
-       pasukti", o ne „noriu si pavirsiu". Tada ir orbita paliekam ramybeje. */
+       pasukti", o ne „noriu si pavirsiu". */
     if(Math.abs(e.clientX-nuo.x)+Math.abs(e.clientY-nuo.y)>6)return;
-    /* O bakstelejimas yra MUSU: stabdom ji, kad orbitos uodega nepalaikytu jo
-       mikroskopiniu posukiu. */
-    e.stopPropagation();e.preventDefault();
+    /* ⚠️ Ir cia jokio `stopPropagation`: orbita nuspaudima jau uzsirase, tad be
+       `pointerup` ji liktu ta pirsta laikyti nuspausta - vaizdas suktusi paskui
+       pele be mygtuko, o telefone vienas pirstas stumtu, uzuot sukes (3.8.1). */
     const h=window.gl3dFacePick(e.clientX,e.clientY);
     faceCb({ka:'imk',tri:h?h.tri:-1});
   },true);
+  /* Narsykle gesta atsieme (slinkimas, skambutis) - pasirinkimo nebera. */
+  host.addEventListener('pointercancel',()=>{faceFrom=null;},true);
