@@ -327,6 +327,23 @@ function naujasDarbininkas() {
     if (z.tipas === 'klaida') p.blogai(new Error(z.tekstas));
     else p.gerai(z);
   };
+  /* Darbininkas neuzsikrove (nutruko rysys, sugedo kortele) arba nuluzo: zinutes is
+     jo nebebus, tad be sito laukiantis kvietimas kabotu iki puslapio perkrovimo.
+     Telkini nuimam visa - kitas kvietimas susikurs nauja ir bandys is naujo. */
+  w.onerror = (ev) => {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (!GYVI.has(w)) return;
+    const mires = (TELKINYS && TELKINYS.includes(w)) ? TELKINYS.slice() : [w];
+    for (const d of mires) { try { d.terminate(); } catch (e) {} GYVI.delete(d); }
+    if (mires.includes(W)) W = null;
+    if (TELKINYS && TELKINYS.some(d => mires.includes(d))) TELKINYS = null;
+    for (const [id, p] of [...laukia]) {
+      if (!mires.includes(p.w)) continue;
+      laukia.delete(id);
+      p.blogai(new Error('The slicer engine could not be loaded. '
+                         + 'Check the connection and try again.'));
+    }
+  };
   return w;
 }
 
@@ -384,7 +401,7 @@ export function abort() {
 function paklauskKa(w, zinute, perduoti, eiga) {
   const id = kitasId++;
   return new Promise((gerai, blogai) => {
-    laukia.set(id, { gerai, blogai, eiga });
+    laukia.set(id, { gerai, blogai, eiga, w });
     w.postMessage({ ...zinute, id }, perduoti || []);
   });
 }

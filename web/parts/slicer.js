@@ -228,7 +228,7 @@ const slicerStep=()=>{
      supjaustyta: rezultatas tyliai issimeta, o zmogus to neprase - jis tiesiog
      paspaude ta, kas buvo ekrane (V 08-19). Grazina „Discard". */
   {const tools=$('gl3dTools');
-   if(tools)['fit','flat','flip','tilt','rot','scale'].forEach(k=>{
+   if(tools)['fit','flat','flip','face','tilt','rot','scale'].forEach(k=>{
      const b=tools.querySelector("[data-tool='"+k+"']");
      if(b)b.style.display=sliced?'none':'';});
    /* Abi grupes - per vidury, tad jos negali stoveti ant tos pacios eilutes: formos
@@ -447,9 +447,10 @@ const slicerLoadMod=async()=>{
      (1,1 MB) ir pazadas veikti be tinklo buvo sulauzytas. */
   /* 3.7.0 - `abort()`: pjaustyma galima tikrai nutraukti (SL-abort), tad grizo
      raudonas „Stop". 3.8.0 - `faceAt`/`faceDownTilt`: guldymas ant pasirinktos
-     sienelės (SL-face). Pats variklis (`sla-web`) nepakito nei karta - keitesi
+     sienelės (SL-face). 3.8.1 - neuzsikroves darbininkas atsako klaida, o ne
+     tyla. Pats variklis (`sla-web`) nepakito nei karta - keitesi
      adapteris ir baze. */
-  const SV='3.8.0';
+  const SV='3.8.1';
   slicerMod=await loadModule('slicer-wasm-'+SV,SV,
       'https://slibbinas.github.io/TinyMakerWifi/lib/slicer-wasm-'+SV+'.js');
   /* Piliuleje - `slicerMod.VERSION`, t. y. ka atsakė PATS uzsikroves modulis, o ne
@@ -1810,16 +1811,15 @@ $('slicerGo').addEventListener('click',async()=>{
     msg(e.message,true);
   }finally{
     clearInterval(tiksi);
-    /* Vėliava nuleidziama PIRMA, dar pries isejima. Nutrauktas ejimas kitaip
-       paliktu `sliceRunning=true` amziams: „Slice“ liktu uzrakintas, o rezultato
-       eilute - amzinai issiskleitusi. Kelias tikras nuo SL-abort (iki tol buvo
-       nepasiekiamas); eilute cia stovi nuo 09-03, kai printerio sesija ji
-       pasiule kaip saugikli butent siam atvejui. */
+    /* Sustabdyto (arba pakeisto nauju) pjaustymo uodega neturi liesti nieko, ir
+       VELIAVOS taip pat: pultas jau grizes i darbine busena, o gal jau pjausto
+       kita - nuleidus `sliceRunning` cia, dirbantis naujas pjaustymas atrodytu
+       nedirbantis ir jo „Stop“ paleistu dar viena (3.8.1). Amziams pakelta ji
+       nelieka: numeri keicia tik „Stop“, kuris ja nuleidzia pats, ir naujas
+       pjaustymas, kuriam ji ir priklauso. */
+    if(sliceRun!==myRun)return;
     sliceRunning=false;
     if(window.slicerResRowSync)window.slicerResRowSync();
-    /* Sustabdyto (arba pakeisto nauju) pjaustymo uodega neturi liesti nieko: pultas
-       jau grizes i darbine busena, o gal jau pjausto kita. */
-    if(sliceRun!==myRun)return;
     slicerOverlayOff();
     slicerWorkUI(false);
     btnBusy(go,false);
