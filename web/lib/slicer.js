@@ -349,6 +349,111 @@ export function fitOnPlate(pos, trBase, score = 0) {
   return best;
 }
 
+/* --------------------------------------------------- place on face (SL-face) */
+
+/* Kiek nuokrypio dar laikom „ta pacia sienele", mm. STL virsunes suapvalintos iki
+   ~1e-6, bet CAD'as ta pacia plokscia sienele daznai sudeda is trikampiu, kuriu
+   normales skiriasi dalimis laipsnio - tad imam toleranciją, ne lygybe. */
+const SIEN_PLOK_MM = 0.05;
+/* Normaliu kampas, laipsniais. 2° - is matavimo: puodelio dugnas (54 trikampiai)
+   susirenka visas, o nuozulnus sonas i ji nebeieina. */
+const SIEN_KAMPAS = 2.0;
+
+/** Trikampio normale (vienetine). Reikalinga ir pulte: sienelės kampai
+ *  skaiciuojami ZALIAME modelyje, o jo normales niekas kitas neduoda. */
+export function triNormal(pos, t) {
+  const i = t * 9;
+  const ax = pos[i + 3] - pos[i], ay = pos[i + 4] - pos[i + 1], az = pos[i + 5] - pos[i + 2];
+  const bx = pos[i + 6] - pos[i], by = pos[i + 7] - pos[i + 1], bz = pos[i + 8] - pos[i + 2];
+  let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+  const L = Math.hypot(nx, ny, nz);
+  if (!L) return null;                      // isgimes trikampis
+  return [nx / L, ny / L, nz / L];
+}
+
+/**
+ * Sienele po kursoriumi: visa plokstuma, kuriai priklauso spusteltas trikampis.
+ *
+ * Kodel visa plokstuma, o ne gretimi trikampiai: detale gali stoveti ant keturiu
+ * atskiru kojeliu, ir jos visos yra TAME paciame lygyje. Zmogui reikia matyti, kad
+ * stoves ant visu keturiu, o ne ant tos vienos, kuria rodo pele.
+ *
+ * `stovi` atsako, ar ant sios sienceles detale apskritai gali stoveti: visas kunas
+ * turi likti vienoje plokstumos puseje (tada ji yra isgaubto apvalkalo sienele).
+ * Idubos dugnas ar kreivas pavirsius sio patikrinimo nepraeina - ant ju detale
+ * atsistotu kybeti ore.
+ *
+ * @param pos trikampiai (9 skaiciai vienam) - TOKIE, kokiais rodomi (po `place`)
+ * @param tri trikampio numeris (`faceIndex` is raycast'o)
+ * @returns { n, tris, plotas, stovi, giliausia } arba null
+ */
+export function faceAt(pos, tri) {
+  const n = triNormal(pos, tri);
+  if (!n) return null;
+  const i0 = tri * 9;
+  const d = n[0] * pos[i0] + n[1] * pos[i0 + 1] + n[2] * pos[i0 + 2];
+  const kampoRiba = Math.cos(SIEN_KAMPAS * Math.PI / 180);
+
+  /* Vienas ejimas per visus trikampius: ir sienele surenkam, ir giliausia tasku
+     nuokrypi uz plokstumos ismatuojam (jo reikia `stovi`). */
+  const tris = [];
+  let plotas = 0, uz = 0;
+  const viso = pos.length / 9;
+  for (let t = 0; t < viso; t++) {
+    const b = t * 9;
+    for (let v = 0; v < 3; v++) {
+      const h = n[0] * pos[b + v * 3] + n[1] * pos[b + v * 3 + 1] + n[2] * pos[b + v * 3 + 2] - d;
+      if (h > uz) uz = h;
+    }
+    const m = triNormal(pos, t);
+    if (!m) continue;
+    if (m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < kampoRiba) continue;
+    /* Ta pati kryptis dar nereiskia tos pacios plokstumos: kubo priesinga sienele
+       turi normalę -n, o gretima pakopa - ta pacia n, tik kitame lygyje. */
+    let sava = true;
+    for (let v = 0; v < 3; v++) {
+      const h = n[0] * pos[b + v * 3] + n[1] * pos[b + v * 3 + 1] + n[2] * pos[b + v * 3 + 2] - d;
+      if (Math.abs(h) > SIEN_PLOK_MM) { sava = false; break; }
+    }
+    if (!sava) continue;
+    tris.push(t);
+    const ax = pos[b + 3] - pos[b], ay = pos[b + 4] - pos[b + 1], az = pos[b + 5] - pos[b + 2];
+    const bx = pos[b + 6] - pos[b], by = pos[b + 7] - pos[b + 1], bz = pos[b + 8] - pos[b + 2];
+    plotas += Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / 2;
+  }
+  return { n, tris, plotas, stovi: uz <= SIEN_PLOK_MM, giliausia: uz };
+}
+
+/** Sienleles trikampiai atskiru tinkleliu - paryskinimui scenoje. */
+export function faceMesh(pos, tris) {
+  const out = new Float32Array(tris.length * 9);
+  for (let k = 0; k < tris.length; k++) {
+    const b = tris[k] * 9;
+    for (let j = 0; j < 9; j++) out[k * 9 + j] = pos[b + j];
+  }
+  return out;
+}
+
+/**
+ * Kampai, po kuriu si normale atsistoja ZEMYN (i plokste).
+ *
+ * Isvesta is `place()` tvarkos (pirma X, paskui Y) ir patikrinta skaiciais:
+ * pritaikius grazintus kampus, normale tampa (0, 0, -1) iki 1e-6
+ * (`.claude/bench/face.html`).
+ *
+ * @param n normale ZALIAME modelyje (ta pati, kuria rodo `faceAt`, jei `pos` neverstas)
+ * @returns { rxDeg, ryDeg }
+ */
+export function faceDownTilt(n) {
+  const L = Math.hypot(n[0], n[1], n[2]) || 1;
+  /* Zemyn turi atsistoti PATI normale, tad verciam priesinga vektoriu i virsu:
+     taip ta pati formule duoda abu atsakymus be atskiru atveju. */
+  const mx = -n[0] / L, my = -n[1] / L, mz = -n[2] / L;
+  const tx = Math.atan2(my, mz);
+  const ty = Math.atan2(-mx, Math.hypot(my, mz));
+  return { rxDeg: tx * 180 / Math.PI, ryDeg: ty * 180 / Math.PI };
+}
+
 /* ------------------------------------------------------------------- mesh */
 
 /** Plate-space positions -> what the dashboard's scene expects. */
