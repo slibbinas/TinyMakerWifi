@@ -146,7 +146,7 @@ def card(r, archived=False):
                 meta=meta)
 
 MEM = os.path.join(os.path.expanduser("~"), ".claude", "projects",
-                   "C--Users-SViktoras-Documents-PlatformIO-Projects-TinyMakerWiFi", "memory")
+                   "C--Users-SViktoras-Documents-TinyOwl-ESP32-TinyMakerWiFi", "memory")
 LOCAL = os.path.join(HERE, "local")
 PLANAI = [
     ("planas.html", "Planas (vidinis)",

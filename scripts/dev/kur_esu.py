@@ -292,7 +292,7 @@ def main():
             mark = " <-- cia" if line.startswith(root.replace("/", "\\")) or root in line.replace("\\", "/") else ""
             say("    %s%s" % (line, mark))
         say("")
-    say("  Curing gyvena ATSKIROJE repo: Documents/PlatformIO/Projects/TinyMakerCuring")
+    say("  Curing gyvena ATSKIROJE repo: Documents/TinyOwl/ESP32/TinyMakerCuring")
     say("")
 
 
