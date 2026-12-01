@@ -18,7 +18,7 @@
       "sritis": "Printeris",
       "priesdelis": "prnt/",
       "saka": "main",
-      "katalogas": "Documents/PlatformIO/Projects/TinyMakerWiFi",
+      "katalogas": "Documents/TinyOwl/ESP32/TinyMakerWiFi",
       "repo": "TinyMakerWifi",
       "uz_ka": "firmware, pultas, dokumentacija, leidyba",
       "pastaba": "2026-09-12: 0.17 isleista (0.17.0 ir 0.17.1 beta kanale), tad integracines sakos nebereikia - namu saka yra main. Funkciniai darbai daromi prnt/* sakose ir merginami i main; leidyba kertama TIK is main. Artimiausia laukiama laida - 0.17.2 (0.17.x linija), 0.18 neplanuojama. Sena 0.17/slicer-merge palikta gulėti: jos turinys visas main viduje, bet ant jos tebestovi V pagrindinis medis"
@@ -45,7 +45,7 @@
       "sritis": "Curing stotele",
       "priesdelis": "cure/",
       "saka": "main",
-      "katalogas": "Documents/PlatformIO/Projects/TinyMakerCuring",
+      "katalogas": "Documents/TinyOwl/ESP32/TinyMakerCuring",
       "repo": "TinyMakerCuring",
       "uz_ka": "plovimo ir kietinimo moduliukas (ESP32 + sava plokste)",
       "pastaba": "ATSKIRA PRIVATI repo, ne sio repo saka. Su 0.17 nesusijusi"
