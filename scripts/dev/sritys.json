@@ -12,7 +12,7 @@
     "Sesijos ANTRASTE (TinyMakerPrint, TinyMakerSlicer) adresu NEVEIKIA - gyva adresa",
     "imti TIK is ListAgents pirmos eilutes. Ismatuota 2026-09-12."
   ],
-  "_atnaujinta": "2026-09-12",
+  "_atnaujinta": "2026-12-03",
   "sritys": [
     {
       "sritis": "Printeris",
@@ -36,7 +36,7 @@
       "sritis": "Connect Live",
       "priesdelis": "cliv/",
       "saka": "cliv/gateway",
-      "katalogas": "(nuolatinio nera - debesu sesijos)",
+      "katalogas": "Documents/TinyOwl/ESP32/TinyMakerCliv",
       "repo": "TinyMakerWifi",
       "uz_ka": "spausdintuvo matymas ir valdymas is interneto",
       "pastaba": "iki 2026-08-23 vadinosi feature/connect-live (issue 114); pervadinta per API ir PR 111 uzsidare, tesinys PR 117 - saka su atviru PR pervadinti TIK narsykleje. NE tas pats, kas TinyMaker Connect - tas yra Briano serveris modeliu dalijimuisi"
