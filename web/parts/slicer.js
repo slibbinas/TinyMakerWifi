@@ -1104,6 +1104,7 @@ const slicerFitSupports=async(ikelimas)=>{
       if(ikelimas){
         slicerSizeNote(slicerFitVardas('flat'),slicerDydis(false));
         slicerNuimkNetelpa();
+        slicerHome=true;               // dydis pasikeite - kadras statomas is naujo
         slicerRender();
       }
       return;
