@@ -1098,8 +1098,14 @@ const slicerFitSupports=async(ikelimas)=>{
       /* Variklis neatsake - paliekam, kas buvo, ir pasakom: tyliai grizti prie
          greitojo butu apgaule, nes zmogus praso butent sito. */
       msg('The engine did not answer - the position is unchanged.',true);
-      /* Ikeliant dydzio eilute rasoma tik po sio pastatymo - be jos liktu tuscia. */
-      if(ikelimas)slicerSizeNote(slicerFitVardas('flat'),slicerDydis(false));
+      /* Ikeliant dydzio eilute rasoma tik po sio pastatymo - be jos liktu tuscia.
+         SIZE max cia keicia masteli, tad vaizdas ir matmenys perpiesiami, kaip
+         sekmes kelyje - kitaip rodytu sena dydi, o pjaustytu nauja (auditas, 3.8.2). */
+      if(ikelimas){
+        slicerSizeNote(slicerFitVardas('flat'),slicerDydis(false));
+        slicerNuimkNetelpa();
+        slicerRender();
+      }
       return;
     }
     slicerTr.scale=s0;
