@@ -402,6 +402,10 @@ self.onmessage = async function (ev) {
       self.postMessage({ tipas: 'atsakymas', id: z.id, dalys: dalys }, perduoti);
     }
   } catch (e) {
-    self.postMessage({ tipas: 'klaida', id: z.id, tekstas: String((e && e.message) || e) });
+    /* `M` tuscias - vadinasi, nepasikrove pats variklis (`paruostas` atmestas). Jis
+       atmestas liks visam sio darbininko gyvenimui, tad pasakom adapteriui, kad
+       mus išmestu: kitas kvietimas susikurs nauja ir bandys is naujo. */
+    self.postMessage({ tipas: 'klaida', id: z.id, tekstas: String((e && e.message) || e),
+                       mires: !M });
   }
 };

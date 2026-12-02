@@ -448,9 +448,10 @@ const slicerLoadMod=async()=>{
   /* 3.7.0 - `abort()`: pjaustyma galima tikrai nutraukti (SL-abort), tad grizo
      raudonas „Stop". 3.8.0 - `faceAt`/`faceDownTilt`: guldymas ant pasirinktos
      sienelės (SL-face). 3.8.1 - neuzsikroves darbininkas atsako klaida, o ne
-     tyla. Pats variklis (`sla-web`) nepakito nei karta - keitesi
+     tyla. 3.8.2 - ir nepasikroves pats variklis (`.wasm`) nebelieka iki
+     perkrovimo. Pats variklis (`sla-web`) nepakito nei karta - keitesi
      adapteris ir baze. */
-  const SV='3.8.1';
+  const SV='3.8.2';
   slicerMod=await loadModule('slicer-wasm-'+SV,SV,
       'https://slibbinas.github.io/TinyMakerWifi/lib/slicer-wasm-'+SV+'.js');
   /* Piliuleje - `slicerMod.VERSION`, t. y. ka atsakė PATS uzsikroves modulis, o ne
@@ -1087,11 +1088,18 @@ const slicerFitSupports=async(ikelimas)=>{
            nesako, ar liko sekunde, ar dvylika (V 08-20). */
         slicerPaint(FIT_PRO_UZRASAS+(f!==null?' '+Math.round(f*100)+'%':''),f);
       });
+      /* Modulis variklio klaidos nemeta: jis grazina greitojo pastatymo atsakyma su
+         `atsargin`. Tai tas pats „variklis neatsake", tad ir kelias tas pats, kaip
+         zemiau - kitaip „Fit for supports" tyliai pastatytu ne taip, kaip prasyta
+         (pakartotinis auditas, 3.8.2). */
+      if(r.atsargin)throw new Error(r.atsargin);
       slicerTr=r.tr; pro=slicerTelpa(r.tr);
     }catch(e){
       /* Variklis neatsake - paliekam, kas buvo, ir pasakom: tyliai grizti prie
          greitojo butu apgaule, nes zmogus praso butent sito. */
       msg('The engine did not answer - the position is unchanged.',true);
+      /* Ikeliant dydzio eilute rasoma tik po sio pastatymo - be jos liktu tuscia. */
+      if(ikelimas)slicerSizeNote(slicerFitVardas('flat'),slicerDydis(false));
       return;
     }
     slicerTr.scale=s0;

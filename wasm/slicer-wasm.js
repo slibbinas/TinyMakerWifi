@@ -322,6 +322,8 @@ function naujasDarbininkas() {
     const z = ev.data || {};
     const p = laukia.get(z.id);
     if (z.tipas === 'eiga') { if (p && p.eiga) p.eiga(z); return; }
+    /* Variklis siame darbininke nepasikrove ir nebepasikraus. */
+    if (z.tipas === 'klaida' && z.mires) { numirk(w); return; }
     if (!p) return;
     laukia.delete(z.id);
     if (z.tipas === 'klaida') p.blogai(new Error(z.tekstas));
@@ -332,19 +334,25 @@ function naujasDarbininkas() {
      Telkini nuimam visa - kitas kvietimas susikurs nauja ir bandys is naujo. */
   w.onerror = (ev) => {
     if (ev && ev.preventDefault) ev.preventDefault();
-    if (!GYVI.has(w)) return;
-    const mires = (TELKINYS && TELKINYS.includes(w)) ? TELKINYS.slice() : [w];
-    for (const d of mires) { try { d.terminate(); } catch (e) {} GYVI.delete(d); }
-    if (mires.includes(W)) W = null;
-    if (TELKINYS && TELKINYS.some(d => mires.includes(d))) TELKINYS = null;
-    for (const [id, p] of [...laukia]) {
-      if (!mires.includes(p.w)) continue;
-      laukia.delete(id);
-      p.blogai(new Error('The slicer engine could not be loaded. '
-                         + 'Check the connection and try again.'));
-    }
+    numirk(w);
   };
   return w;
+}
+
+/* Darbininkas nebetinka: neuzsikrove pats, jame nepasikrove variklis arba jis
+   nuluzo. Laukiantys kvietimai baigiami klaida, o ne tyla. */
+function numirk(w) {
+  if (!GYVI.has(w)) return;
+  const mires = (TELKINYS && TELKINYS.includes(w)) ? TELKINYS.slice() : [w];
+  for (const d of mires) { try { d.terminate(); } catch (e) {} GYVI.delete(d); }
+  if (mires.includes(W)) W = null;
+  if (TELKINYS && TELKINYS.some(d => mires.includes(d))) TELKINYS = null;
+  for (const [id, p] of [...laukia]) {
+    if (!mires.includes(p.w)) continue;
+    laukia.delete(id);
+    p.blogai(new Error('The slicer engine could not be loaded. '
+                       + 'Check the connection and try again.'));
+  }
 }
 
 function darbininkas() {
