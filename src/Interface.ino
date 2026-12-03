@@ -2259,7 +2259,7 @@ void screen213(){
       gfx2->fillRoundRect(82, 51, 67, 18, 2,  0x879F);
       gfx2->setCursor(100, 64);
       gfx2->println("OK :(");
-      while(digitalRead(buttonOK) == HIGH);
+      waitHomingErrorDismiss();
       homingAborted = true;
       screen21();      
       break;      
@@ -3784,4 +3784,25 @@ void screen3111decrease(){
     }    
   }
   screen = 3111;
+}
+
+// Homing error box: wait for OK or Back, but at most 30 s in total. The old bare spin
+// on OK never returned, so the printer stayed stuck until somebody pressed OK
+// (issue #311, reported by AKharytonchyk). The dashboard and OTA are still not served
+// during these 30 s; they come back once the wait ends.
+// A button already held when the box appears must not dismiss it unseen, and the
+// dismissing press must not leak into the next screen (a held OK there would walk the
+// leveling menu straight back into homing) - so wait for release on both sides.
+void waitHomingErrorDismiss() {
+  unsigned long dismissStart = millis();
+  bool wasHeld = false;
+  while ((digitalRead(buttonOK) == LOW || digitalRead(buttonBack) == LOW)
+         && millis() - dismissStart < 30000UL) { wasHeld = true; delay(10); }
+  if (wasHeld) delay(50);   // let the released contact settle, or its bounce dismisses the box
+  while (millis() - dismissStart < 30000UL) {
+    if (digitalRead(buttonOK) == LOW || digitalRead(buttonBack) == LOW) break;
+    delay(10);
+  }
+  while ((digitalRead(buttonOK) == LOW || digitalRead(buttonBack) == LOW)
+         && millis() - dismissStart < 30000UL) delay(10);
 }
