@@ -8,7 +8,7 @@ atskiruose failuose po `web/parts/`, o pulte ju vietoje stovi zyme:
     <!--#include parts/slicer-card.html-->     (HTML kontekste)
     /*#include parts/slicer.css*/              (CSS/JS kontekste)
 
-Zyme pakeiciama failo turiniu PAZODZIUI - jokiu tarpu, jokiu naujos eilutes
+Gabalas pats gali tureti viena zyme (du lygiai, ne daugiau). Zyme pakeiciama failo turiniu PAZODZIUI - jokiu tarpu, jokiu naujos eilutes
 taisykliu. Todel sulipdytas rezultatas yra baitas i baita toks pat, koks buvo
 vientisas failas, ir tai galima IRODYTI (zr. --check).
 
@@ -52,10 +52,12 @@ def assemble(proj):
         return _read(path)
 
     out = MARKER.sub(sub, src)
+    # Du lygiai, ne daugiau: 3D vaizdas (`parts/view3d.js`) pats laiko slicerio tilteli
+    # (`parts/slicer-3d-bridge.js`), nes tiltelis naudoja vaizdo vidinius kintamuosius.
+    # Trecias lygis nepalaikomas tycia - kad butu akivaizdu, kas is kur ateina.
+    out = MARKER.sub(sub, out)
     if missing:
         raise SystemExit('[assemble_dashboard] truksta gabalu: ' + ', '.join(missing))
-    # Igneztas #include igneztame gabale - nepalaikoma tycia: viena lygis, kad
-    # butu akivaizdu, kas is kur ateina.
     left = MARKER.search(out)
     if left:
         raise SystemExit('[assemble_dashboard] gabale liko #include: ' + left.group(0))
