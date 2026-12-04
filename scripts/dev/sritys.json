@@ -12,7 +12,7 @@
     "Sesijos ANTRASTE (TinyMakerPrint, TinyMakerSlicer) adresu NEVEIKIA - gyva adresa",
     "imti TIK is ListAgents pirmos eilutes. Ismatuota 2026-09-12."
   ],
-  "_atnaujinta": "2026-12-03",
+  "_atnaujinta": "2026-12-05",
   "sritys": [
     {
       "sritis": "Printeris",
@@ -29,7 +29,7 @@
       "saka": "slcr/1.0-dev",
       "katalogas": "C:/PIO-build/exp2-wt",
       "repo": "TinyMakerWifi",
-      "uz_ka": "narsykles pjaustykle, WASM modulis",
+      "uz_ka": "narsykles pjaustykle, WASM modulis, visas 3D vaizdas (web/parts/view3d.js, nuo 2026-12-05)",
       "pastaba": "2026-09-12 sakos suvienytos: dirbama nuo main atsakotoje slcr/1.0-dev. Senoji slcr/dev ir laboratorija slcr/lab archyvuotos zymese archive/slcr-dev-2026-09-11 ir archive/slcr-lab-2026-09-11; ju sakos istrintos"
     },
     {
