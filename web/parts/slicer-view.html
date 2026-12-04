@@ -11,6 +11,9 @@
           <button data-tool='flip' title='Flip over'>&#8645;</button>
           <button data-tool='tilt' title='Tilt 90 - falls forward'>&#8635;</button>
           <button data-tool='rot'  title='Rotate 90 - spins on the plate'>&#10227;</button>
+          <!-- SL-rotate: bet koks kampas, ne tik ketvirciai (V 2026-12-04). Atidaro ta pati
+               langeli virs juostos, kaip Scale. -->
+          <button data-tool='angle' title='Angle - turn the part by any angle'><svg viewBox='0 0 16 16' width='16' height='16' fill='none' stroke='currentColor' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><path d='M2.5 13.5h11'/><path d='M2.5 13.5 11 4'/><path d='M7.2 13.5a4.7 4.7 0 0 0-1.4-3.3'/></svg></button>
           <button data-tool='scale'  title='Scale - make the part bigger or smaller'>%</button>
         </div>
         <!-- Nustatymai popup'e virs juostos: reikalingi retai, tad korteleje
@@ -20,6 +23,12 @@
             <input id='popScaleRange' type='range' min='10' max='300' value='100'>
             <input id='popScalePct' type='number' min='10' max='300' step='1'><span>%</span>
             <input id='popScaleMm' type='number' min='1' max='68' step='0.1'><span>mm</span>
+          </div>
+          <div id='gl3dPopAngle' class='popRow' style='display:none'>
+            <span>X&deg;</span><input id='popAngX' type='number' step='1' title='Tilt around X, degrees'>
+            <span>Y&deg;</span><input id='popAngY' type='number' step='1' title='Tilt around Y, degrees'>
+            <span>Z&deg;</span><input id='popAngZ' type='number' step='1' title='Turn on the plate, degrees'>
+            <button id='popAngCorner' type='button' title='On a corner - stand the part on a corner, its body diagonal upright'>Corner</button>
           </div>
           <button id='popDone' title='Done'>&#10003;</button>
         </div>

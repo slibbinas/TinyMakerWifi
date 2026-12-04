@@ -228,7 +228,7 @@ const slicerStep=()=>{
      supjaustyta: rezultatas tyliai issimeta, o zmogus to neprase - jis tiesiog
      paspaude ta, kas buvo ekrane (V 08-19). Grazina „Discard". */
   {const tools=$('gl3dTools');
-   if(tools)['fit','flat','flip','face','tilt','rot','scale'].forEach(k=>{
+   if(tools)['fit','flat','flip','face','tilt','rot','angle','scale'].forEach(k=>{
      const b=tools.querySelector("[data-tool='"+k+"']");
      if(b)b.style.display=sliced?'none':'';});
    /* Abi grupes - per vidury, tad jos negali stoveti ant tos pacios eilutes: formos
@@ -2087,10 +2087,16 @@ const popClose=()=>{
     const kur=e.target&&e.target.closest&&e.target.closest('[data-tool]');
     const t=kur&&kur.dataset.tool; if(!t)return;
     e.stopPropagation();
-    if(t==='scale'){
+    /* Scale ir Angle - tas pats langelis virs juostos, tik kita jo eilute. Kol jis
+       atidarytas, juosta paslepta, tad perjungti tarp ju galima tik uzdarius. */
+    if(t==='scale'||t==='angle'){
       const p=$('gl3dPop'); if(!p)return;
-      if(p.style.display!=='none')popClose();
-      else{p.style.display='flex';popRow(false);}
+      if(p.style.display!=='none'){popClose();return;}
+      if(t==='angle')slicerFaceOff();
+      $('gl3dPopScale').style.display=t==='scale'?'':'none';
+      $('gl3dPopAngle').style.display=t==='angle'?'':'none';
+      if(t==='angle')slicerAngleFill();
+      p.style.display='flex';popRow(false);
       return;
     }
     /* Viena „Fit" ikona (V 09-15): perjungikliai jau perstato modeli iskart, tad dvi
@@ -2111,6 +2117,73 @@ const popClose=()=>{
   const pd=document.getElementById('popDone');
   if(pd)pd.addEventListener('click',e=>{e.stopPropagation();popClose();});
 }
+/* ---- SL-rotate: bet koks kampas (V 2026-12-04) -------------------------------
+   Ko truko: pastatymas ir „Place on face" visada paguldo detale ant plokstumos, o
+   rankiniai mygtukai suka tik ketvirciais - kubo ant virsunes pastatyti nebuvo kaip,
+   ir dervu testu modelius teko sukti kita programa.
+   Laukeliai rodo DABARTINE padeti kaip tris posukius nuo failo padeties: pirma X,
+   tada Y, tada Z (apie vertikale). Ivedus kampus jie virsta lygiai tokia transformacija
+   (`rxDeg`, `ryDeg`, `rzDeg`, be ketvirciu), tad atidarius langeli ir nieko nekeitus
+   detale nepajuda (zr. apvalinima zemiau).
+   Padeti skaiciuojam PACIU `place()`: per ji perleidziam koordinaciu asis ir skaitom,
+   kur jos atsidure - taip langelis negali nesutapti su tuo, kas pjaustoma. */
+const ANG_DEG=180/Math.PI;
+function slicerAngleNow(){
+  const m=slicerMod.place(new Float32Array([0,0,0, 1,0,0, 0,1,0, 0,0,1]),
+                          Object.assign({},slicerTr,{scale:1}));
+  /* `place()` dar pastumia, kad gulėtu ant plokstes - asis gaunam atimdami pradzia. */
+  const asis=i=>[m[3*i+3]-m[0],m[3*i+4]-m[1],m[3*i+5]-m[2]];
+  const ex=asis(0),ey=asis(1),ez=asis(2);
+  /* M = Rz(c)·Ry(b)·Rx(a) - ta pati tvarka, kuria `place()` taiko rxDeg, ryDeg, rzDeg. */
+  const s=Math.max(-1,Math.min(1,-ex[2]));
+  const b=Math.asin(s);
+  let a,c;
+  if(Math.abs(s)<0.99999){a=Math.atan2(ey[2],ez[2]);c=Math.atan2(ex[1],ex[0]);}
+  else{a=0;c=Math.atan2(-ey[0],ey[1]);}   // statmenai - X ir Z sutampa, viska atiduodam Z
+  /* Simtosios laipsnio: atidarius ir patvirtinus nieko nekeitus, 10 mm detale pasislenka
+     maziau nei per mikrona (desimtosios duodavo ~5 mikronus). */
+  const r=v=>{const x=Math.round(v*ANG_DEG*100)/100;return x===0?0:x;};   // be „-0"
+  return {a:r(a),b:r(b),c:r(c)};
+}
+function slicerAngleFill(){
+  if(!slicerRaw||!slicerMod)return;
+  const k=slicerAngleNow();
+  $('popAngX').value=k.a; $('popAngY').value=k.b; $('popAngZ').value=k.c;
+  /* „On a corner" naudoja modulio `faceDownTilt` (nuo 3.8.0); su senesniu tiesiog
+     neveikia, o laukeliai veikia su bet kuriuo. */
+  $('popAngCorner').disabled=!slicerMod.faceDownTilt;
+}
+const angNorm=v=>{v=Number(v); if(!isFinite(v))v=0; v=((v+180)%360+360)%360-180; return v===-180?180:v;};
+/* Po pasukimo - ta pati uodega, kaip po „Place on face": verdiktas apie pastatyma
+   nebegalioja, dydzio eilute perrasoma, netelpancio zyme nuimama. Ant plokstes
+   NEsukam (`fitOnPlate`): Z kampa ka tik ivede pats zmogus. */
+function slicerAngleDone(vardas){
+  slicerPlaceNote(null,null);
+  slicerSizeNote(vardas,slicerDydis(false));
+  slicerNuimkNetelpa();
+  slicerRender();
+  slicerAngleFill();
+}
+function slicerAngleApply(){
+  if(!slicerRaw||!slicerMod||slicerBusyStop())return;
+  slicerTr=Object.assign(slicerMod.makeTransform(),{
+    rxDeg:angNorm($('popAngX').value),ryDeg:angNorm($('popAngY').value),
+    rzDeg:angNorm($('popAngZ').value),scale:slicerTr.scale});
+  slicerAngleDone('Angle');
+}
+['popAngX','popAngY','popAngZ'].forEach(id=>$(id).addEventListener('change',slicerAngleApply));
+/* Ant virsunes: kubo kuno istrizaine (failo asimis [1,1,1]) - vertikaliai, kampas
+   zemyn. Kampus duoda tas pats `faceDownTilt`, kaip „Place on face", o posuki ant
+   plokstes cia jau renkasi `fitOnPlate`: zmogus prase „ant kampo", ne konkretaus Z. */
+$('popAngCorner').addEventListener('click',e=>{
+  e.stopPropagation();
+  if(!slicerRaw||!slicerMod||!slicerMod.faceDownTilt||slicerBusyStop())return;
+  const tilt=slicerMod.faceDownTilt([1,1,1]);
+  slicerTr=slicerMod.fitOnPlate(slicerRaw,
+    Object.assign(slicerMod.makeTransform(),tilt,{scale:slicerTr.scale})).tr;
+  slicerHome=true;                     // detale pasisuko - zvilgsnis statomas is naujo
+  slicerAngleDone('On a corner');
+});
 /* Popup'ai NIEKO neskaiciuoja patys - tik persiuncia i esamus laukus. */
 /* Apatine riba - 0,1 %, ne 10 %: plokste 40,8 x 30,6 mm, tad zaislo dydzio STL
    (o tokiu internete pilna) telpa tik ties keliais procentais, ir sena riba
