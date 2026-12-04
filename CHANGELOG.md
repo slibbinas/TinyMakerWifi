@@ -13,6 +13,23 @@ the upstream TinyMaker3D firmware is `1.0.2`. Format follows
 Credits: features are by **Viktoras Šidlauskas ([@slibbinas](https://github.com/slibbinas))**
 unless noted. Community contributors are tagged inline.
 
+## [1.0.5] - 2026-12-04
+
+- **Slicing can be stopped.** While the dashboard slicer is cutting a model, the button turns
+  into a red Stop. It ends the work at once, nothing keeps running in the background, and you
+  can slice again straight away.
+- **Place on face.** A new tool in the 3D view: move the mouse over the part and every flat
+  face it can stand on lights up; click one and the part stands on it. On a phone, tap the face
+  with one finger; two fingers still pan and zoom. The view still turns by dragging, Esc leaves
+  the tool.
+- **Slicer fixes.** When the slicer engine cannot be loaded (no connection, card trouble), the
+  dashboard now says so instead of waiting forever, and tries again on the next action without
+  a page reload.
+- **A homing error no longer freezes the printer.** When the Z axis never reached the endstop,
+  the error box waited for OK forever and the dashboard and wireless updates stopped answering
+  with it. Now OK or Back closes it, and after 30 s it closes by itself (#311, reported with the
+  fix by [@AKharytonchyk](https://github.com/AKharytonchyk)).
+
 ## [1.0.4] - 2026-11-11
 
 - **Crash reports say how long the printer had been running.** A watchdog reset leaves no
