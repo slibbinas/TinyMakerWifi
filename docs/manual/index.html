@@ -259,26 +259,28 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
   <p>This one-time step is done over USB. <b>After it, every future update is wireless</b> (see <a href="#update">Updating the firmware</a>). If your printer already runs TinyMakerWifi, skip this section.</p>
 
   <h3>Method 1 - the web flasher (recommended)</h3>
-  <p><a href="https://connect.tinymakerwifi.com/flash.php"><b>connect.tinymakerwifi.com/flash.php</b></a> flashes the latest release straight from your browser - nothing to download or install:</p>
+  <p><a href="https://flash.tinyowllabs.com/tinymakerwifi"><b>flash.tinyowllabs.com/tinymakerwifi</b></a> installs the firmware straight from your browser - nothing to download or install. It can also back up the printer’s whole flash first and put that backup back later:</p>
   <div class="note">🌐 <b>Use Chrome or Edge.</b> Web (USB) flashing needs the Web&nbsp;Serial API - Firefox and Safari don’t support it.</div>
   <ol class="steps">
     <li>Connect the printer to your computer via USB.</li>
     <li>Open the web flasher in <b>Chrome or Edge</b> (they support Web Serial; Firefox and Safari don’t).</li>
     <li>Click <b>Connect</b> and pick the printer’s serial port. Unsure which one it is? Unplug and replug the USB cable and watch which entry appears.</li>
-    <li>Flash - the tool fetches the latest release by itself. Power-cycle the printer when it finishes.</li>
+    <li>Optional but wise: <b>Back up</b> - saves the printer’s current flash to your computer, so you can return to it with <b>Restore</b>.</li>
+    <li><b>Install</b> - pick <b>Stable</b> (or <b>Beta</b>) and the tool fetches that release by itself. The printer restarts when it finishes.</li>
   </ol>
   <div class="note">🔌 <b>Windows doesn’t see the printer?</b> Install the CH340 USB driver (<code>CH341SER.EXE</code>, in the repo’s <code>Driver</code> folder), then try again.</div>
+  <p>The earlier flasher, <a href="https://connect.tinymakerwifi.com/flash.php">connect.tinymakerwifi.com/flash.php</a> (contributed by Brian Karmelk), still works as an alternative.</p>
 
-  <h3 id="install-timeout">Flashing fails with “ERROR: Timeout”</h3>
-  <p>If the flasher connects, downloads the firmware and then dies partway through <b>Writing firmware-full.bin</b>, the transfer speed is almost always the culprit - not the browser. Work down this list:</p>
+  <h3 id="install-timeout">Flashing fails partway (“Timeout”)</h3>
+  <p>If the flasher connects and then dies partway through writing, the transfer speed is almost always the culprit - not the browser. Work down this list:</p>
   <ol class="steps">
-    <li><b>Lower the baud rate.</b> The <b>Baud rate</b> dropdown on the flasher page defaults to <code>921600</code>. Set it to <code>115200</code> and flash again. It takes a few minutes instead of about half a minute, but it copes far better with marginal cables and USB-serial chips.</li>
+    <li><b>Connect again.</b> After a failed try the flasher uses a slower speed on the next <b>Connect</b>. It takes a few minutes instead of about half a minute, but it copes far better with marginal cables and USB-serial chips.</li>
     <li><b>Swap the USB cable.</b> Charge-only cables, and cables with thin data lines, are the second most common cause. Use a short, known-good data cable.</li>
     <li><b>Plug straight into the computer</b> - not through a hub, dock, monitor or keyboard port.</li>
     <li><b>Update the CH340 driver</b> (see the note above) - an old Windows-bundled driver produces exactly this symptom.</li>
     <li><b>Several ports in the picker?</b> Unplug the printer, reopen the port picker, plug it back in, and choose the entry that appears.</li>
   </ol>
-  <div class="note">💬 Still stuck after all five? Open an <a href="https://github.com/slibbinas/TinyMakerWifi/issues">issue</a> with the flasher log and the baud rate you used.</div>
+  <div class="note">💬 Still stuck after all five? Open an <a href="https://github.com/slibbinas/TinyMakerWifi/issues">issue</a> with the flasher log (<b>Details → Copy log</b>).</div>
 
   <h3>Method 2 - already running TinyMakerWifi?</h3>
   <p>Then you don’t need USB at all: update over WiFi from <b>System → Update</b> on the printer, or from the dashboard’s <b>Settings → Update</b> - see <a href="#update">Updating the firmware</a>.</p>
@@ -886,8 +888,8 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
   <h3>How do I clean the resin VAT?</h3>
   <p>When changing resin or storing the printer, pour the resin back through a <b>paint filter</b> into its bottle, then wipe the VAT with IPA and a soft <b>paper towel</b> - never anything hard: the clear <b>FEP film</b> on the bottom scratches easily. Held to the light the FEP should be clear, with no cured skin or cloudiness stuck to it; gently <b>flexing</b> the VAT pops leftover cured bits loose so you can peel them off by hand, not with a scraper.</p>
 
-  <h3>The web flasher stops with “ERROR: Timeout”</h3>
-  <p>Almost always the transfer speed, not the browser: set the flasher’s <b>Baud rate</b> to <code>115200</code> and flash again. Cable, hub and driver checks are in <a href="#install-timeout">Installing the firmware</a>.</p>
+  <h3>The web flasher stops partway (“Timeout”)</h3>
+  <p>Almost always the transfer speed, not the browser: click <b>Connect</b> again - the next try uses a slower speed - and flash again. Cable, hub and driver checks are in <a href="#install-timeout">Installing the firmware</a>.</p>
 
   <h3>The printer says the model is too wide</h3>
   <p>The model was sliced for a different printer: its layers are wider than the TinyMaker’s 320 px screen. The printer refuses it before starting - on its screen and in the dashboard - instead of printing garbage. Re-slice it with the TinyMaker profile (PrusaSlicer) or in the dashboard’s built-in slicer.</p>
@@ -895,7 +897,7 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
   <h3>A firmware update failed</h3>
   <p>The dual OTA partition keeps the previous firmware, so the printer should still boot. Try again from System → Update, or upload a <code>firmware.bin</code> from the dashboard’s Settings → Update.</p>
   <p>If the printer says <b>Update refused - bad signature</b>, the version you picked did not match its release signature - nothing was installed and the current firmware keeps running. On 0.18 or newer, <b>“Version check failed”</b> means the printer could not fetch the update list or could not verify it; check the printer’s internet connection and try again later. If either persists, download <code>firmware.bin</code> from the <a href="https://github.com/slibbinas/TinyMakerWifi/releases">Releases page</a> and use <b>Choose &amp; flash&hellip;</b>.</p>
-  <p>A printer on firmware <b>older than 0.18</b> that is stuck on <b>“Version check failed”</b> (in some regions GitHub serves a certificate that older firmware rejects) needs one update by hand: Settings → Update → <b>Choose &amp; flash&hellip;</b> with the firmware from the <a href="https://github.com/slibbinas/TinyMakerWifi/releases">Releases page</a>, or the browser flasher over USB. After that one step it checks our own signature instead, and updates on its own again.</p>
+  <p>A printer on firmware <b>older than 0.18</b> that is stuck on <b>“Version check failed”</b> (in some regions GitHub serves a certificate that older firmware rejects) needs one update by hand: Settings → Update → <b>Choose &amp; flash&hellip;</b> with the firmware from the <a href="https://github.com/slibbinas/TinyMakerWifi/releases">Releases page</a>, or the <a href="https://flash.tinyowllabs.com/tinymakerwifi">web flasher</a> over USB. After that one step it checks our own signature instead, and updates on its own again.</p>
 
   <h3>How do I keep my settings through a USB reflash?</h3>
   <p>Before flashing: dashboard → Settings → <b>Backup to SD</b>. After the reflash the printer finds the backup on the SD card and offers to restore it on first boot. Only WiFi needs to be set up again.</p>
