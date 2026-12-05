@@ -133,17 +133,22 @@ Arduino-style: all `.ino` files in `src/` are concatenated into one translation 
 
 Pultas gzip'inamas ir įdedamas į flash'ą. Nuo 0.17 **slicerio dalys gyvena
 `web/parts/`** (`slicer.css`, `slicer-view.html`, `slicer-card.html`,
-`slicer.js`, `slicer-3d-bridge.js`), o pulte jų vietoje stovi žymė
+`slicer.js`, `slicer-3d-bridge.js`), nuo 2026-12-05 ten pat ir **visas 3D vaizdas**
+(`view3d.js`: three.js krovimas, kamera, sukimas, pjūvis, dangtis; jo viduje -
+slicerio tiltelis), o pulte jų vietoje stovi žymė
 `<!--#include parts/…-->` (CSS/JS kontekste - `/*#include …*/`).
 [scripts/assemble_dashboard.py](scripts/assemble_dashboard.py) sulipdo juos
 **build metu**; naršyklė gauna vieną failą kaip anksčiau, flash'ui kaina nulinė.
 
 **Kodėl:** prie projekto dirba dvi sesijos - viena prie printerio, kita prie
 slicerio - ir abi rašė į tą patį failą iš skirtingų šakų. Riba dabar tokia:
-printerio pusė valdo `dashboard.html` ir firmware, slicerio pusė - `web/parts/*`
-ir `wasm/` (variklio šaltinis). Kelios vietos, kur sliceris tikrai lenda į pulto vidų
-(3D vaizdo perdanga, `applyStatus` kabliukai), lieka pulte kaip pavieniai
-iškvietimai; jas keičia printerio pusė.
+printerio pusė valdo `dashboard.html` ir firmware, **slicerio ir 3D pusė** -
+`web/parts/*` (sliceris ir visas 3D vaizdas: slicerio, SD modelio peržiūros ir
+spausdinimo eigos 3D) ir `wasm/` (variklio šaltinis). Kelios vietos, kur jie tikrai
+lenda į pulto vidų (`applyStatus` kabliukai, 3D mygtukų rankenos klasikiniame skripte,
+defektų žymėjimas), lieka pulte kaip pavieniai iškvietimai; jas keičia printerio pusė.
+Riba perkelta V 2026-12-05: 3D vaizdas ir sliceris naudoja tas pačias funkcijas,
+tad jų pakeitimai nebelenda į svetimą failą.
 
 **Liejimas: prie printerio eina TIK printerio sesija (V 2026-09-06).** Slicerio
 sesija daro pakeitimą, įrašo, išstumia ir perduoda - o kompiliuoja, praeina vartus
@@ -241,7 +246,7 @@ ne atviras klausimas - kad V atsakytų vienu žodžiu, o ne aiškintų:
 > | Sritis | Ką ji dirba | Kur |
 > |---|---|---|
 > | **Printeris** | firmware, pultas, docs, leidyba | `prnt/`, pagrindinis katalogas |
-> | **Sliceris** | naršyklės pjaustyklė, WASM modulis | `slcr/`, `C:/PIO-build/exp2-wt` |
+> | **Sliceris ir 3D** | naršyklės pjaustyklė, WASM modulis, visas 3D vaizdas | `slcr/`, `C:/PIO-build/exp2-wt` |
 > | **Connect Live** | spausdintuvo valdymas iš interneto | `cliv/`, PR #111 |
 > | **Curing** | plovimo/kietinimo moduliukas | `cure/`, atskira repo `TinyMakerCuring` |
 
