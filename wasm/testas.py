@@ -50,8 +50,14 @@ MODELIAI = [
 ]
 
 
+# Nuo 3.9.0 (SL-3.2) musu variklis sviesos po dervos riba nebesiuncia, o PrusaSlicer
+# etalonas ja siuncia. Todel skaiciuojam tai, ka derva tikrai sukietina - taskus nuo
+# ribos - abiejuose failuose vienodai. Turi sutapti su `DERVOS_RIBA` bridge.cpp.
+DERVOS_RIBA = 144
+
+
 def png_pikseliai(z, vardas):
-    """Kiek nenuliniu pikseliu PNG'e (be isorines bibliotekos)."""
+    """Kiek pikseliu PNG'e sviecia ne silpniau uz dervos riba (be isorines bibliotekos)."""
     d = z.read(vardas)
     pos, w, h, idat = 8, 0, 0, b''
     while pos < len(d):
@@ -86,7 +92,7 @@ def png_pikseliai(z, vardas):
                 pa, pb, pc = abs(p - a), abs(p - prev[i]), abs(p - c)
                 pr = a if (pa <= pb and pa <= pc) else (prev[i] if pb <= pc else c)
                 line[i] = (line[i] + pr) & 255
-        n += sum(1 for v in line if v)
+        n += sum(1 for v in line if v >= DERVOS_RIBA)
         prev = line
     return n
 

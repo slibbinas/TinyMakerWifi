@@ -49,6 +49,7 @@
 #include <libslic3r/SLA/JobController.hpp>
 #include <libslic3r/SLA/SupportIslands/SampleConfigFactory.hpp>
 #include <libslic3r/SLA/RasterBase.hpp>
+#include <libslic3r/SLA/AGGRaster.hpp>
 #include <libslic3r/Zipper.hpp>
 #include <libslic3r/ClipperUtils.hpp>
 #include <libslic3r/ElephantFootCompensation.hpp>
@@ -928,6 +929,21 @@ const char *sla_rotfind(const float *pos, int ntri, int kuris,
  */
 namespace {
 
+/* SL-3.2 - dervos pilkumo riba (V matavimas 2026-09-12, kuponas T-90): taskas,
+ * kurio ryskumas mazesnis uz 144, dervos nesukietina - kupone uzaugo 8 stulpeliai
+ * is 16, devintas (128) ne. Tokia sviesa tik drumsčia vonele, o failas parodo
+ * detales, kuriu spaudinyje nebus. V sprendimas 12-05: po riba sviesa ISMETAMA
+ * (ne keliama iki ribos - keliant kiekvienas kraštas pastoretu iki tasko, ir
+ * nukentetu matmenys). Kas virs ribos, lieka kaip buvo, tad glotninimas islieka.
+ * Riba taikoma rasterizatoriaus gama funkcijoje: AGG is jos pasidaro lentele
+ * `padengimas -> ryskumas`, tad paveikslu po to taisyti nereikia.
+ * ⚠️ Skaicius galioja V dervai, profiliui ir 0,05 mm sluoksniui; matuota ne
+ * plokstes centre, tad prie krastu tikroji riba gali buti grieztesne. */
+constexpr int DERVOS_RIBA = 144;
+struct RibosGama {
+    double operator()(double x) const { return x * 255.0 < DERVOS_RIBA - 0.5 ? 0.0 : x; }
+};
+
 struct EkranoCfg {
     size_t px_x = 320, px_y = 240;
     double plotis_mm = PLOKSTE_X_MM, aukstis_mm = PLOKSTE_Y_MM;
@@ -1050,7 +1066,11 @@ const char *sla_export_sl1(const char *out_path, const char *job_name)
             visi.insert(visi.end(), su[i].begin(), su[i].end());
             sluoksnis = union_ex(visi);
         }
-        auto rst = sla::create_raster_grayscale_aa(res, pxd, cfg.gama, tr);
+        /* Su glotninimu - musu gama su dervos riba (`RibosGama`); be jo pustoniu
+           ir taip nera, tad lieka PrusaSlicer slenkstis. */
+        std::unique_ptr<sla::RasterBase> rst;
+        if (cfg.gama > 0) rst = std::make_unique<sla::RasterGrayscaleAA>(res, pxd, tr, RibosGama{});
+        else rst = sla::create_raster_grayscale_aa(res, pxd, cfg.gama, tr);
         for (const ExPolygon &ex : sluoksnis) rst->draw(ex);
         sla::EncodedRaster png = rst->encode(sla::PNGRasterEncoder{});
 

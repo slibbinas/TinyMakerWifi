@@ -449,9 +449,10 @@ const slicerLoadMod=async()=>{
      raudonas „Stop". 3.8.0 - `faceAt`/`faceDownTilt`: guldymas ant pasirinktos
      sienelės (SL-face). 3.8.1 - neuzsikroves darbininkas atsako klaida, o ne
      tyla. 3.8.2 - ir nepasikroves pats variklis (`.wasm`) nebelieka iki
-     perkrovimo. Pats variklis (`sla-web`) nepakito nei karta - keitesi
-     adapteris ir baze. */
-  const SV='3.8.2';
+     perkrovimo. Iki cia pats variklis (`sla-web`) nepakito nei karta - keitesi
+     adapteris ir baze. 3.9.0 - variklis: sviesa po dervos riba 144 nebesiunciama
+     (SL-3.2, `RibosGama` wasm/bridge.cpp). */
+  const SV='3.9.0';
   slicerMod=await loadModule('slicer-wasm-'+SV,SV,
       'https://slibbinas.github.io/TinyMakerWifi/lib/slicer-wasm-'+SV+'.js');
   /* Piliuleje - `slicerMod.VERSION`, t. y. ka atsakė PATS uzsikroves modulis, o ne
