@@ -9,6 +9,7 @@ Pultas testuojamas automatiškai stende: tikras pultas, demo netikras printeris 
 | `test_pradzia` | Būsenos laukeliai, dervos langas, Set VAT full, Dry run, „Getting started“, pagalbos langai |
 | `test_sd` | SD sąrašas, modelio peržiūra, eilutės veiksmai, suskleidimas, trynimas, įkėlimas |
 | `test_spausdinimas` | Start, Pause, Resume, Stop, sausas spaudinys, užraktai spausdinant, tęsimas po elektros dingimo |
+| `test_nustatymai` | Print reikšmės ir ribos, dervos profiliai (Save, Save as, Rename, Discard), vonelės svoris, Reset, Network ir Notifications jungikliai, įkrovos animacija, atsarginė kopija ir atkūrimas, Update |
 | `test_telefonas` | Telefono dydžio langas: slicerio langas ir visų vaizdų plotis |
 
 ## Paleidimas
@@ -19,7 +20,7 @@ powershell -File tests\e2e\run.ps1
 
 | Ką paleisti | Komanda |
 |---|---|
-| Visas rinkinys (~7 min) | `run.ps1` |
+| Visas rinkinys (~9 min) | `run.ps1` |
 | Tik atvejai, kurių varde yra žodis | `run.ps1 -Tik face` |
 | Kitos šakos pultas (pvz. slicerio darbo medis) | `run.ps1 -Repo C:\PIO-build\exp2-wt` |
 | Modulis iš aplanko / iš interneto | `run.ps1 -Lib <aplankas>` / `run.ps1 -Lib net` |
