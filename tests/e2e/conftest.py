@@ -1,11 +1,22 @@
-"""Stand (level 1): the real dashboard + the demo shim's fake printer + the real
-slicer module, in Chrome without a window. No printer, no phone, no network
-needed when a local module folder is given (or found)."""
+"""One suite, three targets (--lygis):
+
+  stendas   - the real dashboard + the demo shim's fake printer + the real slicer
+              module, in Chrome without a window. No printer, no phone. Default; CI.
+  gyvas     - the dashboard served by the real printer (--printer), Chrome without
+              a window on this PC. Read-only: nothing is printed, saved to the SD
+              card or changed in the printer's settings (cases that would are
+              marked `stendas` and skipped). Stops at once if the printer is busy.
+  telefonas - the dashboard served by the real printer, in the real Chrome of the
+              phone, over ADB + Chrome remote debugging (--cdp port). Only the
+              phone cases (fixture `telefonas`) run there.
+"""
 import functools
 import http.server
+import json
 import subprocess
 import sys
 import threading
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -21,18 +32,35 @@ LOCAL_LIB = Path('C:/PIO-build/ghp-wt/lib')   # V's machine: the published modul
 CORS = {'Access-Control-Allow-Origin': '*'}
 DESKTOP = {'width': 1300, 'height': 1000}
 PHONE = {'width': 412, 'height': 915}
+LEVELS = ('stendas', 'gyvas', 'telefonas')
 
 
 def pytest_addoption(parser):
-    parser.addoption('--lib', default='', help='folder with slicer-wasm-<ver>.js etc., or "net" for the '
+    parser.addoption('--lygis', default='stendas', choices=LEVELS, help='stendas | gyvas | telefonas')
+    parser.addoption('--printer', default='192.168.1.138', help='printer address for gyvas / telefonas')
+    parser.addoption('--cdp', default='9333', help='local port forwarded to the phone Chrome (adb forward)')
+    parser.addoption('--lib', default='', help='stendas: folder with slicer-wasm-<ver>.js etc., or "net" for the '
                      'published module from the internet; default: C:/PIO-build/ghp-wt/lib if present, else "net"')
     parser.addoption('--headed', action='store_true', help='show the browser window')
-    parser.addoption('--repo', default=str(REPO), help='checkout whose dashboard is tested '
+    parser.addoption('--repo', default=str(REPO), help='stendas: checkout whose dashboard is tested '
                      '(e.g. the slicer worktree C:/PIO-build/exp2-wt); default: this one')
 
 
+def level(config):
+    return config.getoption('--lygis')
+
+
+def printer_status(addr):
+    with urllib.request.urlopen('http://%s/api/status' % addr, timeout=8) as r:
+        return json.loads(r.read().decode('utf-8'))
+
+
+# ---------- what is tested ----------
+
 @pytest.fixture(scope='session')
 def lib_dir(request):
+    if level(request.config) != 'stendas':
+        return None                     # the printer's page loads its module the way it always does
     v = request.config.getoption('--lib')
     if v == 'net':
         return None
@@ -44,7 +72,15 @@ def lib_dir(request):
 
 
 @pytest.fixture(scope='session')
-def demo_url(tmp_path_factory, request):
+def target_url(tmp_path_factory, request):
+    if level(request.config) != 'stendas':
+        addr = request.config.getoption('--printer')
+        st = printer_status(addr)
+        REPORT.meta['printeris'] = '%s %s' % (addr, st.get('firmwareBuild', '?'))
+        if st.get('busy'):
+            pytest.exit('the printer is busy (%s) - nothing touched' % st.get('state'), returncode=3)
+        yield 'http://%s/' % addr
+        return
     out = tmp_path_factory.mktemp('demo')
     repo = Path(request.config.getoption('--repo'))
     subprocess.run([sys.executable, str(repo / 'scripts' / 'dev' / 'build_demo.py'), str(out / 'pultas.html')],
@@ -63,11 +99,18 @@ def demo_url(tmp_path_factory, request):
 @pytest.fixture(scope='session')
 def browser(request):
     with sync_playwright() as pw:
-        # SwiftShader: WebGL without a GPU, the same on every machine and in CI.
-        b = pw.chromium.launch(channel='chrome', headless=not request.config.getoption('--headed'),
-                               args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+        if level(request.config) == 'telefonas':
+            # The phone's own Chrome, reached through `adb forward tcp:<cdp>
+            # localabstract:chrome_devtools_remote` (run.ps1 sets it up).
+            b = pw.chromium.connect_over_cdp('http://127.0.0.1:%s' % request.config.getoption('--cdp'))
+            REPORT.meta['telefonas'] = b.version
+        else:
+            # SwiftShader: WebGL without a GPU, the same on every machine and in CI.
+            b = pw.chromium.launch(channel='chrome', headless=not request.config.getoption('--headed'),
+                                   args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         yield b
-        b.close()
+        if level(request.config) != 'telefonas':
+            b.close()
 
 
 class Net:
@@ -90,16 +133,26 @@ def _router(lib, net):
     return route
 
 
-def _window(browser, demo_url, lib, request, mobile, slicer=True):
-    vp = PHONE if mobile else DESKTOP
-    ctx = browser.new_context(viewport=vp, is_mobile=mobile, has_touch=mobile,
-                              device_scale_factor=2 if mobile else 1)
+def _window(browser, url, lib, request, mobile, slicer=True):
+    lv = level(request.config)
+    if lv == 'telefonas':
+        ctx, owned = browser.contexts[0], False       # the phone's real tab set
+        page = ctx.new_page()
+    else:
+        vp = PHONE if mobile else DESKTOP
+        ctx, owned = browser.new_context(viewport=vp, is_mobile=mobile, has_touch=mobile,
+                                         device_scale_factor=2 if mobile else 1), True
+        page = ctx.new_page()
     net = Net()
-    ctx.route('**/lib/**', _router(lib, net))
-    page = ctx.new_page()
-    p = Pultas(page, mobile=mobile)
+    page.route('**/lib/**', _router(lib, net))
+    p = Pultas(page, mobile=mobile, remote=lv == 'telefonas')
     p.net = net
-    page.goto(demo_url)
+    page.goto(url)
+    if lv != 'stendas':
+        page.wait_for_function("typeof statusData!=='undefined'&&statusData&&!!statusData.firmwareBuild", timeout=60000)
+        if p.js("!!statusData.busy"):
+            page.close()
+            pytest.exit('the printer started working - stopped, nothing more touched', returncode=3)
     if slicer:
         p.open_slicer()
         REPORT.meta.setdefault('modulis', p.js("slicerMod.VERSION"))
@@ -112,26 +165,29 @@ def _window(browser, demo_url, lib, request, mobile, slicer=True):
         pass
     REPORT.case(request.node)['shots'] = p.shots
     REPORT.case(request.node)['errors'] = p.errors
-    ctx.close()
+    if owned:
+        ctx.close()
+    else:
+        page.close()
     assert not p.errors, 'browser errors: %s' % p.errors
 
 
 @pytest.fixture
-def pultas(browser, demo_url, lib_dir, request):
+def pultas(browser, target_url, lib_dir, request):
     """Desktop window (1300 x 1000) with the slicer open."""
-    yield from _window(browser, demo_url, lib_dir, request, False)
+    yield from _window(browser, target_url, lib_dir, request, False)
 
 
 @pytest.fixture
-def telefonas(browser, demo_url, lib_dir, request):
-    """Phone-sized window (412 x 915, touch) with the slicer open."""
-    yield from _window(browser, demo_url, lib_dir, request, True)
+def telefonas(browser, target_url, lib_dir, request):
+    """Phone: a 412 x 915 touch window, or the real phone on level telefonas."""
+    yield from _window(browser, target_url, lib_dir, request, True)
 
 
 @pytest.fixture
-def tuscias(browser, demo_url, lib_dir, request):
+def tuscias(browser, target_url, lib_dir, request):
     """Desktop window, slicer not opened yet (for tests that break the module load)."""
-    yield from _window(browser, demo_url, lib_dir, request, False, slicer=False)
+    yield from _window(browser, target_url, lib_dir, request, False, slicer=False)
 
 
 @pytest.fixture(scope='session')
@@ -145,16 +201,31 @@ def modeliai(tmp_path_factory):
     return m
 
 
+# ---------- which cases run where ----------
+
+def pytest_collection_modifyitems(config, items):
+    lv = level(config)
+    for it in items:
+        if lv != 'stendas' and it.get_closest_marker('stendas'):
+            it.add_marker(pytest.mark.skip(reason='only on the stand: %s' % it.get_closest_marker('stendas').args[0]))
+        elif lv == 'telefonas' and 'telefonas' not in it.fixturenames:
+            it.add_marker(pytest.mark.skip(reason='computer-window case; the phone level runs the phone cases'))
+
+
 # ---------- report ----------
 REPORT = None
 
 
 def pytest_configure(config):
     global REPORT
-    REPORT = Report()
-    repo = Path(config.getoption('--repo'))
-    REPORT.meta['pultas'] = git_head(repo)
-    REPORT.meta['modulio aplankas'] = config.getoption('--lib') or (str(LOCAL_LIB) if LOCAL_LIB.is_dir() else 'internetas')
+    config.addinivalue_line('markers', 'stendas(why): runs only on the stand (would write to the printer, or '
+                                       'relies on the demo printer)')
+    REPORT = Report(level(config))
+    lv = level(config)
+    if lv == 'stendas':
+        REPORT.meta['pultas'] = git_head(Path(config.getoption('--repo')))
+        REPORT.meta['modulio aplankas'] = config.getoption('--lib') or (
+            str(LOCAL_LIB) if LOCAL_LIB.is_dir() else 'internetas')
 
 
 @pytest.hookimpl(hookwrapper=True)

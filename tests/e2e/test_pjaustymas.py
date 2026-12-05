@@ -80,6 +80,7 @@ def test_discard(supjaustyta):
     assert not p.visible('#gl3dLayerRange')
 
 
+@pytest.mark.stendas('Send would save a model on the real printer SD card')
 def test_send_i_printeri(supjaustyta):
     """Send to printer: įvestu vardu modelis nusiunčiamas (netikram printeriui) ir pranešama „Saved as“."""
     p = supjaustyta

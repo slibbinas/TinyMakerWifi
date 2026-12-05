@@ -24,12 +24,18 @@ GROUPS = {
 VERDICT = {'passed': ('✓', 'praėjo', 'ok'), 'failed': ('✗', 'nepraėjo', 'bad'), 'skipped': ('–', 'praleista', 'skip')}
 
 
+LEVEL_TITLE = {'stendas': 'stendas (demo pultas)', 'gyvas': 'gyvas printeris', 'telefonas': 'tikras telefonas'}
+
+
 class Report:
-    def __init__(self):
+    def __init__(self, level='stendas'):
+        self.level = level
+        self.page = OUT / ('index.html' if level == 'stendas' else level + '.html')
+        self.img = OUT / ('img' if level == 'stendas' else 'img-' + level)
         self.cases = {}
         self.t0 = time.time()
         self.meta = {}
-        (OUT / 'img').mkdir(parents=True, exist_ok=True)
+        self.img.mkdir(parents=True, exist_ok=True)
 
     def case(self, item):
         c = self.cases.get(item.nodeid)
@@ -67,10 +73,10 @@ class Report:
             rows.append('</div>')
         head = ' · '.join('%s: %s' % (k, html.escape(str(v))) for k, v in self.meta.items())
         page = TEMPLATE % dict(
-            ok=n['passed'], bad=n['failed'], skip=n['skipped'], secs=round(time.time() - self.t0),
+            lvl=LEVEL_TITLE[self.level], ok=n['passed'], bad=n['failed'], skip=n['skipped'], secs=round(time.time() - self.t0),
             when=time.strftime('%Y-%m-%d %H:%M'), head=head, rows='\n'.join(rows))
-        (OUT / 'index.html').write_text(page, encoding='utf-8')
-        return OUT / 'index.html'
+        self.page.write_text(page, encoding='utf-8')
+        return self.page
 
     def row(self, c):
         icon, word, cls = VERDICT[c['outcome']]
@@ -86,7 +92,7 @@ class Report:
             fig = '<figure><img src="data:image/png;base64,%s"><figcaption>%s%s</figcaption></figure>' % (
                 base64.b64encode(png).decode(), 'dabar · ' if last else '', html.escape(title))
             if last:
-                keep = OUT / 'img' / (safe + '.png')
+                keep = self.img / (safe + '.png')
                 ob = keep.read_bytes() if keep.is_file() else None
                 keep.write_bytes(png)
                 if ob:
@@ -133,7 +139,7 @@ summary b{display:inline-block;width:18px}.ok summary b{color:var(--ok)}.bad sum
 pre.err{border-left:3px solid var(--bad)}figure{display:inline-block;margin:6px 8px 0 0;vertical-align:top}figure img{max-width:min(100%%,900px);border:1px solid var(--border);border-radius:8px}
 figcaption{font-size:12px;color:var(--muted)}#th{position:fixed;top:14px;right:16px;background:none;border:0;font-size:18px;color:var(--muted);cursor:pointer}
 </style></head><body><button id="th" title="Tema">◐</button><div class="wrap">
-<h1>Pulto automatiniai testai: slicerio langas</h1>
+<h1>Pulto automatiniai testai: slicerio langas · %(lvl)s</h1>
 <div class="meta">%(when)s · %(secs)s s · %(head)s</div>
 <div class="sum"><span class="o">✓ %(ok)s praėjo</span><span class="b">✗ %(bad)s nepraėjo</span><span>– %(skip)s praleista</span></div>
 <div class="meta">Spauskite eilutę - atsidaro, ką testas tikrino, kodėl nepraėjo ir nuotraukos. Nepraėję atidaryti iš karto.</div>

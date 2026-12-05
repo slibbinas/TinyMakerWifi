@@ -1,12 +1,14 @@
 """Slicer window when things go wrong: no module, lost connection, a big file,
 a file that is not an STL. The network is cut in the browser (Playwright route
 abort) - the environment, not the user."""
+import pytest
 
 
 def info(p):
     return p.js("$('slicerInfo').textContent")
 
 
+@pytest.mark.stendas('a real printer may hold the module on its card - then the message differs')
 def test_modulis_nepasiekiamas(tuscias):
     """Modulio nėra nei kortelėje, nei internete: atidarius sliceri rodomas aiškus paaiškinimas, Slice užrakintas, pultas nelūžta."""
     p = tuscias

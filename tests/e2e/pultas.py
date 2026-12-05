@@ -5,8 +5,11 @@ layer (Playwright mouse/keyboard = CDP Input.dispatchMouseEvent/KeyEvent, touch
 = CDP Input.dispatchTouchEvent), aimed at where the element is drawn on screen.
 page.evaluate() is used only to READ state (camera, part size, flags) - never
 to click a button or call a dashboard function. The only exceptions are named
-where they happen (file chooser, drag-and-drop of a file)."""
+where they happen (file chooser, lost connection, slow engine)."""
+import base64
 import io
+import json
+from pathlib import Path
 
 from PIL import Image, ImageChops
 
@@ -17,9 +20,10 @@ SIZE_JS = "(()=>{const b=slicerMod.bounds(slicerMod.place(slicerRaw,slicerTr)).s
 
 
 class Pultas:
-    def __init__(self, page, mobile=False):
+    def __init__(self, page, mobile=False, remote=False):
         self.page = page
         self.mobile = mobile
+        self.remote = remote     # the real phone's Chrome over CDP
         self.errors = []
         self.shots = []          # (title, png bytes) for the report
         self.cdp = None
@@ -88,10 +92,12 @@ class Pultas:
           const b=e.getBoundingClientRect(),x=b.left+scrollX,y=b.top+scrollY;
           a=a?{x0:Math.min(a.x0,x),y0:Math.min(a.y0,y),x1:Math.max(a.x1,x+b.width),y1:Math.max(a.y1,y+b.height)}
              :{x0:x,y0:y,x1:x+b.width,y1:y+b.height}}return a})(%s)""" % list(sels))
-        if r:
+        png = None
+        if r and not self.remote:
             png = self.page.screenshot(full_page=True, clip=dict(x=r['x0'], y=r['y0'], width=r['x1'] - r['x0'],
                                                                  height=r['y1'] - r['y0']))
-        else:
+        if png is None:
+            # The phone: what is on its screen right now.
             png = self.page.screenshot()
         self.shots.append((title, png))
         return png
@@ -101,7 +107,17 @@ class Pultas:
         """Real click where the element is drawn. Fails if something else covers
         it - exactly what a user would hit (Playwright's actionability check)."""
         loc = self.page.locator(sel).first
-        if self.mobile:
+        if self.remote:
+            # Playwright's tap() needs a context it created with hasTouch; the
+            # phone's own context is not one. Same touch events, sent directly.
+            b = self.box(sel)
+            x, y = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
+            covered = self.js("(([s,x,y])=>{const e=document.querySelector(s),t=document.elementFromPoint(x,y);"
+                              "return t&&(t===e||e.contains(t)||(e.control&&e.control===t))?'':(t?t.outerHTML.slice(0,80):'nothing')})"
+                              "(%s)" % json.dumps([sel, x, y]))
+            assert not covered, '%s is covered by %s' % (sel, covered)
+            self.tap_at(x, y)
+        elif self.mobile:
             loc.tap()
         else:
             loc.click(button=button)
@@ -168,7 +184,7 @@ class Pultas:
     def type_into(self, sel, text, enter=False):
         loc = self.page.locator(sel).first
         if self.mobile:
-            loc.tap()
+            self.click(sel)
         else:
             loc.click(click_count=3)
         self.page.keyboard.press('Control+A')
@@ -200,8 +216,15 @@ class Pultas:
     def load(self, path):
         # EXCEPTION 1: the OS file dialog cannot be driven from a browser test.
         # set_input_files gives the <input type=file> the file and fires the
-        # same 'change' event a real pick fires.
-        self.page.set_input_files('#slicerFile', str(path))
+        # same 'change' event a real pick fires. On the phone the file lives on
+        # this PC, so the page gets it the same way through a DataTransfer.
+        if self.remote:
+            data = base64.b64encode(open(path, 'rb').read()).decode()
+            self.js("""(([n,b])=>{const u=Uint8Array.from(atob(b),c=>c.charCodeAt(0)),d=new DataTransfer();
+              d.items.add(new File([u],n));const i=document.getElementById('slicerFile');i.files=d.files;
+              i.dispatchEvent(new Event('change',{bubbles:true}))})(%s)""" % json.dumps([Path(path).name, data]))
+        else:
+            self.page.set_input_files('#slicerFile', str(path))
         self.page.wait_for_function("!!slicerRaw&&!slicerBusyNow", timeout=60000)
         self.wait(1500)
 
