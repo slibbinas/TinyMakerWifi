@@ -546,7 +546,8 @@
       sliceCap=new T.Mesh(g,new T.MeshBasicMaterial({color:0xb85c08,alphaTest:0.5,side:T.DoubleSide}));
       scene.add(sliceCap);
     }
-    if(sliceTex)sliceTex.dispose();
+    /* `dispose` atlaisvina tik GPU teksturos kopija; dekoduotas paveikslas uzdaromas atskirai. */
+    if(sliceTex){if(sliceTex.image&&sliceTex.image.close)sliceTex.image.close(); sliceTex.dispose();}
     sliceTex=new T.Texture(bm); sliceTex.flipY=false; sliceTex.needsUpdate=true;
     sliceCap.material.alphaMap=sliceTex; sliceCap.material.needsUpdate=true;
     /* Plaukas zemiau pjuvio - kaip SD dangtis: kitaip jis kovotu su modelio krastu del pikselio. */
