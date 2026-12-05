@@ -26,10 +26,10 @@
     { "pattern": "tinymakerwifi.com/extension*", "zone_name": "tinymakerwifi.com" },
     { "pattern": "tinymakerwifi.com/orai*", "zone_name": "tinymakerwifi.com" },
     { "pattern": "tinymakerwifi.com/oi/*", "zone_name": "tinymakerwifi.com" },
-    // USB web flasher: a short address that 302s to the TinyFlash site. Exact
-    // paths, not flash*, so nothing else under /flash is taken from gh-pages.
-    { "pattern": "tinymakerwifi.com/flash", "zone_name": "tinymakerwifi.com" },
-    { "pattern": "tinymakerwifi.com/flash/", "zone_name": "tinymakerwifi.com" },
+    // USB web flasher: a short address that 302s to the TinyFlash site. flash*,
+    // not the exact path: a route without a wildcard does not match once a query
+    // string is added, so /flash?theme=dark answered 404 (measured 2026-12-05).
+    { "pattern": "tinymakerwifi.com/flash*", "zone_name": "tinymakerwifi.com" },
     { "pattern": "tinymakerwifi.com/robots.txt", "zone_name": "tinymakerwifi.com" },
     { "pattern": "connect.tinymakerwifi.com/robots.txt", "zone_name": "tinymakerwifi.com" },
     { "pattern": "tinymakerwifi.com/sitemap.xml", "zone_name": "tinymakerwifi.com" },
@@ -53,8 +53,7 @@
     { "pattern": "www.tinymakerwifi.com/extension*", "zone_name": "tinymakerwifi.com" },
     { "pattern": "www.tinymakerwifi.com/orai*", "zone_name": "tinymakerwifi.com" },
     { "pattern": "www.tinymakerwifi.com/oi/*", "zone_name": "tinymakerwifi.com" },
-    { "pattern": "www.tinymakerwifi.com/flash", "zone_name": "tinymakerwifi.com" },
-    { "pattern": "www.tinymakerwifi.com/flash/", "zone_name": "tinymakerwifi.com" },
+    { "pattern": "www.tinymakerwifi.com/flash*", "zone_name": "tinymakerwifi.com" },
     { "pattern": "www.tinymakerwifi.com/robots.txt", "zone_name": "tinymakerwifi.com" },
     { "pattern": "www.tinymakerwifi.com/sitemap.xml", "zone_name": "tinymakerwifi.com" },
     { "pattern": "www.tinymakerwifi.com/llms.txt", "zone_name": "tinymakerwifi.com" }
