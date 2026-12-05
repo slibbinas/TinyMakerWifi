@@ -1575,6 +1575,13 @@ const slicerShowLayer=n=>{
      modelio ir slankiklis atrodydavo nieko nedarantis (V 08-19). */
   const H=slicerModelH();
   if(gl3dUp())gl3dClip(n>=slicerOut.layers||!H?null:Math.max(0,Math.min(1,n*0.05/H)));
+  /* Pjuvio dangtis - to paties sluoksnio PNG (GL-ondemand). Iki virsaus pjuvio nera,
+     tad ir dangcio nereikia; `gl3dClip(null)` ji nuima pats. */
+  /* Kaukes rodinyje 3D nematyti - PNG nedekoduojam; grizus perpies `slicerSetView`. */
+  if(window.gl3dSliceCap&&!slicerMaskOn&&n<slicerOut.layers&&H){
+    const f=slicerOut.files&&slicerOut.files[n-1];
+    gl3dSliceCap(f&&f.data?f.data:null);
+  }
   if(slicerMaskOn)slicerMaskDraw(n);
   /* Sluoksnio numeris PRIE paties slankiklio - taip daro visi slicer'iai. */
   {const N=$('gl3dLayerNo'); if(N)N.textContent=n+' / '+slicerOut.layers;}
@@ -2439,7 +2446,14 @@ $('slicerSave').addEventListener('click',async()=>{
        nedingo - o antras „Send" tada siusdavo daikta, kurio ekrane nebesimato
        (V 09-10). `slicerOwnsPreview` cia NEnuimam, tad `slicerButtons(true)` grazina
        ir juostele ant vaizdo. */
-    if(cancelled){
+    /* NEPAVYKO (SL-failview, V 2026-12-05): dingo WiFi, printeris ar uzsiverte
+       nesiojamojo dangtis. Modelis ir rezultatas lieka atmintyje (`slicerOut`
+       nuvalomas tik pavykus), tad elgiames kaip po „Cancel": vaizdas lieka slicerio,
+       grazinami paslėpti irankiai, o kortelėje lieka klaidos tekstas - „Send" galima
+       spausti is naujo. Anksciau vaizdas buvo atiduodamas niekam ir drobeje stovedavo
+       „Choose an STL file", nors darbas nebuvo pražuvęs. */
+    const nepavyko=!cancelled&&!savedName&&!!slicerOut;
+    if(cancelled||nepavyko){
       /* NIEKO NEPIESIAM (V 09-10). Siunciant ant drobes neuzdedama jokia perdanga -
          eiga rodoma korteles eiluteje ir snacke, - tad piesinys visa laika stovejo
          nepaliestas. Belieka grazinti tai, kas buvo PASLEPTA: formos irankius, vaizdo
@@ -2449,7 +2463,7 @@ $('slicerSave').addEventListener('click',async()=>{
          ⚠️ `slicerOverlayOff()` cia kviesti NEGALIMA: jis valo `printPreviewCanvas`,
          o „Printed layers" vaizdas gyvena kaip tik toje drobeje - Cancel ji istrindavo. */
       slicerButtons(true); slicerWorkUI(false,false,true);
-      prog.textContent=progWas;
+      if(cancelled)prog.textContent=progWas;   // nepavykus lieka klaidos tekstas
     }else{
     /* Kad ir kaip baigesi - „Unpacking..." nebeturi likti kaboti drobeje
        (V 08-12: pranesimas liko, nors failas seniai suejo). */
