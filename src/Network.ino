@@ -40,7 +40,6 @@
 #include <HTTPClient.h>       // fetch version.txt
 #include <uri/UriBraces.h>   // /lib/{} - slicerio failai is korteles (0.17 SL-mod)
 #include "tm_pure.h"     // grynos funkcijos - be Arduino tipu, testuojamos ant PC
-#include "slicer_ca.h"   // gh-pages saknis: slicerio manifesto TLS tikrinamas (08-22)
 #include "update_pubkey.h"   // public key: firmware self-update signature (0.18)
 #include <mbedtls/pk.h>      // ECDSA-P256 verify of the update signature
 #include <mbedtls/sha256.h>  // hash the signed message + stream the firmware
@@ -3037,8 +3036,8 @@ unsigned long otaCheckedAt = 0;   // millis() of the last successful check
 //
 // WHY THE TRANSPORT IS setInsecure() ON PURPOSE. Authenticity comes from the
 // signature, so the TLS certificate no longer has to be trusted. This is the
-// whole point of the change: 0.17 pinned GitHub's Let's Encrypt certificate
-// (slicer_ca.h), and when GitHub served a different certificate authority in
+// whole point of the change: 0.17 pinned GitHub's Let's Encrypt certificate,
+// and when GitHub served a different certificate authority in
 // some regions the printer refused every update and said "could not verify
 // GitHub" (Garry, 09-22). A signature does not care which CA GitHub uses today.
 // A man-in-the-middle can still see or block the download - both harmless: the
@@ -3051,8 +3050,13 @@ unsigned long otaCheckedAt = 0;   // millis() of the last successful check
 // printer says so. USB flashing and "install from file" still work. Failing open
 // is how you flash someone else's code.
 //
-// The slicer manifest fetch keeps its pinned-CA check (slicer_ca.h) unchanged -
-// it verifies a checksum over a trusted transport, a separate mechanism (V, 09-22).
+// TWO KEYS (1.0.6). The printer carries a primary and a backup public key and
+// accepts a signature from either. Everything is signed with the primary; the
+// backup takes over only if the primary is lost or leaked, so the fleet keeps
+// updating instead of needing a reflash by hand.
+//
+// The slicer file list (lib/slicer-X.Y.Z.sha256) is signed the same way since
+// 1.0.6 (SL-sign), with its own message prefix - see handleApiLibSlicerCheck.
 
 // Extract a JSON string field ("key":"value") from a small trusted-shape
 // manifest. Not a general JSON parser: the manifest is our own fixed shape.
@@ -3077,11 +3081,10 @@ static String otaJsonField(const String &body, const char *key) {
   return body.substring(i, j);
 }
 
-// Verify an ECDSA-P256 signature (DER, base64) over the canonical update
-// message. True only if it matches UPDATE_PUBKEY_PEM. This is the whole trust
-// decision: everything the update does downstream hangs off a true here.
-static bool otaSigOk(const String &version, const String &sha256hex, const String &sigB64) {
-  String msg = "tinymaker-fw-sig-v1\n" + version + "\n" + sha256hex;
+// Verify an ECDSA-P256 signature (DER, base64) over msg. True only if it
+// matches one of UPDATE_PUBKEYS (primary or backup). This is the whole trust
+// decision: everything downstream hangs off a true here.
+static bool sigOkAnyKey(const String &msg, const String &sigB64) {
   unsigned char hash[32];
   mbedtls_sha256_ret((const unsigned char *)msg.c_str(), msg.length(), hash, 0);
 
@@ -3091,14 +3094,21 @@ static bool otaSigOk(const String &version, const String &sha256hex, const Strin
         (const unsigned char *)sigB64.c_str(), sigB64.length()) != 0)
     return false;
 
-  mbedtls_pk_context pk;
-  mbedtls_pk_init(&pk);
   bool ok = false;
-  if (mbedtls_pk_parse_public_key(&pk, (const unsigned char *)UPDATE_PUBKEY_PEM,
-        strlen(UPDATE_PUBKEY_PEM) + 1) == 0)
-    ok = (mbedtls_pk_verify(&pk, MBEDTLS_MD_SHA256, hash, 32, sig, sigLen) == 0);
-  mbedtls_pk_free(&pk);
+  for (size_t k = 0; k < sizeof(UPDATE_PUBKEYS) / sizeof(UPDATE_PUBKEYS[0]) && !ok; k++) {
+    mbedtls_pk_context pk;
+    mbedtls_pk_init(&pk);
+    if (mbedtls_pk_parse_public_key(&pk, (const unsigned char *)UPDATE_PUBKEYS[k],
+          strlen(UPDATE_PUBKEYS[k]) + 1) == 0)
+      ok = (mbedtls_pk_verify(&pk, MBEDTLS_MD_SHA256, hash, 32, sig, sigLen) == 0);
+    mbedtls_pk_free(&pk);
+  }
   return ok;
+}
+
+// The canonical update message. release.py builds the same string.
+static bool otaSigOk(const String &version, const String &sha256hex, const String &sigB64) {
+  return sigOkAnyKey("tinymaker-fw-sig-v1\n" + version + "\n" + sha256hex, sigB64);
 }
 
 // Fetch a small manifest from our gh-pages. setInsecure ON PURPOSE (see the
@@ -4313,6 +4323,66 @@ static void slicerAnswerFiles(const String &ver) {
   sendApiOk(out);
 }
 
+// Fetch a small text file from our gh-pages into out, at most maxLen bytes.
+// setInsecure ON PURPOSE: the caller authenticates the content by signature.
+// The limit is enforced WHILE reading, not after: a chunked answer has no
+// length, and getString() would pull an unbounded body into the heap of an
+// ESP32 without PSRAM (audit 08-22). Returns the HTTP code, a negative value
+// if the connection failed, or SLICER_FETCH_TOO_BIG past the limit. Both
+// timeouts are set: without setConnectTimeout the HTTPClient default adds
+// 5 s on top, and the loop (screen, buttons) is blocked meanwhile (audit 08-22).
+#define SLICER_SIG_MAX 128          // base64 of a DER P-256 signature: at most 96
+#define SLICER_FETCH_TOO_BIG 9413
+static int slicerFetchSmall(const String &url, String &out, uint32_t maxLen) {
+  out = "";
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient https;
+  if (!https.begin(client, url)) return -1;
+  https.setConnectTimeout(4000);
+  https.setTimeout(6000);
+  int code = https.GET();
+  if (code != HTTP_CODE_OK) { https.end(); return code; }
+  int len = https.getSize();
+  if (len > (int)maxLen) { https.end(); return SLICER_FETCH_TOO_BIG; }
+  WiFiClient *st = https.getStreamPtr();
+  uint8_t buf[129];
+  uint32_t got = 0, t0 = millis();
+  while (st && https.connected() && got <= maxLen && millis() - t0 < 6000) {
+    size_t avail = st->available();
+    if (!avail) {
+      if (len >= 0 && got >= (uint32_t)len) break;
+      delay(1);
+      continue;
+    }
+    int rd = st->read(buf, avail > 128 ? 128 : avail);
+    if (rd <= 0) break;
+    buf[rd] = 0;                    // our lists and signatures are ASCII, no NULs
+    got += rd;
+    out += (const char *)buf;
+    if (len >= 0 && got >= (uint32_t)len) break;
+  }
+  https.end();
+  if (got > maxLen) { out = ""; return SLICER_FETCH_TOO_BIG; }
+  return code;
+}
+
+// The slicer list signature: ECDSA over "tinymaker-slicer-sig-v1\n<ver>\n<sha256
+// of the list>", the same keys as the firmware update. scripts/sign_slicer.py
+// builds the same message. CRs are dropped before hashing on both sides, so a
+// list stored with CRLF somewhere on the way still verifies; the list is parsed
+// line by line, so CRs carry no meaning in it.
+static bool slicerListSigOk(const String &ver, String body, String sig) {
+  body.replace("\r", "");
+  sig.trim();
+  unsigned char h[32];
+  mbedtls_sha256_ret((const unsigned char *)body.c_str(), body.length(), h, 0);
+  char hex[65];
+  for (int i = 0; i < 32; i++) sprintf(hex + i * 2, "%02x", h[i]);
+  hex[64] = 0;
+  return sigOkAnyKey("tinymaker-slicer-sig-v1\n" + ver + "\n" + String(hex), sig);
+}
+
 // POST /api/lib/slicer/check  (ver=X.Y.Z)
 // Pulls lib/slicer-X.Y.Z.sha256 off gh-pages and remembers the sums, then tells
 // the dashboard which of the files the card already holds - so a printer that
@@ -4335,66 +4405,30 @@ void handleApiLibSlicerCheck() {
     slicerAnswerFiles(ver);
     return;
   }
-  // Sertifikatas TIKRINAMAS - vieninteliame kelyje visame firmware. Priezastis
-  // paprasta: cia sprendziama, kokie JS ir wasm baitai gali atgulti i kortele ir
-  // paskui suktis pulto vardu. Su setInsecure() pakakdavo pastoti kelia tinkle
-  // ir atiduoti savo manifesta kartu su savo failais - sumos sutaptu, nes jos
-  // paties uzpuoliko (saugumo perziura 08-22). Patikrinus manifesta, uzteks:
-  // 3,6 MB priimami tik tada, kai sutampa su per patikrinta jungti gauta suma.
-  //
-  // Sertifikatu galiojimas remiasi laikrodziu, o jis cia ateina is SNTP fone.
-  // Nesulaukus sinchronizacijos verifikacija kristu su beprasmiu pranesimu, tad
-  // pasakom tiesiai: dar per anksti, pabandyk po minutes.
-  if (time(nullptr) < 1700000000L) {
-    sendApiError(503, "the printer's clock is not synced yet - try again in a minute");
-    return;
-  }
+  // WHO SAYS THESE FILES ARE OURS: our signature (SL-sign, 1.0.6), not GitHub's
+  // TLS certificate. This list decides which JS and wasm bytes may land on the
+  // card and then run under the dashboard's name, so it must be authentic. Until
+  // 1.0.5 that came from a pinned GitHub certificate (slicer_ca.h) - which breaks
+  // the day GitHub serves another certificate authority (it did, per region, for
+  // the firmware update: Garry 09-22), and the certificate check also needed a
+  // synced clock. Now scripts/sign_slicer.py signs the list with the same keys
+  // as the firmware, and the transport no longer has to be trusted: a forged
+  // list or forged files no longer match the signature. The URLs are built here,
+  // never taken from the answer.
   String url = OTA_VERSION_URL;
   url = url.substring(0, url.lastIndexOf('/') + 1) + "lib/slicer-" + ver + ".sha256";
-  WiFiClientSecure client;
-  client.setCACert(SLICER_CA_PEM);            // zr. slicer_ca.h - du patikrinti anchor'ai
-  HTTPClient https;
-  if (!https.begin(client, url)) { sendApiError(502, "manifest unreachable"); return; }
-  // ABU timeout'ai, kaip otaCheckLatest: be setConnectTimeout lieka HTTPClient
-  // numatytieji 5 s prisijungimui VIRS musu 6 s, t. y. iki ~11 s uzblokuoto
-  // loop'o - ekranas ir mygtukai tuo metu negyvi (auditas 08-22).
-  https.setConnectTimeout(4000);
-  https.setTimeout(6000);
-  int code = https.GET();
-  // Nepavykusi TLS verifikacija HTTPClient viduje virsta neigiamu kodu, ne 404 -
-  // atskiriam, kad zmogus matytu skirtuma tarp „nera tokios versijos" ir
-  // „negaliu patikrinti, su kuo kalbu".
-  if (code < 0) { https.end(); sendApiError(502, "could not verify GitHub - refusing to trust this connection"); return; }
-  if (code != 200) { https.end(); sendApiError(502, "manifest not found"); return; }
-  int len = https.getSize();
-  if (len > (int)SLICER_MANIFEST_MAX) { https.end(); sendApiError(502, "manifest too large"); return; }
-  // Riba turi veikti SKAITANT, ne po. Chunked atsakymui getSize() grazina -1,
-  // tad ankstesne patikra praeidavo, o getString() butu traukes neribota kuna i
-  // heap'a - su setInsecure() tinkle stovintis kas nors atiduotu kelis MB ir
-  // ESP32 be PSRAM tiesiog nusibaigtu (auditas 08-22).
-  String body;
-  {
-    WiFiClient *st = https.getStreamPtr();
-    uint8_t buf[129];
-    uint32_t got = 0, t0 = millis();
-    while (st && https.connected() && got < SLICER_MANIFEST_MAX &&
-           millis() - t0 < 6000) {
-      size_t avail = st->available();
-      if (!avail) {
-        if (len >= 0 && got >= (uint32_t)len) break;
-        delay(1);
-        continue;
-      }
-      int rd = st->read(buf, avail > 128 ? 128 : avail);
-      if (rd <= 0) break;
-      buf[rd] = 0;                    // manifestas yra ASCII: NUL'iu jame nera
-      got += rd;
-      body += (const char *)buf;
-      if (len >= 0 && got >= (uint32_t)len) break;
-    }
+  String body, sig;
+  int code = slicerFetchSmall(url, body, SLICER_MANIFEST_MAX);
+  if (code < 0) { sendApiError(502, "manifest unreachable"); return; }
+  if (code == SLICER_FETCH_TOO_BIG) { sendApiError(502, "manifest too large"); return; }
+  if (code != 200) { sendApiError(502, "manifest not found"); return; }
+  if (!body.length()) { sendApiError(502, "bad manifest"); return; }
+  code = slicerFetchSmall(url + ".sig", sig, SLICER_SIG_MAX);
+  if (code != 200 || !sig.length()) { sendApiError(502, "manifest is not signed"); return; }
+  if (!slicerListSigOk(ver, body, sig)) {
+    sendApiError(502, "manifest signature did not verify - refusing these files");
+    return;
   }
-  https.end();
-  if (!body.length() || body.length() > SLICER_MANIFEST_MAX) { sendApiError(502, "bad manifest"); return; }
 
   slicerSumCount = 0;
   slicerSumVer = "";

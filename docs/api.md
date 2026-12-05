@@ -199,22 +199,23 @@ falls back to the plain canvas renderer (3D) or to no slicer at all.
 | `/api/lib/three` | POST | store the gzipped library the browser just fetched. Verified against a SHA-256 **compiled into the firmware** - only our own published bytes are accepted |
 | `/lib/<name>` | GET | one slicer file out of the card. Stored as `<name>.gz`, served under the plain name because the module resolves its satellites by relative name. `.wasm` is served as `application/wasm` |
 | `/api/lib/slicer` | GET | which slicer version the card holds, read off the filenames: `{"version":"3.6.2","files":5}`. Needs no internet; 409 while printing |
-| `/api/lib/slicer/check` | POST | `ver=X.Y.Z` - the printer fetches `lib/slicer-X.Y.Z.sha256` from gh-pages over **certificate-verified** HTTPS (`src/slicer_ca.h`), keeps the sums in RAM and answers with the file list and which of them are already on the card. Idle-only, and 503 until the clock is SNTP-synced (certificate dates need it) |
+| `/api/lib/slicer/check` | POST | `ver=X.Y.Z` - the printer fetches `lib/slicer-X.Y.Z.sha256` and its signature `lib/slicer-X.Y.Z.sha256.sig` from gh-pages, verifies **our signature** over the list (since 1.0.6), keeps the sums in RAM and answers with the file list and which of them are already on the card. Idle-only. 502 `manifest is not signed` / `manifest signature did not verify` when the signature is missing or wrong |
 | `/api/lib/slicer` | POST | multipart upload of ONE file the check above authorised. The filename must be in the RAM list and the bytes must match its sum, or the file is deleted again |
 
-**The manifest fetch is the one place in this firmware that validates a TLS
-certificate.** Everywhere else (`version.txt`, self-update, pings) runs
-`setInsecure()`. Here it matters more: what the manifest authorises is code the
-dashboard later executes on its own origin, and the copy happens automatically
-rather than on a button press. See `src/slicer_ca.h` for the anchors and for what
-breaks if GitHub Pages ever changes issuer.
+**The manifest is signed, like the firmware update.** What it authorises is code
+the dashboard later executes on its own origin, and the copy happens
+automatically rather than on a button press. So the printer checks an
+ECDSA-P256 signature over the list (`scripts/sign_slicer.py`, the same keys as
+the self-update: `src/update_pubkey.h`, primary or backup) and no longer trusts
+the transport. Until 1.0.5 it pinned GitHub's TLS certificate instead, which
+stops working the day GitHub Pages changes issuer and needed a synced clock.
 
 **Why the slicer verifies differently from three.js.** The three.js sum is a
 constant in the firmware, which is fine for a library that moves once a year.
 The slicer module is published far more often, and pinning it the same way
 would mean a firmware release and a reflash for every version - so the printer
-fetches the expected sums itself, over HTTPS, from the same host it already
-trusts for self-update. Only ~400 bytes of manifest cross the internet from the
+fetches the expected sums itself, signed, from the same host it already
+uses for self-update. Only ~400 bytes of manifest cross the internet from the
 printer; the 3.6 MB payload travels browser to printer over the LAN. A LAN
 device can still POST bytes, but they will not match a sum that came from our
 host, so they never stay on the card.
