@@ -13,6 +13,12 @@ the upstream TinyMaker3D firmware is `1.0.2`. Format follows
 Credits: features are by **Viktoras Šidlauskas ([@slibbinas](https://github.com/slibbinas))**
 unless noted. Community contributors are tagged inline.
 
+## [1.0.7] - 2026-12-06
+
+- **The section cut lines up with the part.** In 1.0.6 the solid face that caps the slicer's
+  section cut was drawn mirrored left to right, so it stuck out past the part. It now covers
+  exactly the area the printer cures at that layer. Everything else is as in 1.0.6.
+
 ## [1.0.6] - 2026-12-05
 
 - **Stand a part at any angle.** A new **Angle** tool in the slicer's 3D view turns the part by
