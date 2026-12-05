@@ -31,6 +31,16 @@
    "hidden": false
   },
   {
+   "slug": "anycubic-water-wash-clear",
+   "sritis": "bench",
+   "hidden": false
+  },
+  {
+   "slug": "anycubic-water-wash-resin-2-0",
+   "sritis": "bench",
+   "hidden": false
+  },
+  {
    "slug": "resione-abs-high-stiffness-tough-resin",
    "sritis": "queued",
    "hidden": false
@@ -68,16 +78,6 @@
   {
    "slug": "sunlu-standard-plus",
    "sritis": "queued",
-   "hidden": false
-  },
-  {
-   "slug": "anycubic-water-washable-clear",
-   "sritis": "queued",
-   "hidden": false
-  },
-  {
-   "slug": "anycubic-water-wash-resin-2-0",
-   "sritis": "bench",
    "hidden": false
   }
  ]

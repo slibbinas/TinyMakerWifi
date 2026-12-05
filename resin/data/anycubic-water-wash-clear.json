@@ -1,0 +1,96 @@
+{
+ "slug": "anycubic-water-wash-clear",
+ "maker": "Anycubic",
+ "name": "Water-Washable (Clear)",
+ "product": "Water-Wash Resin 2.0",
+ "type": "standard",
+ "color": "clear",
+ "wash": "water",
+ "verdict": "Strip test, centre 14.0 s (same as the black bottle, bars 5.6-22.4 s). Seven bars in the photo, #1 (5.6 s) is missing. #2 7.7 s and #3 9.8 s are warped and blotchy; #4 11.9 s and #5 14.0 s show cloudy patches by the holes; #6 16.1 s is the first even, clean bar; #7 18.9 s and #8 22.4 s are even. Judged from the photo, thickness not measured. Picked #6, 16.1 s.",
+ "future": "",
+ "buy": "https://tinymakerwifi.com/r/anycubic-ww",
+ "bottle": "bottles/anycubic-water-wash-clear.png",
+ "logo": "logos/anycubic.png",
+ "about": "The clear bottle of the same water-wash resin. Pigment changes how deep the light cures, so it gets its own numbers.",
+ "take": "Strip test done: the first even, clean bar came at 16.1 s. The installable profile still carries 14.0 s from the black bottle until a coupon at 16.1 s confirms the new value.",
+ "densityMeasured": false,
+ "hero": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-card-01.jpg",
+ "heroMm": 120.0,
+ "best": {
+  "lh": 0.05,
+  "regular": 14.0,
+  "base": 35,
+  "baseLayers": 4,
+  "density": 1.08,
+  "transition": 5,
+  "lift": [
+   1,
+   2,
+   40,
+   50,
+   50
+  ]
+ },
+ "steps": [
+  {
+   "k": "vat",
+   "s": "Exposure strip",
+   "k2": "Strip",
+   "st": "done"
+  },
+  {
+   "k": "coupon",
+   "s": "Standard coupon",
+   "k2": "Coupon",
+   "st": "todo"
+  },
+  {
+   "k": "simple",
+   "s": "Simple model",
+   "k2": "Simple",
+   "st": "todo"
+  },
+  {
+   "k": "complex",
+   "s": "Complex model",
+   "k2": "Complex",
+   "st": "todo"
+  }
+ ],
+ "stageNote": "",
+ "full": [
+  {
+   "lh": 0.05,
+   "p": {
+    "base_exposure": 35,
+    "regular_exposure": 14.0,
+    "base_layers": 4,
+    "transition_layers": 5,
+    "slow_lift_distance": 1,
+    "fast_lift_distance": 2,
+    "slow_lift_feedrate": 40,
+    "fast_lift_feedrate": 50,
+    "drop_back_feedrate": 50,
+    "density": 1.08,
+    "cal_factor": 1.0,
+    "cal_fixed_ml": 0.0
+   }
+  }
+ ],
+ "tests": [
+  {
+   "step": "vat",
+   "kind": "vat",
+   "lh": 0.05,
+   "stars": 0,
+   "regular": 14.0,
+   "base": 35,
+   "txt": "Strip test, centre 14.0 s (same as the black bottle, bars 5.6-22.4 s). Seven bars in the photo, #1 (5.6 s) is missing. #2 7.7 s and #3 9.8 s are warped and blotchy; #4 11.9 s and #5 14.0 s show cloudy patches by the holes; #6 16.1 s is the first even, clean bar; #7 18.9 s and #8 22.4 s are even. Judged from the photo, thickness not measured. Picked #6, 16.1 s.",
+   "photo": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-2026-12-03-vat-005-s1.jpg",
+   "mm": 0,
+   "credit": null,
+   "post": false,
+   "props": []
+  }
+ ]
+}

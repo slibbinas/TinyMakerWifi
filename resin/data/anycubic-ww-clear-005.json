@@ -7,7 +7,7 @@
  "wash": "water",
  "demo": false,
  "testedOn": "",
- "verdict": "",
+ "verdict": "Strip test, centre 14.0 s (same as the black bottle, bars 5.6-22.4 s). Seven bars in the photo, #1 (5.6 s) is missing. #2 7.7 s and #3 9.8 s are warped and blotchy; #4 11.9 s and #5 14.0 s show cloudy patches by the holes; #6 16.1 s is the first even, clean bar; #7 18.9 s and #8 22.4 s are even. Judged from the photo, thickness not measured. Picked #6, 16.1 s.",
  "future": "",
  "buy": "https://tinymakerwifi.com/r/anycubic-ww-clear-005",
  "bottle": "bottles/anycubic-water-wash-clear.png",
@@ -16,15 +16,15 @@
  "hero": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-card-01.jpg",
  "heroMm": 120.0,
  "retest": true,
- "about": "The clear bottle of the same water-wash resin. Pigment changes how deep the light cures, so it needs its own numbers.",
- "take": "Installable now, but the figures come from the black bottle of the same resin. The clear one has not been measured yet.",
+ "about": "The clear bottle of the same water-wash resin. Pigment changes how deep the light cures, so it gets its own numbers.",
+ "take": "Strip test done: the first even, clean bar came at 16.1 s. The installable profile still carries 14.0 s from the black bottle until a coupon at 16.1 s confirms the new value.",
  "densityMeasured": false,
  "steps": [
   {
    "k": "vat",
    "s": "Exposure strip",
    "k2": "Strip",
-   "st": "todo"
+   "st": "done"
   },
   {
    "k": "coupon",
@@ -61,7 +61,22 @@
    50
   ]
  },
- "tests": [],
+ "tests": [
+  {
+   "step": "vat",
+   "kind": "vat",
+   "lh": 0.05,
+   "stars": 0,
+   "regular": 14.0,
+   "base": 35,
+   "txt": "Strip test, centre 14.0 s (same as the black bottle, bars 5.6-22.4 s). Seven bars in the photo, #1 (5.6 s) is missing. #2 7.7 s and #3 9.8 s are warped and blotchy; #4 11.9 s and #5 14.0 s show cloudy patches by the holes; #6 16.1 s is the first even, clean bar; #7 18.9 s and #8 22.4 s are even. Judged from the photo, thickness not measured. Picked #6, 16.1 s.",
+   "photo": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-2026-12-03-vat-005-s1.jpg",
+   "mm": 0,
+   "credit": null,
+   "post": false,
+   "props": []
+  }
+ ],
  "full": [
   {
    "lh": 0.05,
