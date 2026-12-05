@@ -44,6 +44,11 @@ if ($Lygis -eq 'telefonas') {
     $local = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
     if (Test-Path $local) { $adb = $local }
     $bash = 'C:\Program Files\Git\bin\bash.exe'
+    # Start the adb server outside this script's output pipe: started from a
+    # plain `& adb devices`, the server inherits the pipe and the caller waits
+    # for it forever (suspected cause of the first phone run hanging here).
+    $srv = Start-Process -FilePath $adb -ArgumentList 'start-server' -WindowStyle Hidden -PassThru
+    $srv.WaitForExit(20000) | Out-Null
     $before = (& $adb devices) | Where-Object { $_ -match "`tdevice$" }
     if (-not $before) {
         if (-not (Test-Path $AdbToggle)) { Write-Host "No phone on ADB and no ADBToggle script at $AdbToggle" -ForegroundColor Red; exit 2 }

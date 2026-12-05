@@ -27,9 +27,18 @@ class Pultas:
         self.errors = []
         self.shots = []          # (title, png bytes) for the report
         self.cdp = None
-        page.on('pageerror', lambda e: self.errors.append('pageerror: ' + str(e)[:300]))
-        page.on('console', lambda m: self.errors.append('console: ' + m.text[:300])
-                if m.type == 'error' and not self._ignored(m.text) else None)
+        self._on_err = lambda e: self.errors.append('pageerror: ' + str(e)[:300])
+        self._on_console = lambda m: self.errors.append('console: ' + m.text[:300])             if m.type == 'error' and not self._ignored(m.text) else None
+        page.on('pageerror', self._on_err)
+        page.on('console', self._on_console)
+
+    def detach(self):
+        """Leave a page that outlives this case (the phone's tab) as it was found."""
+        self.page.remove_listener('pageerror', self._on_err)
+        self.page.remove_listener('console', self._on_console)
+        self.page.unroute_all()
+        if self.cdp is not None:
+            self.cdp.detach()
 
     @staticmethod
     def _ignored(text):

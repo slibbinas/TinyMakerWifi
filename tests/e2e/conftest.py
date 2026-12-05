@@ -136,9 +136,15 @@ def _router(lib, net):
 def _window(browser, url, lib, request, mobile, slicer=True):
     lv = level(request.config)
     if lv == 'telefonas':
-        ctx, owned = browser.contexts[0], False       # the phone's real tab set
-        page = ctx.new_page()
-        page.bring_to_front()       # Android pauses background tabs: they never finish loading
+        # The printer tab run.ps1 opened with an Android intent. A tab created
+        # over CDP (new_page) cannot reach the printer on the phone - Chrome
+        # answers ERR_ADDRESS_UNREACHABLE - while this one can, and goto() in it
+        # works. Each case reloads it, so every case starts clean.
+        tabs = [pg for c in browser.contexts for pg in c.pages if pg.url.startswith(url)]
+        if not tabs:
+            pytest.exit('no printer tab open in the phone Chrome (run.ps1 -Lygis telefonas opens one)', returncode=2)
+        ctx, owned, page = None, False, tabs[0]
+        page.bring_to_front()       # Android pauses background tabs
     else:
         vp = PHONE if mobile else DESKTOP
         ctx, owned = browser.new_context(viewport=vp, is_mobile=mobile, has_touch=mobile,
@@ -152,7 +158,8 @@ def _window(browser, url, lib, request, mobile, slicer=True):
     if lv != 'stendas':
         page.wait_for_function("typeof statusData!=='undefined'&&statusData&&!!statusData.firmwareBuild", timeout=60000)
         if p.js("!!statusData.busy"):
-            page.close()
+            if owned:
+                ctx.close()
             pytest.exit('the printer started working - stopped, nothing more touched', returncode=3)
     if slicer:
         p.open_slicer()
@@ -169,7 +176,7 @@ def _window(browser, url, lib, request, mobile, slicer=True):
     if owned:
         ctx.close()
     else:
-        page.close()
+        p.detach()                  # the phone tab stays; the next case reuses it
     assert not p.errors, 'browser errors: %s' % p.errors
 
 
