@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Testai visam pultui - planas</title>
+<style>
+:root{--bg:#f7f7f8;--card:#fff;--text:#1d1f24;--muted:#6b7280;--border:#e3e5e8;--accent:#f07a1a;--code-bg:#f0f1f3;--ok:#16a34a;--bad:#dc2626;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#15171c;--card:#1c1f26;--text:#e6e8ec;--muted:#9aa1ad;--border:#2c303a;--accent:#ff9740;--code-bg:#252932;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24}}
+:root[data-theme="dark"]{--bg:#15171c;--card:#1c1f26;--text:#e6e8ec;--muted:#9aa1ad;--border:#2c303a;--accent:#ff9740;--code-bg:#252932;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24}
+:root[data-theme="light"]{--bg:#f7f7f8;--card:#fff;--text:#1d1f24;--muted:#6b7280;--border:#e3e5e8;--accent:#f07a1a;--code-bg:#f0f1f3;--ok:#16a34a;--bad:#dc2626;--warn:#b45309}
+html,body{background:var(--bg);color:var(--text);margin:0}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:28px 0 8px;color:var(--accent)}
+.sub{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin:10px 0}
+.rek{border-left:4px solid var(--accent)}
+.tblwrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border);background:var(--card);margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+th{background:var(--code-bg);font-weight:600}tr:last-child td{border-bottom:0}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:center}
+code{background:var(--code-bg);padding:1px 5px;border-radius:5px;font-size:13px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--warn);font-weight:600}
+ul{margin:6px 0;padding-left:20px}li{margin:3px 0}
+#th{position:fixed;top:14px;right:16px;z-index:20;background:none;border:0;font-size:18px;color:var(--muted);cursor:pointer}
+.q{display:grid;grid-template-columns:28px 1fr;gap:4px 8px}.q b{color:var(--accent)}
+</style>
+</head>
+<body>
+<button id="th" title="Tema">◐</button>
+<div class="wrap">
+<h1>Testai visam pultui: planas</h1>
+<div class="sub">TinyMakerWiFi · tęsinys po slicerio lango rinkinio (PR #322) · 2026-12-05 · šaka <code>claude/e2e-visas-pultas</code></div>
+
+<div class="card rek">
+<b>Rekomendacija.</b> Tas pats karkasas, ta pati tikra įvestis ir ta pati ataskaita. Pridedama <b>apie 60 naujų atvejų</b> septyniose pulto srityse, išleidžiama <b>dviem PR</b>: pirma pagrindinis puslapis, SD ir spausdinimo eiga, paskui nustatymai.<br>
+<b>Kodėl:</b> demo stendas jau imituoja visą spausdinimą (pradžia, pauzė, tęsimas, stabdymas, sausas paleidimas, įkėlimas), todėl beveik viską galima tikrinti be geležies. Du PR, nes nustatymai yra didžiausia ir rizikingiausia dalis gyvam printeriui: ten kiekvienas mygtukas ką nors įrašo.
+</div>
+
+<h2>1. Ką dengia (stendas)</h2>
+<div class="tblwrap"><table>
+<tr><th>Sritis</th><th>Ką tikrina testai</th><th>Atvejų</th><th>PR</th></tr>
+<tr><td><b>Navigacija</b></td><td>Dashboard / Settings / Statistics mygtukai perjungia vaizdus; logotipas grąžina į pradžią; nustatymų skiltys (Print, Network, Notifications, Display, Backup, Update, About) atsidaro ir rodo savo laukus; klaviatūra (Tab, Enter) pasiekia meniu</td><td class="n">6</td><td class="n">1</td></tr>
+<tr><td><b>Pagrindinis</b></td><td>Būsenos laukeliai užpildyti (ne „-“); dervos pasirinkimo langas atsidaro, pasirenka, užsidaro; „Set VAT full“ su patvirtinimu ir be jo; „Dry run“ jungiklis ir jo juosta; „Getting started“ slėpimas; pagalbos „?“ langai</td><td class="n">9</td><td class="n">1</td></tr>
+<tr><td><b>SD tvarkyklė</b></td><td>Modelių sąrašas; filtras; SL1/ZIP įkėlimas (failas sugeneruojamas teste); trynimas su patvirtinimu ir atšaukimas; sąrašo suskleidimas; vietos juosta</td><td class="n">8</td><td class="n">1</td></tr>
+<tr><td><b>Modelio kortelė</b></td><td>Modelio atidarymas iš sąrašo; sluoksniai, aukštis, laikas, derva; peržiūros paveikslėlis ir 3D vaizdas; „Back to dashboard“; perspėjimai (plokščias, pasuktas modelis)</td><td class="n">6</td><td class="n">1</td></tr>
+<tr><td><b>Spausdinimo eiga</b></td><td>„Start print“ sausu režimu ir įprastu; būsena „Printing“, sluoksnis ir laikas auga; Pause → Resume → Stop su patvirtinimu; mygtukai užrakinami spausdinant; nustatymai užrakinami spausdinant; tęsimo po elektros dingimo juosta (Resume / Lift / Discard)</td><td class="n">9</td><td class="n">1</td></tr>
+<tr><td><b>Nustatymai: Print</b></td><td>Laukų ribos (min/max, kablelis ir taškas); dervos profilis Save / Save as / Rename su įvesties langu; kalibravimo Set ir trynimas; „Save printer settings“ išsaugo ir po perkrovimo reikšmės lieka; „Reset to defaults“ su patvirtinimu</td><td class="n">10</td><td class="n">2</td></tr>
+<tr><td><b>Nustatymai: kiti</b></td><td>Network: jungikliai, MQTT ir Connect laukai rodomi tik įjungus; Notifications: Telegram / WhatsApp / Discord perjungimas rodo savo laukus, „Send test message“; Display: įkrovos animacija; Backup: atsisiuntimas, atkūrimas iš failo, iš SD; Update: versijų sąrašas, „Install“ mygtukų būsenos, firmware failo pasirinkimas (be tikro liejimo); Statistics ir About užpildyti</td><td class="n">12</td><td class="n">2</td></tr>
+<tr><td colspan="2"><b>Iš viso</b></td><td class="n"><b>~60</b></td><td></td></tr>
+</table></div>
+<div class="sub">Connect vaizdas nedengiamas: jis paslėptas ir kraunasi iš išorinio serverio (Connect Live sritis).</div>
+
+<h2>2. Gyvas printeris ir telefonas</h2>
+<div class="tblwrap"><table>
+<tr><th>Lygis</th><th>Kas bėga</th><th>Kas praleidžiama ir kodėl</th></tr>
+<tr><td><b>Gyvas printeris</b></td><td>Navigacija, visų vaizdų ir skilčių atsidarymas su printerio reikšmėmis, SD sąrašas ir filtras, modelio kortelė ir peržiūra (tik skaitymas), langai atsidaro ir užsidaro <b>be pasirinkimo</b></td><td>Viskas, kas rašo į printerį: spausdinimas, įkėlimas, trynimas, Save, Reset, Restore, Set VAT full, Dry run jungiklis, dervos pasirinkimas, testinės žinutės. Žymima <code>stendas</code>, kaip dabar</td></tr>
+<tr><td><b>Telefonas</b></td><td>Kiekvienas vaizdas ir skiltis telpa į plotį (be horizontalaus slinkimo); meniu ir langai valdomi pirštu; mygtukai ne mažesni nei 40 px</td><td>Tie patys rašantys veiksmai</td></tr>
+</table></div>
+
+<h2>3. Kas lieka ne tikra įvestimi</h2>
+<ul>
+<li><b>Failų pasirinkimas</b> (SL1/ZIP, atsarginė kopija, firmware) - per <code>set_input_files</code>, kaip ir STL slicerio rinkinyje: operacinės sistemos lango naršyklės testas valdyti negali.</li>
+<li><b>Atsisiuntimas</b> (Download backup) - testas pagauna naršyklės atsisiuntimo įvykį ir patikrina failo turinį (JSON su nustatymais).</li>
+<li><b>Elektros dingimo juosta</b> - stendui duodama būsena „buvo nutrauktas spaudinys“ per demo printerį; tai printerio pusės būsena, ne naudotojo veiksmas.</li>
+<li><b>Firmware liejimas</b> - testuojamas tik iki mygtuko būsenos; tikras <code>/update</code> nesiunčiamas niekur, net stende.</li>
+</ul>
+
+<h2>4. Ko reikia iš demo stendo</h2>
+<p>Gal reikės papildyti <code>scripts/dev/demo_shim.js</code>: elektros dingimo būsena, atsarginės kopijos atkūrimo atsakymas, versijų sąrašas Update skilčiai. Tai stendo failas, ne produkto kodas; jį keičiu tame pačiame PR. Produkto kodo (<code>web/dashboard.html</code>, <code>src/</code>) neliečiu. Radus klaidą - užrašau ir pasakau, kurios srities.</p>
+
+<h2>5. Trukmė</h2>
+<div class="tblwrap"><table>
+<tr><th>Lygis</th><th>Dabar</th><th>Su visu pultu</th></tr>
+<tr><td>Stendas</td><td class="n">~4 min</td><td class="n">~8 min</td></tr>
+<tr><td>Gyvas printeris</td><td class="n">~9,5 min</td><td class="n">~13 min</td></tr>
+<tr><td>Telefonas</td><td class="n">~2 min</td><td class="n">~4 min</td></tr>
+</table></div>
+
+<h2>6. Sprendimai V</h2>
+<div class="card q">
+<b>1</b><div><b>Du PR (pagrindinis + SD + spausdinimas, paskui nustatymai)</b> - rekomenduoju: pirmas greičiau patenka į CI, antrą galima peržiūrėti atskirai. Alternatyva - vienas didelis PR.</div>
+<b>2</b><div><b>Gyvame printeryje modelio peržiūra iš SD</b> - rekomenduoju leisti: tai tik skaitymas, bet printeris skaito SD kortelę. Alternatyva - gyvame lygyje modelio kortelės neatidaryti.</div>
+<b>3</b><div><b>Spausdinimo eigos atvejai stende trunka</b> - demo spaudinys baigiasi per kelias minutes; rekomenduoju tikrinti pradžią, pauzę ir stabdymą, o pabaigos nelaukti. Alternatyva - vienas ilgas atvejis iki „Finished“ (+2-3 min).</div>
+</div>
+</div>
+<script>
+(function(){var b=document.getElementById('th'),r=document.documentElement;
+b.onclick=function(){var d=r.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.setAttribute('data-theme',d==='dark'?'light':'dark')}})();
+</script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 """Slicer window in a phone-sized window (412 x 915, touch): everything fits
 and nothing covers anything."""
+import pytest
+
 from pultas import TOOL
 
 
@@ -52,3 +54,59 @@ def test_irankiai_veikia_pirstu(telefonas, modeliai):
     p.idle()
     assert p.size() != s0
     assert p.visible(TOOL % 'flip')
+
+
+# ---------- the rest of the dashboard on a phone ----------
+FITS = "document.scrollingElement.scrollWidth<=innerWidth+1"
+PANES = ['print', 'network', 'notif', 'display', 'backup', 'update', 'about']
+
+
+def test_vaizdai_telpa(namai_tel):
+    """Telefone pirštu atidaromi Dashboard, Settings ir Statistics, ir nė vienas neslenka į šoną."""
+    p = namai_tel
+    for btn, view in (('configViewButton', 'configView'), ('statsViewButton', 'statsView'), ('homeViewButton', 'homeView')):
+        p.click('#' + btn)
+        p.wait(600)
+        assert p.visible('#' + view), view
+        assert p.js(FITS), view
+        p.shot('Telefonas: ' + view)
+
+
+def test_nustatymu_skiltys_telpa(namai_tel):
+    """Telefone kiekviena nustatymų skiltis atsidaro pirštu ir neslenka į šoną."""
+    p = namai_tel
+    p.click('#configViewButton')
+    p.wait(500)
+    wide = []
+    for pane in PANES:
+        p.click("#cfgNav a[data-pane='%s']" % pane)
+        p.wait(400)
+        assert p.visible('#pane-' + pane), pane
+        if not p.js(FITS):
+            wide.append(pane)
+    assert not wide, wide
+
+
+@pytest.mark.xfail(reason='radinys 4: homeResinButton 37 px, dashShareButton ir stageOpen 25 px, SD ir slicerio antraštės 22 px (printerio pusė)', strict=False)
+def test_mygtukai_pirstui(namai_tel):
+    """Telefone pradžios mygtukų pataikymo plotas ne žemesnis nei 40 px (kortelės rodyklei - visa jos antraštė)."""
+    p = namai_tel
+    small = p.js("""[...document.querySelectorAll('#homeView button')].filter(b=>b.offsetWidth>0).map(b=>{
+      const t=['sdToggle','slicerToggle'].includes(b.id)?b.closest('.cardHead'):b;
+      return {t:(b.id||b.textContent.trim()).slice(0,30),h:Math.round(t.getBoundingClientRect().height)}}).filter(b=>b.h<40)""")
+    p.shot('Telefonas: pradžia')
+    assert not small, small
+
+
+def test_dervos_langas_telpa(namai_tel):
+    """Telefone dervos langas atsidaro pirštu, telpa ekrane ir užsidaro mygtuku Close."""
+    p = namai_tel
+    p.click('#homeResinButton')
+    p.wait(500)
+    r = p.js("(()=>{const b=document.querySelector('#resinModal .modalCard').getBoundingClientRect();"
+             "return b.left>=0&&b.right<=innerWidth+1&&b.width>0})()")
+    p.shot('Telefonas: dervos langas')
+    assert r
+    p.click('#resinModalClose')
+    p.wait(400)
+    assert not p.visible('#resinModal')

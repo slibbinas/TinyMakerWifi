@@ -81,6 +81,10 @@ far more often and installing it reboots nothing:
 - `slicer-versions.txt` - the picker's manifest: one `X.Y.Z` per line, newest first.
 - `lib/slicer-X.Y.Z.sha256` - one line per file, `<64 hex>  <name>`. This is what
   the printer fetches to decide which bytes it will accept onto its card.
+- `lib/slicer-X.Y.Z.sha256.sig` - our ECDSA signature over that list (firmware
+  1.0.6+, SL-sign). Without it a 1.0.6+ printer refuses the version ("manifest is
+  not signed"); older firmware ignores it. Made by `scripts/sign_slicer.py X.Y.Z`
+  (or `--all`), checked with `--check`; publish it together with the list.
 - `lib/*.gz` - the five files of the set, **already gzipped**: `slicer-wasm-X.Y.Z.js.gz`,
   `slicer-core-X.Y.Z.js.gz`, `slicer-wasm-worker-X.Y.Z.js.gz`, `sla-web-X.Y.Z.js.gz`
   and `sla-web-X.Y.Z.wasm.gz` (~3.6 MB in total).

@@ -1,6 +1,15 @@
 # Pulto automatiniai testai (e2e)
 
-Slicerio langas testuojamas automatiškai stende: tikras pultas, demo netikras printeris (`scripts/dev/demo_shim.js`) ir tikras slicerio modulis. Testas valdo pultą per Chrome be lango tikra pelės, piršto ir klaviatūros įvestimi. Lygių pasirinkimas ir kodėl - [pasiulymas.html](pasiulymas.html).
+Pultas testuojamas automatiškai stende: tikras pultas, demo netikras printeris (`scripts/dev/demo_shim.js`) ir tikras slicerio modulis. Testas valdo pultą per Chrome be lango tikra pelės, piršto ir klaviatūros įvestimi. Lygių pasirinkimas ir kodėl - [pasiulymas.html](pasiulymas.html), plėtimas visam pultui - [pasiulymas-pultas.html](pasiulymas-pultas.html).
+
+| Failas | Sritis |
+|---|---|
+| `test_vaizdas`, `test_irankiai`, `test_pjaustymas`, `test_atsparumas` | Slicerio langas |
+| `test_navigacija` | Meniu, logotipas, nustatymų skiltys, klaviatūra, Statistics, About |
+| `test_pradzia` | Būsenos laukeliai, dervos langas, Set VAT full, Dry run, „Getting started“, pagalbos langai |
+| `test_sd` | SD sąrašas, modelio peržiūra, eilutės veiksmai, suskleidimas, trynimas, įkėlimas |
+| `test_spausdinimas` | Start, Pause, Resume, Stop, sausas spaudinys, užraktai spausdinant, tęsimas po elektros dingimo |
+| `test_telefonas` | Telefono dydžio langas: slicerio langas ir visų vaizdų plotis |
 
 ## Paleidimas
 
@@ -10,7 +19,7 @@ powershell -File tests\e2e\run.ps1
 
 | Ką paleisti | Komanda |
 |---|---|
-| Visas rinkinys (~4 min) | `run.ps1` |
+| Visas rinkinys (~7 min) | `run.ps1` |
 | Tik atvejai, kurių varde yra žodis | `run.ps1 -Tik face` |
 | Kitos šakos pultas (pvz. slicerio darbo medis) | `run.ps1 -Repo C:\PIO-build\exp2-wt` |
 | Modulis iš aplanko / iš interneto | `run.ps1 -Lib <aplankas>` / `run.ps1 -Lib net` |
@@ -28,10 +37,13 @@ GitHub: darbas `e2e` ([.github/workflows/e2e.yml](../../.github/workflows/e2e.ym
 - **`evaluate` - tik skaityti** (kamera `gl3dCamInfo`, detalės dydis, `slicerTr`, tekstai). Pulto funkcijų nekviesti ir būsenos nekeisti.
 - **Išimtys, kur tikros įvesties nėra:** failo pasirinkimas (`set_input_files` vietoj Windows failų lango), ryšio nutrūkimas (užklausa nutraukiama), lėtas variklis (`slow_engine`). Tai aplinka, ne naudotojas.
 - Bet kuri puslapio klaida ar klaida konsolėje = atvejis nepraėjo.
+- Atvejis, kuris rašo į printerį (spausdina, įkelia, trina, keičia nustatymus), žymimas `@pytest.mark.stendas(kodėl)`: gyvame printeryje ir telefone jis praleidžiamas.
+- Būsena, kurios paspaudimu nepasieksi (pvz. printeris po elektros dingimo klausia, ar tęsti), užduodama `@pytest.mark.scenarijus('resume')`: demo printeris ją įsijungia prieš puslapiui užsikraunant (`SCENARIO` faile `demo_shim.js`).
+- Žinomas, bet dar netaisytas radinys žymimas `@pytest.mark.xfail(reason='radinys N: ...')`: ataskaitoje jis rodomas „! žinomas radinys“, o pataisius - „praėjo“ su priminimu nuimti žymą.
 - Testo `docstring` - lietuviškai: jis yra ataskaitos eilutė.
 - Detalės generuojamos kode ([modeliai.py](modeliai.py)), jų matmenys žinomi tiksliai.
 - Telefono dydžio lange pirštų gestai daromi vaizdo viduryje: šalia mygtukų Chrome lietimo pritraukimas pirštą atiduoda mygtukui (kaip ir tikras telefonas).
 
 ## Ko šis lygis neaptinka
 
-Tikro printerio (SD, spausdinimas, ekranas), tikros vaizdo plokštės ir tikro telefono naršyklės ypatumų. Tam - gyvo printerio ir telefono lygiai, kurie bus atskirame PR.
+Tikro printerio (SD, spausdinimas, ekranas), tikros vaizdo plokštės ir tikro telefono naršyklės ypatumų, ir to, kur demo printeris atsako ne taip, kaip firmware. Tam - gyvo printerio (`run.ps1 -Lygis gyvas`, tik skaito) ir telefono (`run.ps1 -Lygis telefonas`) lygiai.
