@@ -22,7 +22,7 @@ try{window.localStorage.getItem('x');}catch(e){
 // 'ok' is the browser's integrity mark since 0.15.3: api() rejects any 200
 // whose JSON lacks it as a truncated body, so a shim without it fails the
 // whole demo at the first poll.
-var STATUS={ok:true,firmwareVersion:'1.0.5',firmwareBuild:'demo',busy:false,paused:false,
+var STATUS={ok:true,firmwareVersion:'1.0.6',firmwareBuild:'demo',busy:false,paused:false,
   pausing:false,resuming:false,stopping:false,dryRun:false,canPause:false,
   canResume:false,canStop:false,state:'Idle',stateCode:0,layerHeight:0.10,
   wifiRssi:-47,wifiText:'-47 dBm',ip:'tinymaker.demo',sdReady:true,sdText:'Ready',
@@ -34,10 +34,19 @@ var STATUS={ok:true,firmwareVersion:'1.0.5',firmwareBuild:'demo',busy:false,paus
   // 0.17 SL-mod: the slicer card only exists while the printer says the module
   // is on. A real printer ships with it off; the demo shows it on, since the
   // landing page promises slicing in the browser.
-  slicerOn:true};
+  slicerOn:true,
+  sdRev:0};   // the firmware bumps it on every SD change; the dashboard reloads the list and marks what is New
 
-var CONFIG={ok:true,locked:false,layerHeight:0.10,baseExposure:35,regularExposure:14,
-  prevRegularExposure:0,baseLayers:2,transitionLayers:5,slowLiftDistance:1,
+// Test scenarios (tests/e2e): a state a visitor cannot reach by clicking, set
+// before the page loads through localStorage. The public demo never sets it.
+var SCENARIO='';try{SCENARIO=localStorage.getItem('tmDemoScenario')||'';}catch(e){}
+// The printer booted after a power loss and asks on its screen whether to resume.
+if(SCENARIO==='resume')STATUS.resumePending={model:'alienBust',layer:42,total:118};
+
+// Print values = the selected profile 'fast' (RESIN below), as on a real printer:
+// any difference makes the resin picker ask to save it before switching.
+var CONFIG={ok:true,locked:false,layerHeight:0.05,baseExposure:18,regularExposure:8.0,
+  prevRegularExposure:0,baseLayers:4,transitionLayers:5,slowLiftDistance:1,
   fastLiftDistance:2,slowLiftFeedrate:40,fastLiftFeedrate:50,dropBackFeedrate:50,
   vatMl:15,lowResinPause:true,lowResinMl:4,askRefill:true,uiTimeoutSecs:300,
   dryRun:false,uvLedEnabled:true,wifiEnabled:true,webDashboardEnabled:true,
@@ -101,7 +110,7 @@ var RESIN={ok:true,selected:'fast',profiles:[
    slowLiftDistance:1,fastLiftDistance:2,slowLiftFeedrate:40,fastLiftFeedrate:50,
    dropBackFeedrate:50,density:1.100,calFactor:1.0,calFixedMl:0.0,calSamples:2}]};
 
-var UPDATE={ok:true,installed:'1.0.5',latest:'1.0.5',state:0,hasUpdate:false,allowed:true};
+var UPDATE={ok:true,installed:'1.0.6',latest:'1.0.6',state:0,hasUpdate:false,allowed:true};
 
 var uploadedSeq=0;
 var REAL={};   // uploaded model name -> object URLs of its layer PNGs, in order
@@ -139,6 +148,9 @@ function startSim(name,dry){
   sim={name:name,total:m[0],startMs:Date.now(),pausedAt:0,pausedTotal:0,
        secsPerLayer:0.45,ml:m[3],dry:!!dry}; // ~0.45 s/layer: a demo print finishes in minutes
   return true;}
+function simUsedMl(){return sim&&!sim.dry?Math.min(simElapsed()/(sim.total*sim.secsPerLayer),1)*sim.ml:0;}
+// A print that ends (finished or stopped) leaves its resin used.
+function endSim(){STATUS.vatRemainingMl=Math.max(0,STATUS.vatRemainingMl-simUsedMl());sim=null;}
 function simElapsed(){if(!sim)return 0;
   var end=sim.pausedAt||Date.now();return (end-sim.startMs-sim.pausedTotal)/1000;}
 /* Trynimo darbas eilėje (zr. /api/files/delete). Trys tarpsniai, kaip pas tikra
@@ -149,22 +161,24 @@ var DEL_COUNT_MS=4000, DEL_TAIL_MS=1500;
 function delStatus(s){
   if(!del)return;
   var el=Date.now()-del.startMs;
-  if(el>DEL_COUNT_MS+DEL_TAIL_MS){delete MODELS[del.name];del=null;return;}
+  if(el>DEL_COUNT_MS+DEL_TAIL_MS){delete MODELS[del.name];del=null;STATUS.sdRev++;return;}
   s.sdJob='delete';s.sdJobName=del.name;s.sdJobTotal=del.total;
   s.sdJobDone=Math.min(del.total,Math.floor(del.total*el/DEL_COUNT_MS));
   s.sdText='Busy';}
 function currentStatus(){
   var s=Object.assign({},STATUS);
+  s.dryRun=CONFIG.dryRun;   // the firmware reports it in every status, idle too
   s.uptimeSecs=Math.round(performance.now()/1000)+33;
   delStatus(s);
-  s.vatRemainingMl=Math.max(0,15-(sim&&!sim.dry?Math.min(simElapsed()/(sim.total*sim.secsPerLayer),1)*sim.ml:0));
+  // What is in the vat (STATUS: refill, weighing, finished prints) minus the running print.
+  s.vatRemainingMl=Math.max(0,STATUS.vatRemainingMl-simUsedMl());
   s.vatText=s.vatRemainingMl.toFixed(1)+' ml';
   if(!sim)return s;
   var el=simElapsed(),cur=Math.min(sim.total,Math.floor(el/sim.secsPerLayer));
   if(cur>=sim.total){ // finished
     STATUS.lifetimePrintSecs+=Math.round(el);
     STATUS.lifetimePrintTime=fmtDur(STATUS.lifetimePrintSecs);
-    sim=null;return currentStatus();}
+    endSim();return currentStatus();}
   var remain=(sim.total-cur)*sim.secsPerLayer;
   var paused=!!sim.pausedAt;
   s.busy=true;s.dryRun=sim.dry;s.model=sim.name;
@@ -257,9 +271,19 @@ function route(path,opt){
   function bodyVal(key){var m=body.match(new RegExp('(?:^|&)'+key+'=([^&]*)'));return m?decodeURIComponent(m[1].replace(/\+/g,' ')):'';}
 
   if(path.indexOf('/api/status')===0)return jresp(currentStatus());
-  if(path.indexOf('/api/config/dry-run')===0){CONFIG.dryRun=bodyVal('enabled')!=='0'&&bodyVal('enabled')!=='false';return jresp({ok:true,dryRun:CONFIG.dryRun});}
-  if(path.indexOf('/api/config/backup')===0)return jresp({ok:true,note:'demo'});
-  if(path.indexOf('/api/config/restore')===0)return jresp({ok:false,error:'Demo mode: restore is simulated only'},400);
+  // The dashboard sends it in the address (?enabled=0); the body was read only.
+  if(path.indexOf('/api/config/dry-run')===0){var en=q(path,'enabled')||bodyVal('enabled');CONFIG.dryRun=en!=='0'&&en!=='false';return jresp({ok:true,dryRun:CONFIG.dryRun});}
+  // Backup / restore in memory, in the firmware's shape (buildConfigBackupJson,
+  // handleApiConfigRestore): a backup file holds backupVersion and the settings.
+  if(path.indexOf('/api/config/backup/sd')===0)return jresp({ok:true,message:'Backup saved to SD (tinymaker-backup.json).'});
+  if(path.indexOf('/api/config/backup')===0)
+    return jresp(Object.assign({backupVersion:1,firmware:STATUS.firmwareVersion,savedAtEpoch:0},CONFIG,{ok:undefined,locked:undefined}));
+  if(path.indexOf('/api/config/restore/sd')===0)return jresp(Object.assign({},CONFIG));
+  if(path.indexOf('/api/config/restore')===0){
+    var bk=null;try{bk=JSON.parse(body);}catch(e){}
+    if(!bk||!(bk.backupVersion>=1))return jresp({ok:false,error:'not a TinyMaker backup file'},400);
+    Object.keys(bk).forEach(function(k){if(k in CONFIG&&k!=='ok'&&typeof bk[k]===typeof CONFIG[k])CONFIG[k]=bk[k];});
+    return jresp(Object.assign({},CONFIG));}
   if(path.indexOf('/api/config')===0){
     if((opt.method||'GET')==='GET')return jresp(CONFIG);
     // save: merge posted urlencoded values over CONFIG where keys match
@@ -295,8 +319,16 @@ function route(path,opt){
     return startSim(pn,CONFIG.dryRun)?jresp({ok:true}):jresp({ok:false,error:'model not found'},404);}
   if(path.indexOf('/api/print/pause')===0){if(sim&&!sim.pausedAt)sim.pausedAt=Date.now();return jresp({ok:true});}
   if(path.indexOf('/api/print/resume')===0){if(sim&&sim.pausedAt){sim.pausedTotal+=Date.now()-sim.pausedAt;sim.pausedAt=0;}return jresp({ok:true});}
-  if(path.indexOf('/api/print/stop')===0){sim=null;return jresp({ok:true});}
-  if(path.indexOf('/api/vat/refilled')===0)return jresp({ok:true,vatRemainingMl:15});
+  if(path.indexOf('/api/print/stop')===0){if(sim)endSim();return jresp({ok:true});}
+  if(path.indexOf('/api/resume/')===0){
+    // Like the firmware: valid only while the resume prompt is up (else 409).
+    var rp=STATUS.resumePending;
+    if(!rp)return jresp({ok:false,error:'no resume prompt on the printer'},409);
+    delete STATUS.resumePending;
+    if(path.indexOf('/api/resume/accept')===0&&startSim(rp.model,CONFIG.dryRun))
+      sim.startMs-=rp.layer*sim.secsPerLayer*1000;   // carries on from the finished layers
+    return jresp({ok:true});}
+  if(path.indexOf('/api/vat/refilled')===0){STATUS.vatRemainingMl=CONFIG.vatMl;return jresp({ok:true,vatRemainingMl:CONFIG.vatMl});}
   if(path.indexOf('/api/update/install')===0)return jresp({ok:false,error:'Demo mode: the update flow needs a real printer'},400);
   if(path.indexOf('/api/update')===0)return jresp(UPDATE);
   if(path.indexOf('/api/boot-anim/select')===0){BOOTANIM.selected=bodyVal('name');return jresp({ok:true});}
@@ -322,8 +354,30 @@ function route(path,opt){
     CONFIG.dropBackFeedrate=pick.dropBackFeedrate;CONFIG.resinDensity=pick.density;
     CONFIG.layerHeight=pick.layerHeight;
     return jresp({ok:true,selected:nm});}
-  if(path.indexOf('/api/resin-profile/save')===0||path.indexOf('/api/resin-profile/rename')===0||
-     path.indexOf('/api/resin-profile/delete')===0)
+  // Profiles kept in memory: save writes the print values now in force into the
+  // named profile (mode=new: a new one), rename moves an own profile.
+  if(path.indexOf('/api/resin-profile/save')===0){
+    var sn=bodyVal('name'),cur=null;
+    for(var si=0;si<RESIN.profiles.length;si++)if(RESIN.profiles[si].name===sn)cur=RESIN.profiles[si];
+    if(bodyVal('mode')==='new'){
+      if(cur)return jresp({ok:false,error:'a profile with that name exists'},409);
+      cur={name:sn,builtin:false,edited:false,overlay:false,density:CONFIG.resinDensity,calFactor:1.0,calFixedMl:0.0,calSamples:0};
+      RESIN.profiles.push(cur);}
+    if(!cur)return jresp({ok:false,error:'profile not found'},404);
+    cur.display=bodyVal('display')||cur.display||sn;
+    ['layerHeight','baseExposure','regularExposure','baseLayers','transitionLayers','slowLiftDistance',
+     'fastLiftDistance','slowLiftFeedrate','fastLiftFeedrate','dropBackFeedrate'].forEach(function(k){cur[k]=CONFIG[k];});
+    if(cur.builtin)cur.edited=true;
+    RESIN.selected=sn;CONFIG.resinProfile=sn;
+    return jresp({ok:true,name:sn});}
+  if(path.indexOf('/api/resin-profile/rename')===0){
+    var from=bodyVal('name'),to=bodyVal('to'),rp2=null;
+    for(var ri=0;ri<RESIN.profiles.length;ri++)if(RESIN.profiles[ri].name===from)rp2=RESIN.profiles[ri];
+    if(!rp2||rp2.builtin)return jresp({ok:false,error:'only an own profile can be renamed'},400);
+    rp2.name=to;rp2.display=bodyVal('display')||to;
+    if(RESIN.selected===from){RESIN.selected=to;CONFIG.resinProfile=to;}
+    return jresp({ok:true,name:to});}
+  if(path.indexOf('/api/resin-profile/delete')===0)
     return jresp({ok:false,error:'Demo mode: no SD card to write profiles to'},400);
   if(path.indexOf('/api/resin-profile')===0)return jresp(RESIN);
   if(path.indexOf('/api/vat/weight')===0){
@@ -421,6 +475,7 @@ window.XMLHttpRequest=function(){
             var src=urls?urls.length:480,pl=Math.ceil(src/2);
             if(urls)REAL[name]=urls;else delete REAL[name];
             MODELS[name]=[pl,+(src*0.05).toFixed(2),Math.round(pl*23),ml||6.5,'none'];
+            STATUS.sdRev++;
             self._status=200;
             self._responseText=JSON.stringify({ok:true,name:name,layers:src,printLayers:pl,sourceLayers:src,heightMm:MODELS[name][1]});
             if(self.onload)self.onload({});
@@ -763,6 +818,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
    Klase `tuscia` lieka - ji tebeslepia „Discard", kol nera ka atmesti. */
 #slicerResRow{margin:9px 0;min-height:1.9em}/* „Discard" VISADA desineje (V 09-13). Bendra `.calRow` leidzia persikelti i nauja eilute, tad ilgas rezultatas („Scaled down … and they still do …") uzimdavo visa ploti, o „Discard" nukrisdavo po juo i KAIRE (ismatuota: 395 px nuo desinio krasto). Be persikelimo tekstas lauzosi savo stulpelyje (`min-width:0`), o `baseline` laiko „Discard" pirmos jo eilutes aukstyje. */#slicerResRow{flex-wrap:nowrap;align-items:baseline}#slicerProg{min-width:0}
 #slicerResRow.tuscia #slicerDiscardLink{display:none}
+/* SL-rotate: trys kampai ir „On a corner“ turi tilpti i ta pati 26 px eilute ir telefone, tad laukai siauresni nei Scale, o laipsnio zenklas stovi prie raides (V 2026-12-04). */#gl3dPopAngle input[type=number]{width:54px}#popAngCorner{height:20px;margin:0 0 0 4px;padding:0 7px;border-radius:5px;background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--muted);font-size:.74rem;line-height:1;white-space:nowrap;cursor:pointer}#popAngCorner:hover{color:var(--text)}#popAngCorner:disabled{opacity:.4;cursor:default}
 </style></head><body><main class='wrap'>
 <div class='head'><div><h1><span id='brandHome' role='button' tabindex='0' aria-label='Dashboard' title='Dashboard'><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' width='26' height='26' style='vertical-align:-4px;margin-right:8px'><rect x='8' y='40' width='48' height='9' rx='3' fill='#e8720c'/><rect x='14' y='27' width='36' height='9' rx='3' fill='#e8720c' opacity='.75'/><rect x='20' y='14' width='24' height='9' rx='3' fill='#e8720c' opacity='.5'/><path d='M22 6 A14 14 0 0 1 42 6' fill='none' stroke='#4da3ff' stroke-width='5' stroke-linecap='round'/></svg>TinyMaker</span><a href='#' id='fwVersion' class='fwBadge' title='Firmware version - tap for updates'></a><span id='fwBuild' class='fwbuild hidden' data-build=""></span><span id='wifiBars' class='wbars' title='WiFi'><i></i><i></i><i></i></span></h1><div class='fw' id='fwLinks'><a id='manualLink' href='https://slibbinas.github.io/TinyMakerWifi/manual/?theme=dark' target='_blank' rel='noopener'>Manual</a> · <a id='siteLink' href='https://tinymakerwifi.com' target='_blank' rel='noopener' title='Project site'>tinymakerwifi.com</a> &middot; <a id='roadmapLink' href='https://tinymakerwifi.com/roadmap' target='_blank' rel='noopener' title='What is coming and what shipped'>Roadmap</a> &middot; <a id='resinsLink' href='https://tinymakerwifi.com/resin/' target='_blank' rel='noopener' title='How each resin profile was calibrated - steps, photos, full parameters'>Resins</a> &middot; <a id='fbLink' href='https://tinymakerwifi.com/feedback/' target='_blank' rel='noopener' title='Tell us what works and what does not - 30 seconds, no account'>Feedback</a><span id='extLinkWrap' class='hidden'> &middot; <a id='extLink' href='https://tinymakerwifi.com/extension/' target='_blank' rel='noopener' title='Live print status on your browser toolbar'>Browser extension</a></span> <a href='#' id='gsBtn' title='Getting started guide'>?</a></div></div><div class='themeSw' role='group' aria-label='Theme'><button data-m='system' title='System' aria-label='System theme'><svg viewBox='0 0 24 24'><rect x='3' y='4' width='18' height='13' rx='2'/><path d='M8 21h8M12 17v4'/></svg></button><button data-m='light' title='Light' aria-label='Light theme'><svg viewBox='0 0 24 24'><circle cx='12' cy='12' r='4.2'/><path d='M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8'/></svg></button><button data-m='dark' title='Dark' aria-label='Dark theme'><svg viewBox='0 0 24 24'><path d='M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z'/></svg></button></div></div>
 
@@ -981,6 +1037,9 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
           <button data-tool='flip' title='Flip over'>&#8645;</button>
           <button data-tool='tilt' title='Tilt 90 - falls forward'>&#8635;</button>
           <button data-tool='rot'  title='Rotate 90 - spins on the plate'>&#10227;</button>
+          <!-- SL-rotate: bet koks kampas, ne tik ketvirciai (V 2026-12-04). Atidaro ta pati
+               langeli virs juostos, kaip Scale. -->
+          <button data-tool='angle' title='Angle - turn the part by any angle'><svg viewBox='0 0 16 16' width='16' height='16' fill='none' stroke='currentColor' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><path d='M2.5 13.5h11'/><path d='M2.5 13.5 11 4'/><path d='M7.2 13.5a4.7 4.7 0 0 0-1.4-3.3'/></svg></button>
           <button data-tool='scale'  title='Scale - make the part bigger or smaller'>%</button>
         </div>
         <!-- Nustatymai popup'e virs juostos: reikalingi retai, tad korteleje
@@ -990,6 +1049,12 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
             <input id='popScaleRange' type='range' min='10' max='300' value='100'>
             <input id='popScalePct' type='number' min='10' max='300' step='1'><span>%</span>
             <input id='popScaleMm' type='number' min='1' max='68' step='0.1'><span>mm</span>
+          </div>
+          <div id='gl3dPopAngle' class='popRow' style='display:none'>
+            <span>X&deg;</span><input id='popAngX' type='number' step='1' title='Tilt around X, degrees'>
+            <span>Y&deg;</span><input id='popAngY' type='number' step='1' title='Tilt around Y, degrees'>
+            <span>Z&deg;</span><input id='popAngZ' type='number' step='1' title='Turn on the plate, degrees'>
+            <button id='popAngCorner' type='button' title='On a corner - stand the part on a corner, its body diagonal upright'>Corner</button>
           </div>
           <button id='popDone' title='Done'>&#10003;</button>
         </div>
@@ -8122,7 +8187,7 @@ const slicerStep=()=>{
      supjaustyta: rezultatas tyliai issimeta, o zmogus to neprase - jis tiesiog
      paspaude ta, kas buvo ekrane (V 08-19). Grazina „Discard". */
   {const tools=$('gl3dTools');
-   if(tools)['fit','flat','flip','face','tilt','rot','scale'].forEach(k=>{
+   if(tools)['fit','flat','flip','face','tilt','rot','angle','scale'].forEach(k=>{
      const b=tools.querySelector("[data-tool='"+k+"']");
      if(b)b.style.display=sliced?'none':'';});
    /* Abi grupes - per vidury, tad jos negali stoveti ant tos pacios eilutes: formos
@@ -9469,6 +9534,13 @@ const slicerShowLayer=n=>{
      modelio ir slankiklis atrodydavo nieko nedarantis (V 08-19). */
   const H=slicerModelH();
   if(gl3dUp())gl3dClip(n>=slicerOut.layers||!H?null:Math.max(0,Math.min(1,n*0.05/H)));
+  /* Pjuvio dangtis - to paties sluoksnio PNG (GL-ondemand). Iki virsaus pjuvio nera,
+     tad ir dangcio nereikia; `gl3dClip(null)` ji nuima pats. */
+  /* Kaukes rodinyje 3D nematyti - PNG nedekoduojam; grizus perpies `slicerSetView`. */
+  if(window.gl3dSliceCap&&!slicerMaskOn&&n<slicerOut.layers&&H){
+    const f=slicerOut.files&&slicerOut.files[n-1];
+    gl3dSliceCap(f&&f.data?f.data:null);
+  }
   if(slicerMaskOn)slicerMaskDraw(n);
   /* Sluoksnio numeris PRIE paties slankiklio - taip daro visi slicer'iai. */
   {const N=$('gl3dLayerNo'); if(N)N.textContent=n+' / '+slicerOut.layers;}
@@ -9981,10 +10053,16 @@ const popClose=()=>{
     const kur=e.target&&e.target.closest&&e.target.closest('[data-tool]');
     const t=kur&&kur.dataset.tool; if(!t)return;
     e.stopPropagation();
-    if(t==='scale'){
+    /* Scale ir Angle - tas pats langelis virs juostos, tik kita jo eilute. Kol jis
+       atidarytas, juosta paslepta, tad perjungti tarp ju galima tik uzdarius. */
+    if(t==='scale'||t==='angle'){
       const p=$('gl3dPop'); if(!p)return;
-      if(p.style.display!=='none')popClose();
-      else{p.style.display='flex';popRow(false);}
+      if(p.style.display!=='none'){popClose();return;}
+      if(t==='angle')slicerFaceOff();
+      $('gl3dPopScale').style.display=t==='scale'?'':'none';
+      $('gl3dPopAngle').style.display=t==='angle'?'':'none';
+      if(t==='angle')slicerAngleFill();
+      p.style.display='flex';popRow(false);
       return;
     }
     /* Viena „Fit" ikona (V 09-15): perjungikliai jau perstato modeli iskart, tad dvi
@@ -10005,6 +10083,73 @@ const popClose=()=>{
   const pd=document.getElementById('popDone');
   if(pd)pd.addEventListener('click',e=>{e.stopPropagation();popClose();});
 }
+/* ---- SL-rotate: bet koks kampas (V 2026-12-04) -------------------------------
+   Ko truko: pastatymas ir „Place on face" visada paguldo detale ant plokstumos, o
+   rankiniai mygtukai suka tik ketvirciais - kubo ant virsunes pastatyti nebuvo kaip,
+   ir dervu testu modelius teko sukti kita programa.
+   Laukeliai rodo DABARTINE padeti kaip tris posukius nuo failo padeties: pirma X,
+   tada Y, tada Z (apie vertikale). Ivedus kampus jie virsta lygiai tokia transformacija
+   (`rxDeg`, `ryDeg`, `rzDeg`, be ketvirciu), tad atidarius langeli ir nieko nekeitus
+   detale nepajuda (zr. apvalinima zemiau).
+   Padeti skaiciuojam PACIU `place()`: per ji perleidziam koordinaciu asis ir skaitom,
+   kur jos atsidure - taip langelis negali nesutapti su tuo, kas pjaustoma. */
+const ANG_DEG=180/Math.PI;
+function slicerAngleNow(){
+  const m=slicerMod.place(new Float32Array([0,0,0, 1,0,0, 0,1,0, 0,0,1]),
+                          Object.assign({},slicerTr,{scale:1}));
+  /* `place()` dar pastumia, kad gulėtu ant plokstes - asis gaunam atimdami pradzia. */
+  const asis=i=>[m[3*i+3]-m[0],m[3*i+4]-m[1],m[3*i+5]-m[2]];
+  const ex=asis(0),ey=asis(1),ez=asis(2);
+  /* M = Rz(c)·Ry(b)·Rx(a) - ta pati tvarka, kuria `place()` taiko rxDeg, ryDeg, rzDeg. */
+  const s=Math.max(-1,Math.min(1,-ex[2]));
+  const b=Math.asin(s);
+  let a,c;
+  if(Math.abs(s)<0.99999){a=Math.atan2(ey[2],ez[2]);c=Math.atan2(ex[1],ex[0]);}
+  else{a=0;c=Math.atan2(-ey[0],ey[1]);}   // statmenai - X ir Z sutampa, viska atiduodam Z
+  /* Simtosios laipsnio: atidarius ir patvirtinus nieko nekeitus, 10 mm detale pasislenka
+     maziau nei per mikrona (desimtosios duodavo ~5 mikronus). */
+  const r=v=>{const x=Math.round(v*ANG_DEG*100)/100;return x===0?0:x;};   // be „-0"
+  return {a:r(a),b:r(b),c:r(c)};
+}
+function slicerAngleFill(){
+  if(!slicerRaw||!slicerMod)return;
+  const k=slicerAngleNow();
+  $('popAngX').value=k.a; $('popAngY').value=k.b; $('popAngZ').value=k.c;
+  /* „On a corner" naudoja modulio `faceDownTilt` (nuo 3.8.0); su senesniu tiesiog
+     neveikia, o laukeliai veikia su bet kuriuo. */
+  $('popAngCorner').disabled=!slicerMod.faceDownTilt;
+}
+const angNorm=v=>{v=Number(v); if(!isFinite(v))v=0; v=((v+180)%360+360)%360-180; return v===-180?180:v;};
+/* Po pasukimo - ta pati uodega, kaip po „Place on face": verdiktas apie pastatyma
+   nebegalioja, dydzio eilute perrasoma, netelpancio zyme nuimama. Ant plokstes
+   NEsukam (`fitOnPlate`): Z kampa ka tik ivede pats zmogus. */
+function slicerAngleDone(vardas){
+  slicerPlaceNote(null,null);
+  slicerSizeNote(vardas,slicerDydis(false));
+  slicerNuimkNetelpa();
+  slicerRender();
+  slicerAngleFill();
+}
+function slicerAngleApply(){
+  if(!slicerRaw||!slicerMod||slicerBusyStop())return;
+  slicerTr=Object.assign(slicerMod.makeTransform(),{
+    rxDeg:angNorm($('popAngX').value),ryDeg:angNorm($('popAngY').value),
+    rzDeg:angNorm($('popAngZ').value),scale:slicerTr.scale});
+  slicerAngleDone('Angle');
+}
+['popAngX','popAngY','popAngZ'].forEach(id=>$(id).addEventListener('change',slicerAngleApply));
+/* Ant virsunes: kubo kuno istrizaine (failo asimis [1,1,1]) - vertikaliai, kampas
+   zemyn. Kampus duoda tas pats `faceDownTilt`, kaip „Place on face", o posuki ant
+   plokstes cia jau renkasi `fitOnPlate`: zmogus prase „ant kampo", ne konkretaus Z. */
+$('popAngCorner').addEventListener('click',e=>{
+  e.stopPropagation();
+  if(!slicerRaw||!slicerMod||!slicerMod.faceDownTilt||slicerBusyStop())return;
+  const tilt=slicerMod.faceDownTilt([1,1,1]);
+  slicerTr=slicerMod.fitOnPlate(slicerRaw,
+    Object.assign(slicerMod.makeTransform(),tilt,{scale:slicerTr.scale})).tr;
+  slicerHome=true;                     // detale pasisuko - zvilgsnis statomas is naujo
+  slicerAngleDone('On a corner');
+});
 /* Popup'ai NIEKO neskaiciuoja patys - tik persiuncia i esamus laukus. */
 /* Apatine riba - 0,1 %, ne 10 %: plokste 40,8 x 30,6 mm, tad zaislo dydzio STL
    (o tokiu internete pilna) telpa tik ties keliais procentais, ir sena riba
@@ -10260,7 +10405,14 @@ $('slicerSave').addEventListener('click',async()=>{
        nedingo - o antras „Send" tada siusdavo daikta, kurio ekrane nebesimato
        (V 09-10). `slicerOwnsPreview` cia NEnuimam, tad `slicerButtons(true)` grazina
        ir juostele ant vaizdo. */
-    if(cancelled){
+    /* NEPAVYKO (SL-failview, V 2026-12-05): dingo WiFi, printeris ar uzsiverte
+       nesiojamojo dangtis. Modelis ir rezultatas lieka atmintyje (`slicerOut`
+       nuvalomas tik pavykus), tad elgiames kaip po „Cancel": vaizdas lieka slicerio,
+       grazinami paslėpti irankiai, o kortelėje lieka klaidos tekstas - „Send" galima
+       spausti is naujo. Anksciau vaizdas buvo atiduodamas niekam ir drobeje stovedavo
+       „Choose an STL file", nors darbas nebuvo pražuvęs. */
+    const nepavyko=!cancelled&&!savedName&&!!slicerOut;
+    if(cancelled||nepavyko){
       /* NIEKO NEPIESIAM (V 09-10). Siunciant ant drobes neuzdedama jokia perdanga -
          eiga rodoma korteles eiluteje ir snacke, - tad piesinys visa laika stovejo
          nepaliestas. Belieka grazinti tai, kas buvo PASLEPTA: formos irankius, vaizdo
@@ -10270,7 +10422,7 @@ $('slicerSave').addEventListener('click',async()=>{
          ⚠️ `slicerOverlayOff()` cia kviesti NEGALIMA: jis valo `printPreviewCanvas`,
          o „Printed layers" vaizdas gyvena kaip tik toje drobeje - Cancel ji istrindavo. */
       slicerButtons(true); slicerWorkUI(false,false,true);
-      prog.textContent=progWas;
+      if(cancelled)prog.textContent=progWas;   // nepavykus lieka klaidos tekstas
     }else{
     /* Kad ir kaip baigesi - „Unpacking..." nebeturi likti kaboti drobeje
        (V 08-12: pranesimas liko, nors failas seniai suejo). */
@@ -11518,6 +11670,45 @@ try{const fwUpd=sessionStorage.getItem('tmFwUpd');if(fwUpd){sessionStorage.remov
      kurio nei ekrano kadras, nei stendas neparodo skaiciais. */
   window.DBGCAP=()=>capMesh?{vis:capMesh.visible,y:capMesh.position.y,w:capMesh.scale.x,
     d:capMesh.scale.y,tex:capW+'x'+capH,mine:mesh===fieldMesh}:null;
+  /* ---- Slicerio pjuvio DANGTIS (GL-ondemand, V 2026-12-05) ------------------------
+     Slicerio modelis yra STL pavirsius, tad pjuvio plokstuma ji nukerta, bet vidaus
+     neuzdengia: perpjauta detale ir atramos atrodydavo tuscios. Dangtis cia - pats
+     SLUOKSNIO PNG, kuris keliaus i printeri: rodomas tiksliai tas plotas, kuris bus
+     apsviestas, su atramomis, be jokio savo skaiciavimo.
+     Kaip PNG gula ant plokstes (ismatuota stende 2026-12-05, `cap_zondas.py`): 320 x 240
+     tasku dengia visa plokste 40,8 x 30,6 mm; X stulpelis - scenos x, o eilute APVERSTA:
+     PNG virsus yra plokstes tolimas (+z) kraštas. `alphaMap` ima sviesuma: kas kietes,
+     tas uzdengta, juoda - kiaura (tikros ertmes lieka ertmemis).
+     Piesiamas tik tol, kol vaizdas slicerio ir pjuvis ijungtas. */
+  let sliceCap=null,sliceTex=null,sliceSeq=0;
+  const sliceCapNuimk=()=>{ if(sliceCap)sliceCap.visible=false; };
+  window.gl3dSliceCap=async png=>{
+    const mano=++sliceSeq;
+    if(!png||CLIP===null||!ren||!scene||!window.slicerOwnsPreview){sliceCapNuimk();return false;}
+    let bm=null;
+    try{bm=await createImageBitmap(new Blob([png],{type:'image/png'}));}catch(e){sliceCapNuimk();return false;}
+    /* Kol PNG issikodavo, slankiklis galejo nuslinkti kitur arba pjuvis issijungti. */
+    if(mano!==sliceSeq||CLIP===null||!window.slicerOwnsPreview){if(bm.close)bm.close();return false;}
+    if(!sliceCap){
+      const g=new T.BufferGeometry(), x=MX/2, z=MY/2;
+      g.setAttribute('position',new T.BufferAttribute(new Float32Array([-x,0,-z, x,0,-z, x,0,z, -x,0,z]),3));
+      /* v=1 ties -z: PNG apatine eilute yra plokstes artimas kraštas. */
+      g.setAttribute('uv',new T.BufferAttribute(new Float32Array([0,1, 1,1, 1,0, 0,0]),2));
+      g.setIndex([0,2,1, 0,3,2]);
+      sliceCap=new T.Mesh(g,new T.MeshBasicMaterial({color:0xb85c08,alphaTest:0.5,side:T.DoubleSide}));
+      scene.add(sliceCap);
+    }
+    /* `dispose` atlaisvina tik GPU teksturos kopija; dekoduotas paveikslas uzdaromas atskirai. */
+    if(sliceTex){if(sliceTex.image&&sliceTex.image.close)sliceTex.image.close(); sliceTex.dispose();}
+    sliceTex=new T.Texture(bm); sliceTex.flipY=false; sliceTex.needsUpdate=true;
+    sliceCap.material.alphaMap=sliceTex; sliceCap.material.needsUpdate=true;
+    /* Plaukas zemiau pjuvio - kaip SD dangtis: kitaip jis kovotu su modelio krastu del pikselio. */
+    sliceCap.position.y=CLIP_PL.constant-0.01;
+    sliceCap.visible=true;
+    return true;
+  };
+  window.DBGSLICECAP=()=>sliceCap?{vis:sliceCap.visible,y:sliceCap.position.y,
+    tex:sliceTex&&sliceTex.image?sliceTex.image.width+'x'+sliceTex.image.height:null}:null;
   const clipTaikyk=()=>{
     if(!ren||!mesh)return false;
     const buvo=(mesh.material.clippingPlanes||[]).length;
@@ -11526,6 +11717,7 @@ try{const fwUpd=sessionStorage.getItem('tmFwUpd');if(fwUpd){sessionStorage.remov
       if(buvo){mesh.material.clippingPlanes=[];mesh.material.needsUpdate=true;}
       if(window.gl3dSupClip)gl3dSupClip(null);
       capNuimk();
+      sliceCapNuimk(); sliceSeq++;      // ir dar kelyje esancio PNG nebepiesim
       return true;
     }
     /* Auksti gali nurodyti ir sliceris: jo modelis neturi nieko bendro su
