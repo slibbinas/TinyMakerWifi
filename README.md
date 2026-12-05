@@ -63,26 +63,29 @@ Three ways to get the firmware onto the printer - the first is by far the easies
 
 ### Method 1: Web flasher (recommended)
 
-**[connect.tinymakerwifi.com/flash.php](https://connect.tinymakerwifi.com/flash.php)** flashes the latest release straight from your browser - nothing to download or install *(contributed by [@Briadark](https://github.com/Briadark))*:
+**[flash.tinyowllabs.com/tinymakerwifi](https://flash.tinyowllabs.com/tinymakerwifi)** installs the firmware straight from your browser - nothing to download or install. It can also back up the printer's whole flash first and put that backup back later:
 
 1. Connect the printer to your computer via USB.
 2. Open the web flasher in **Chrome or Edge** (they support Web Serial; Firefox/Safari don't).
 3. Click **Connect** and select the printer's serial port (unsure which? unplug/replug the USB cable and watch which entry appears).
-4. Flash - the tool fetches the latest release itself. Power cycle the printer when it finishes.
+4. Optional but wise: **Back up** - saves the printer's current flash to your computer, so you can return to it with **Restore**.
+5. **Install** - pick **Stable** (or **Beta**) and the tool fetches that release itself. The printer restarts when it finishes.
 
 If your computer does **not** recognize the printer over USB, install the CH340 driver from the `Driver` folder of this repository (`CH341SER.EXE`), then try again.
 
-#### Flashing fails with `ERROR: Timeout`?
+The earlier flasher, **[connect.tinymakerwifi.com/flash.php](https://connect.tinymakerwifi.com/flash.php)** *(contributed by [@Briadark](https://github.com/Briadark))*, still works as an alternative.
 
-If the flasher connects, downloads the firmware and then dies partway through **Writing firmware-full.bin**, the transfer speed is almost always the culprit - not the browser:
+#### Flashing fails partway (`Timeout`)?
 
-1. **Lower the baud rate.** The **Baud rate** dropdown on the flasher page defaults to `921600`. Set it to **115200** and flash again. It takes a few minutes instead of ~30 seconds, but it tolerates marginal cables and USB-serial chips far better.
+If the flasher connects and then dies partway through writing, the transfer speed is almost always the culprit - not the browser:
+
+1. **Connect again.** After a failed try the flasher uses a slower speed on the next **Connect**. It takes a few minutes instead of ~30 seconds, but it tolerates marginal cables and USB-serial chips far better.
 2. **Swap the USB cable.** Charge-only cables and cables with thin data lines are the second most common cause. Use a short, known-good data cable.
 3. **Plug straight into the computer**, not through a hub, dock, monitor or keyboard port.
 4. **Update the CH340 driver** (see above) - an old Windows-bundled driver produces exactly this symptom.
 5. **Several ports in the picker?** Unplug the printer, reopen the port picker, plug it back in, and choose the entry that appears.
 
-Still stuck after all five? Open an [issue](https://github.com/slibbinas/TinyMakerWifi/issues) with the flasher log and the baud rate you used.
+Still stuck after all five? Open an [issue](https://github.com/slibbinas/TinyMakerWifi/issues) with the flasher log (**Details → Copy log**).
 
 ### Method 2: Already running TinyMakerWifi? Update over WiFi
 
