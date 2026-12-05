@@ -24,6 +24,7 @@ GROUPS = {
     'test_pradzia': 'Pultas: pradžia, derva, Dry run, pagalba',
     'test_sd': 'Pultas: SD tvarkyklė ir modelio peržiūra',
     'test_spausdinimas': 'Pultas: spausdinimas, pauzė, stabdymas, tęsimas',
+    'test_nustatymai': 'Pultas: nustatymai, dervos profiliai, atsarginė kopija, atnaujinimas',
 }
 VERDICT = {'passed': ('✓', 'praėjo', 'ok'), 'failed': ('✗', 'nepraėjo', 'bad'), 'skipped': ('–', 'praleista', 'skip'),
            'known': ('!', 'žinomas radinys', 'known')}
