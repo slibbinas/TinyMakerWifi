@@ -1575,6 +1575,12 @@ const slicerShowLayer=n=>{
      modelio ir slankiklis atrodydavo nieko nedarantis (V 08-19). */
   const H=slicerModelH();
   if(gl3dUp())gl3dClip(n>=slicerOut.layers||!H?null:Math.max(0,Math.min(1,n*0.05/H)));
+  /* Pjuvio dangtis - to paties sluoksnio PNG (GL-ondemand). Iki virsaus pjuvio nera,
+     tad ir dangcio nereikia; `gl3dClip(null)` ji nuima pats. */
+  if(window.gl3dSliceCap&&n<slicerOut.layers&&H){
+    const f=slicerOut.files&&slicerOut.files[n-1];
+    gl3dSliceCap(f&&f.data?f.data:null);
+  }
   if(slicerMaskOn)slicerMaskDraw(n);
   /* Sluoksnio numeris PRIE paties slankiklio - taip daro visi slicer'iai. */
   {const N=$('gl3dLayerNo'); if(N)N.textContent=n+' / '+slicerOut.layers;}
