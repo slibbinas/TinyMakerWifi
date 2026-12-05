@@ -174,7 +174,7 @@ window.addEventListener('DOMContentLoaded',function(){window.tmSyncSite();tmWire
 </div>
 
 <header class="hero">
-  <span class="badge">User Manual · v1.0.5</span>
+  <span class="badge">User Manual · v1.0.6</span>
   <h1>TinyMakerWifi</h1>
   <p class="tag">WiFi, wireless upload &amp; over-the-air updates for the TinyMaker resin printer</p>
   <p class="author">by <b>Viktoras Šidlauskas</b> · <a href="https://github.com/slibbinas">@slibbinas</a> · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a></p>
@@ -364,10 +364,14 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
       itself does not fit; if only supports reach past the plate, the size stays and the card warns that the
       edge supports will be cut), <i>max</i> makes it as large as the plate allows, up to 300&nbsp;%. Changing either switch re-places the
       part at once. <b>Lay flat</b>, <b>Flip over</b>, <b>Tilt 90&deg;</b> and <b>Rotate 90&deg;</b> are there when you
-      would rather decide yourself, and the <b>Fit</b> button on the 3D view puts it back the way the two switches say.</li>
-    <li>Watch it slice - supports and a raft are generated automatically, and the dashboard locks under a spinner while it works, just like during a print.</li>
-    <li>Check the result in the preview: 3D with or without supports, the flat 2D layers, or the <b>UV view</b> - each layer exactly as the masking LCD will shine it.</li>
-    <li>Press <b>Send to printer</b> - the sliced model lands on the SD card ready to print, exactly like a PrusaSlicer upload.</li>
+      would rather decide yourself, and the <b>Fit</b> button on the 3D view puts it back the way the two switches say.
+      Two more tools sit on the 3D view. <b>Place on face</b> lights up every flat face the part can stand
+      on as you move the mouse over it - click one and the part stands on it (on a phone, tap the face with
+      one finger). <b>Angle</b> turns the part by exactly the angle you type in the <i>X&deg;</i>,
+      <i>Y&deg;</i> and <i>Z&deg;</i> fields, and its <b>Corner</b> button stands the part on a corner.</li>
+    <li>Watch it slice - supports and a raft are generated automatically, and the dashboard locks under a spinner while it works, just like during a print. Changed your mind? While it works the button turns into a red <b>Stop</b>: slicing ends at once, and you can slice again straight away.</li>
+    <li>Check the result in the preview: 3D with or without supports, the flat 2D layers, or the <b>UV view</b> - each layer exactly as the masking LCD will shine it. Drag the layer slider to cut the model open: the cut face shows the exact area the printer will cure at that layer, supports and hollows included.</li>
+    <li>Press <b>Send to printer</b> - the sliced model lands on the SD card ready to print, exactly like a PrusaSlicer upload. If the send fails, the result stays on screen and you can send it again.</li>
   </ol>
   <p><b>Six settings sit under those buttons</b>, and <b>Reset to defaults</b> puts them all back: <b>Supports</b>
   (no, regular or tree), <b>Strength</b> (light, normal, strong), <b>Placement</b>, <b>Tip</b>,
@@ -946,7 +950,7 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
    closed by script, and the TinyMakerWifi link at the top leads home instead (V 2026-09-26). */
 (function(){try{var h=document.referrer?new URL(document.referrer).hostname:"";var lan=/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h)||/\.local$/.test(h);if(!(lan&&history.length<=1))return;document.querySelectorAll(".tmclose").forEach(function(e){e.hidden=false;});var a=document.querySelector(".tmcrumb a,.crumb a");if(a){var o=new URL(document.referrer).origin+"/";a.textContent="Printer";a.href=o;a.title="Back to the printer dashboard";a.onclick=function(){window.close();setTimeout(function(){location.href=o;},300);return false;};}}catch(e){}})();</script>
 <footer>
-  <p>TinyMakerWifi · User Manual · v1.0.5 · by Viktoras Šidlauskas · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a><br>
+  <p>TinyMakerWifi · User Manual · v1.0.6 · by Viktoras Šidlauskas · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a><br>
   Based on the open-source <a href="https://tinymaker3d.com/">TinyMaker 3D printer</a>. Firmware MIT-licensed.</p>
 </footer>
 </body>
