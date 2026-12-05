@@ -1,7 +1,11 @@
 """Test parts, generated in code: no binary files of unknown origin in the repo,
 and every size the tests check is known exactly."""
+import io
 import math
 import struct
+import zipfile
+
+from PIL import Image, ImageDraw
 
 
 def _write(path, tris):
@@ -49,3 +53,19 @@ def sfera(path, r=12.0, n=160):
             t.append((a, b, c))
             t.append((a, c, d))
     return _write(path, t)
+
+
+def sl1(path, layers=20):
+    """A printable archive as the SD manager takes it: a ZIP holding one PNG per
+    layer in a folder (the layout our browser slicer writes) - a disc that
+    narrows towards the top, so the layer preview has something to show."""
+    name = path.stem
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_STORED) as z:
+        for i in range(1, layers + 1):
+            im = Image.new('L', (160, 120), 0)
+            r = 40 - 30 * (i - 1) / max(1, layers - 1)
+            ImageDraw.Draw(im).ellipse((80 - r, 60 - r, 80 + r, 60 + r), fill=255)
+            b = io.BytesIO()
+            im.save(b, 'PNG')
+            z.writestr('%s/%05d.png' % (name, i), b.getvalue())
+    return path

@@ -133,8 +133,9 @@ def _router(lib, net):
     return route
 
 
-def _window(browser, url, lib, request, mobile, slicer=True):
+def _window(browser, url, lib, request, mobile, slicer=True, home=False):
     lv = level(request.config)
+    scen = request.node.get_closest_marker('scenarijus')
     if lv == 'telefonas':
         # The printer tab run.ps1 opened with an Android intent. A tab created
         # over CDP (new_page) cannot reach the printer on the phone - Chrome
@@ -154,6 +155,10 @@ def _window(browser, url, lib, request, mobile, slicer=True):
     page.route('**/lib/**', _router(lib, net))
     p = Pultas(page, mobile=mobile, remote=lv == 'telefonas')
     p.net = net
+    if scen:
+        # A demo printer state no click can reach (scripts/dev/demo_shim.js
+        # SCENARIO). Environment, not user input; stand only (marker stendas).
+        page.add_init_script("localStorage.setItem('tmDemoScenario', %r)" % scen.args[0])
     page.goto(url)
     if lv != 'stendas':
         page.wait_for_function("typeof statusData!=='undefined'&&statusData&&!!statusData.firmwareBuild", timeout=60000)
@@ -164,6 +169,8 @@ def _window(browser, url, lib, request, mobile, slicer=True):
     if slicer:
         p.open_slicer()
         REPORT.meta.setdefault('modulis', p.js("slicerMod.VERSION"))
+    if home:
+        p.home_ready()
     yield p
     # Every case ends with a picture of the view for the report, and any
     # uncaught page error or console error fails it - even if its own checks passed.
@@ -198,6 +205,18 @@ def tuscias(browser, target_url, lib_dir, request):
     yield from _window(browser, target_url, lib_dir, request, False, slicer=False)
 
 
+@pytest.fixture
+def namai(browser, target_url, lib_dir, request):
+    """Desktop window on the dashboard's home view, SD list loaded, slicer closed."""
+    yield from _window(browser, target_url, lib_dir, request, False, slicer=False, home=True)
+
+
+@pytest.fixture
+def namai_tel(browser, target_url, lib_dir, request):
+    """Phone window (or the real phone) on the home view, slicer closed."""
+    yield from _window(browser, target_url, lib_dir, request, True, slicer=False, home=True)
+
+
 @pytest.fixture(scope='session')
 def modeliai(tmp_path_factory):
     d = tmp_path_factory.mktemp('modeliai')
@@ -206,6 +225,7 @@ def modeliai(tmp_path_factory):
              sfera=modeliai_gen.sfera(d / 'sfera.stl'))
     (d / 'ne-stl.stl').write_text('this is not an STL file\n')
     m['ne_stl'] = d / 'ne-stl.stl'
+    m['sl1'] = modeliai_gen.sl1(d / 'bandymas.sl1')
     return m
 
 
@@ -216,7 +236,7 @@ def pytest_collection_modifyitems(config, items):
     for it in items:
         if lv != 'stendas' and it.get_closest_marker('stendas'):
             it.add_marker(pytest.mark.skip(reason='only on the stand: %s' % it.get_closest_marker('stendas').args[0]))
-        elif lv == 'telefonas' and 'telefonas' not in it.fixturenames:
+        elif lv == 'telefonas' and not {'telefonas', 'namai_tel'} & set(it.fixturenames):
             it.add_marker(pytest.mark.skip(reason='computer-window case; the phone level runs the phone cases'))
 
 
@@ -228,6 +248,8 @@ def pytest_configure(config):
     global REPORT
     config.addinivalue_line('markers', 'stendas(why): runs only on the stand (would write to the printer, or '
                                        'relies on the demo printer)')
+    config.addinivalue_line('markers', 'scenarijus(name): demo printer state set before the page loads '
+                                       '(scripts/dev/demo_shim.js SCENARIO)')
     REPORT = Report(level(config))
     lv = level(config)
     if lv == 'stendas':
