@@ -20,8 +20,13 @@ GROUPS = {
     'test_pjaustymas': 'Pjaustymas, siuntimas, sluoksniai, nustatymai',
     'test_atsparumas': 'Atsparumas: ryšys, dideli ir blogi failai',
     'test_telefonas': 'Telefono dydžio langas',
+    'test_navigacija': 'Pultas: meniu ir nustatymų skiltys',
+    'test_pradzia': 'Pultas: pradžia, derva, Dry run, pagalba',
+    'test_sd': 'Pultas: SD tvarkyklė ir modelio peržiūra',
+    'test_spausdinimas': 'Pultas: spausdinimas, pauzė, stabdymas, tęsimas',
 }
-VERDICT = {'passed': ('✓', 'praėjo', 'ok'), 'failed': ('✗', 'nepraėjo', 'bad'), 'skipped': ('–', 'praleista', 'skip')}
+VERDICT = {'passed': ('✓', 'praėjo', 'ok'), 'failed': ('✗', 'nepraėjo', 'bad'), 'skipped': ('–', 'praleista', 'skip'),
+           'known': ('!', 'žinomas radinys', 'known')}
 
 
 LEVEL_TITLE = {'stendas': 'stendas (demo pultas)', 'gyvas': 'gyvas printeris', 'telefonas': 'tikras telefonas'}
@@ -51,7 +56,13 @@ class Report:
     def add(self, item, rep):
         c = self.case(item)
         c['dur'] += rep.duration
-        if rep.skipped and rep.when in ('setup', 'call'):
+        if hasattr(rep, 'wasxfail') and rep.when == 'call':
+            # A known finding (pytest.mark.xfail): still failing as expected, or fixed.
+            c['outcome'] = 'known' if rep.skipped else 'passed'
+            c['why'] = ('' if rep.skipped else 'Radinys nebesikartoja - galima nuimti žymą. ') + rep.wasxfail
+            if rep.skipped:
+                c['why'] += '\n' + short(rep.longreprtext)
+        elif rep.skipped and rep.when in ('setup', 'call'):
             c['outcome'] = 'skipped'
             c['why'] = str(rep.longrepr[2]) if isinstance(rep.longrepr, tuple) else str(rep.longrepr)
         elif rep.failed:
@@ -60,7 +71,7 @@ class Report:
             c['why'] += ('' if not c['why'] else '\n') + ('[%s] ' % rep.when if rep.when != 'call' else '') + short(msg)
 
     def write(self):
-        rows, n = [], {'passed': 0, 'failed': 0, 'skipped': 0}
+        rows, n = [], {'passed': 0, 'failed': 0, 'skipped': 0, 'known': 0}
         for c in self.cases.values():
             n[c['outcome']] += 1
         for g, title in GROUPS.items():
@@ -73,7 +84,7 @@ class Report:
             rows.append('</div>')
         head = ' · '.join('%s: %s' % (k, html.escape(str(v))) for k, v in self.meta.items())
         page = TEMPLATE % dict(
-            lvl=LEVEL_TITLE[self.level], ok=n['passed'], bad=n['failed'], skip=n['skipped'], secs=round(time.time() - self.t0),
+            lvl=LEVEL_TITLE[self.level], ok=n['passed'], bad=n['failed'], skip=n['skipped'], known=n['known'], secs=round(time.time() - self.t0),
             when=time.strftime('%Y-%m-%d %H:%M'), head=head, rows='\n'.join(rows))
         self.page.write_text(page, encoding='utf-8')
         return self.page
@@ -133,15 +144,15 @@ html,body{background:var(--bg);color:var(--text);margin:0}body{font:15px/1.45 sy
 .sum .o{color:var(--ok);font-weight:700}.sum .b{color:var(--bad);font-weight:700}.meta{color:var(--muted);font-size:13px}
 .tbl{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}
 details{border-bottom:1px solid var(--border)}details:last-child{border-bottom:0}summary{padding:8px 12px;cursor:pointer;list-style:none}
-summary b{display:inline-block;width:18px}.ok summary b{color:var(--ok)}.bad summary b{color:var(--bad)}.skip summary b{color:var(--muted)}
+summary b{display:inline-block;width:18px}.ok summary b{color:var(--ok)}.bad summary b{color:var(--bad)}.skip summary b{color:var(--muted)}.known summary b{color:var(--accent)}
 .bad summary{background:color-mix(in srgb,var(--bad) 10%%,transparent)}.dur{float:right;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .body{padding:4px 12px 12px 34px}code{font-size:12px;color:var(--muted)}pre{background:var(--code-bg);padding:8px;border-radius:8px;white-space:pre-wrap;font-size:12px;overflow-x:auto}
 pre.err{border-left:3px solid var(--bad)}figure{display:inline-block;margin:6px 8px 0 0;vertical-align:top}figure img{max-width:min(100%%,900px);border:1px solid var(--border);border-radius:8px}
 figcaption{font-size:12px;color:var(--muted)}#th{position:fixed;top:14px;right:16px;background:none;border:0;font-size:18px;color:var(--muted);cursor:pointer}
 </style></head><body><button id="th" title="Tema">◐</button><div class="wrap">
-<h1>Pulto automatiniai testai: slicerio langas · %(lvl)s</h1>
+<h1>Pulto automatiniai testai · %(lvl)s</h1>
 <div class="meta">%(when)s · %(secs)s s · %(head)s</div>
-<div class="sum"><span class="o">✓ %(ok)s praėjo</span><span class="b">✗ %(bad)s nepraėjo</span><span>– %(skip)s praleista</span></div>
+<div class="sum"><span class="o">✓ %(ok)s praėjo</span><span class="b">✗ %(bad)s nepraėjo</span><span>! %(known)s žinomi radiniai</span><span>– %(skip)s praleista</span></div>
 <div class="meta">Spauskite eilutę - atsidaro, ką testas tikrino, kodėl nepraėjo ir nuotraukos. Nepraėję atidaryti iš karto.</div>
 %(rows)s
 </div><script>document.getElementById('th').onclick=()=>{const r=document.documentElement,d=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.dataset.theme=d==='dark'?'light':'dark'};</script>
