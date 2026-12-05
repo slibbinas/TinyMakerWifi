@@ -4479,7 +4479,13 @@ void handleApiLibSlicerCheck() {
     e.onCard = SD.exists(("/lib/" + name).c_str());
     slicerSumCount++;
   }
-  if (!slicerSumCount) { sendApiError(502, "manifest empty"); return; }
+  if (!slicerSumCount) {
+    slicerFailVer = ver;
+    slicerFailMsg = "manifest empty";
+    slicerFailAt = millis();
+    sendApiError(502, "manifest empty");
+    return;
+  }
   slicerSumVer = ver;
   slicerSumAt = millis();
   if (!SD.exists("/lib")) SD.mkdir("/lib");
