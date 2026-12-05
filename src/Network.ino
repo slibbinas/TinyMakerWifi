@@ -3053,7 +3053,8 @@ unsigned long otaCheckedAt = 0;   // millis() of the last successful check
 // TWO KEYS (1.0.6). The printer carries a primary and a backup public key and
 // accepts a signature from either. Everything is signed with the primary; the
 // backup takes over only if the primary is lost or leaked, so the fleet keeps
-// updating instead of needing a reflash by hand.
+// updating instead of needing a reflash by hand. A leaked primary stays trusted
+// until a release signed with the backup drops it from update_pubkey.h.
 //
 // The slicer file list (lib/slicer-X.Y.Z.sha256) is signed the same way since
 // 1.0.6 (SL-sign), with its own message prefix - see handleApiLibSlicerCheck.
@@ -4194,6 +4195,11 @@ static SlicerSum slicerSums[SLICER_MAX_FILES];
 static uint8_t   slicerSumCount = 0;
 static String    slicerSumVer;       // which version the sums in RAM belong to
 static uint32_t  slicerSumAt = 0;    // kada tos sumos parsiustos (kesui)
+// A failed check is remembered too, like otaCheckLatest does: the dashboard
+// runs this path on its own, and each failed try blocks the loop for seconds.
+static String    slicerFailVer;      // version whose last check failed
+static String    slicerFailMsg;      // and the error it got
+static uint32_t  slicerFailAt = 0;
 
 // Only the shapes we publish. Anything else never becomes a path.
 static bool slicerNameOk(const String &n) {
@@ -4338,6 +4344,11 @@ static int slicerFetchSmall(const String &url, String &out, uint32_t maxLen) {
   WiFiClientSecure client;
   client.setInsecure();
   HTTPClient https;
+  // HTTP/1.0: the answer cannot be chunked. The loop below reads the raw
+  // stream, so chunk headers would end up inside the signed text and the
+  // signature would never match (audit 12-05; GitHub Pages sends a plain
+  // Content-Length today, measured, but that is not a promise).
+  https.useHTTP10(true);
   if (!https.begin(client, url)) return -1;
   https.setConnectTimeout(4000);
   https.setTimeout(6000);
@@ -4396,13 +4407,18 @@ void handleApiLibSlicerCheck() {
   String ver = server.arg("ver");
   if (!slicerVerOk(ver)) { sendApiError(400, "bad version"); return; }
 
-  // Ta pati versija per minute - antra karto neiname. Blokuojantis TLS cia
-  // uztrunka iki ~10 s, o si kelia paleidzia AUTOMATIKA, ne zmogus, tad
-  // kartojimosi tikimybe didesne nei OTA (auditas 08-22). otaCheckLatest
-  // kesuoja del lygiai tos pacios priezasties.
+  // Ta pati versija per minute - antra karto neiname. Du blokuojantys TLS
+  // kreipiniai (sarasas ir parasas) cia gali uztrukti iki kelioliktos sekundziu,
+  // o si kelia paleidzia AUTOMATIKA, ne zmogus, tad kartojimosi tikimybe
+  // didesne nei OTA (auditas 08-22). otaCheckLatest kesuoja del lygiai tos
+  // pacios priezasties - ir sekme, ir nesekme.
   if (slicerSumCount && slicerSumVer == ver && slicerSumAt &&
       millis() - slicerSumAt < 60000UL) {
     slicerAnswerFiles(ver);
+    return;
+  }
+  if (slicerFailAt && slicerFailVer == ver && millis() - slicerFailAt < 60000UL) {
+    sendApiError(502, slicerFailMsg.c_str());
     return;
   }
   // WHO SAYS THESE FILES ARE OURS: our signature (SL-sign, 1.0.6), not GitHub's
@@ -4418,17 +4434,29 @@ void handleApiLibSlicerCheck() {
   String url = OTA_VERSION_URL;
   url = url.substring(0, url.lastIndexOf('/') + 1) + "lib/slicer-" + ver + ".sha256";
   String body, sig;
+  const char *err = nullptr;
   int code = slicerFetchSmall(url, body, SLICER_MANIFEST_MAX);
-  if (code < 0) { sendApiError(502, "manifest unreachable"); return; }
-  if (code == SLICER_FETCH_TOO_BIG) { sendApiError(502, "manifest too large"); return; }
-  if (code != 200) { sendApiError(502, "manifest not found"); return; }
-  if (!body.length()) { sendApiError(502, "bad manifest"); return; }
-  code = slicerFetchSmall(url + ".sig", sig, SLICER_SIG_MAX);
-  if (code != 200 || !sig.length()) { sendApiError(502, "manifest is not signed"); return; }
-  if (!slicerListSigOk(ver, body, sig)) {
-    sendApiError(502, "manifest signature did not verify - refusing these files");
+  if (code < 0) err = "manifest unreachable";
+  else if (code == SLICER_FETCH_TOO_BIG) err = "manifest too large";
+  else if (code != 200) err = "manifest not found";
+  else if (!body.length()) err = "bad manifest";
+  if (!err) {
+    code = slicerFetchSmall(url + ".sig", sig, SLICER_SIG_MAX);
+    // A network failure must not read as "not signed": that one sends people
+    // looking for a publishing mistake that is not there.
+    if (code < 0) err = "manifest signature unreachable";
+    else if (code == 404) err = "manifest is not signed";
+    else if (code != 200 || !sig.length()) err = "bad manifest signature";
+    else if (!slicerListSigOk(ver, body, sig)) err = "manifest signature did not verify - refusing these files";
+  }
+  if (err) {
+    slicerFailVer = ver;
+    slicerFailMsg = err;
+    slicerFailAt = millis();
+    sendApiError(502, err);
     return;
   }
+  slicerFailAt = 0;
 
   slicerSumCount = 0;
   slicerSumVer = "";

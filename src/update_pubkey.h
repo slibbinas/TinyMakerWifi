@@ -5,9 +5,11 @@
 // The matching PRIVATE keys live OUTSIDE the repo (see that script).
 // The printer accepts a signature from EITHER key. Everything is signed
 // with the primary; the backup takes over only if the primary is lost or
-// leaked, so the fleet keeps updating without a manual reflash. Trusting
-// our own keys instead of GitHub's TLS certificate is what a per-region
-// certificate authority change made necessary (Garry, 09-22).
+// leaked, so the fleet keeps updating without a manual reflash. A leaked
+// primary stays trusted until a release signed with the backup drops it
+// from this list. Trusting our own keys instead of GitHub's TLS
+// certificate is what a per-region certificate authority change made
+// necessary (Garry, 09-22).
 #pragma once
 
 static const char UPDATE_PUBKEY_PRIMARY_PEM[] =
