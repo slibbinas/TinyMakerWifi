@@ -13,6 +13,25 @@ the upstream TinyMaker3D firmware is `1.0.2`. Format follows
 Credits: features are by **Viktoras Šidlauskas ([@slibbinas](https://github.com/slibbinas))**
 unless noted. Community contributors are tagged inline.
 
+## [1.0.6] - 2026-12-05
+
+- **Stand a part at any angle.** A new **Angle** tool in the slicer's 3D view turns the part by
+  exactly the angle you type for X, Y and Z, and **Corner** stands it on a corner - test cubes no
+  longer need another program first.
+- **See inside the sliced part.** Cutting the slicer preview with the layer slider now shows a
+  solid face: the exact area the printer cures at that layer, supports and hollows included,
+  instead of hollow walls.
+- **A failed send keeps your work.** If sending a sliced model to the printer fails, the result
+  and its tools stay on screen and you can send it again.
+- **Slicer updates are signed.** Before the printer copies a slicer module to the SD card, it now
+  checks our signature on the module's file list, with the same keys as the firmware update. It no
+  longer depends on GitHub's certificate or the printer's clock, so a certificate change on
+  GitHub cannot stop slicer updates. The printer also carries a backup key, so updates keep
+  working even if the main key ever has to be replaced.
+- **New USB installer link.** The dashboard's link for flashing over USB now opens
+  [flash.tinyowllabs.com](https://flash.tinyowllabs.com/tinymakerwifi), which can also back up
+  the printer first.
+
 ## [1.0.5] - 2026-12-04
 
 - **Slicing can be stopped.** While the dashboard slicer is cutting a model, the button turns
