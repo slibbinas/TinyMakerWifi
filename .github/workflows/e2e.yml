@@ -1,0 +1,56 @@
+name: e2e
+
+# Dashboard end-to-end tests on the stand: the real dashboard with the demo
+# shim's fake printer and the published slicer module, driven in Chrome without
+# a window by real mouse, finger and keyboard input. No printer, no phone.
+# Report-only for now: this check does not block merging (it is not a required
+# status check); the HTML report is attached to every run as an artifact.
+
+on:
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'tests/e2e/**'
+      - 'scripts/dev/demo_shim.js'
+      - 'scripts/dev/build_demo.py'
+      - 'scripts/assemble_dashboard.py'
+      - '.github/workflows/e2e.yml'
+  push:
+    branches: [ main ]
+    paths:
+      - 'web/**'
+      - 'tests/e2e/**'
+      - 'scripts/dev/demo_shim.js'
+      - 'scripts/dev/build_demo.py'
+      - 'scripts/assemble_dashboard.py'
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Google Chrome is preinstalled on GitHub's Ubuntu runners; the suite
+      # launches it through Playwright's 'chrome' channel, as on the dev PC.
+      - name: Install test packages
+        run: pip install pytest playwright pillow
+
+      # No local module folder here: the dashboard fetches the slicer module it
+      # asks for from GitHub Pages, exactly as a printer with internet does.
+      - name: Run the suite
+        run: python -m pytest tests/e2e -q -p no:cacheprovider -W ignore
+
+      - name: Attach the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-ataskaita
+          path: tests/e2e/ataskaita/
+          if-no-files-found: ignore

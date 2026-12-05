@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulto automatiniai testai - pasiūlymas</title>
+<style>
+:root{--bg:#f7f7f8;--card:#fff;--text:#1d1f24;--muted:#6b7280;--border:#e3e5e8;--accent:#f07a1a;--code-bg:#f0f1f3;--ok:#16a34a;--bad:#dc2626;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#15171c;--card:#1c1f26;--text:#e6e8ec;--muted:#9aa1ad;--border:#2c303a;--accent:#ff9740;--code-bg:#252932;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24}}
+:root[data-theme="dark"]{--bg:#15171c;--card:#1c1f26;--text:#e6e8ec;--muted:#9aa1ad;--border:#2c303a;--accent:#ff9740;--code-bg:#252932;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24}
+:root[data-theme="light"]{--bg:#f7f7f8;--card:#fff;--text:#1d1f24;--muted:#6b7280;--border:#e3e5e8;--accent:#f07a1a;--code-bg:#f0f1f3;--ok:#16a34a;--bad:#dc2626;--warn:#b45309}
+html,body{background:var(--bg);color:var(--text);margin:0}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:28px 0 8px;color:var(--accent)}
+.sub{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin:10px 0}
+.rek{border-left:4px solid var(--accent)}
+.tblwrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border);background:var(--card);margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+th{background:var(--code-bg);font-weight:600}tr:last-child td{border-bottom:0}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+code{background:var(--code-bg);padding:1px 5px;border-radius:5px;font-size:13px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--warn);font-weight:600}
+ul{margin:6px 0;padding-left:20px}li{margin:3px 0}
+#th{position:fixed;top:14px;right:16px;z-index:20;background:none;border:0;font-size:18px;color:var(--muted);cursor:pointer}
+.q{display:grid;grid-template-columns:28px 1fr;gap:4px 8px}.q b{color:var(--accent)}
+</style>
+</head>
+<body>
+<button id="th" title="Tema">◐</button>
+<div class="wrap">
+<h1>Pulto automatiniai testai: pasiūlymas</h1>
+<div class="sub">TinyMakerWiFi · testų infrastruktūra · 2026-12-05 · pradžia: slicerio langas, paskui visas pultas</div>
+<div class="card"><b>Sprendimas 2026-12-05:</b> V pritarė planui su visomis keturiomis rekomendacijomis. Kaip rinkinys veikia dabar - <code>tests/e2e/README.md</code>.</div>
+
+<div class="card rek">
+<b>Rekomendacija.</b> Trys lygiai, o pirmame PR - tik <b>1 lygis (stendas)</b>: tikras pultas su netikru printeriu ir tikru slicerio moduliu, Chrome be lango, apie 45 slicerio lango atvejai, viena PowerShell komanda ir automatinis paleidimas GitHub'e kiekvienam pulto PR.<br>
+<b>Kodėl:</b> stendui nereikia nei printerio, nei telefono, todėl jis gali bėgti prie kiekvieno pakeitimo ir pagauna didžiąją dalį to, ką iki šiol tikrinot rankomis. Gyvas printeris ir telefonas lieka trumpam patikrinimui prieš laidą.
+</div>
+
+<h2>1. Trys lygiai</h2>
+<div class="tblwrap"><table>
+<tr><th>Lygis</th><th>Kur bėga</th><th>Kada</th><th>Ką tikrina</th><th>Trukmė</th></tr>
+<tr><td><b>1 Stendas</b></td><td>Šiame kompiuteryje ir GitHub Actions (be printerio)</td><td>Kiekvienas PR, kuris keičia <code>web/</code>; rankomis bet kada</td><td>Visą slicerio langą: vaizdą, įrankius, pjaustymą, siuntimą į netikrą printerį, telefono dydžio langą</td><td class="n">~5 min</td></tr>
+<tr><td><b>2 Gyvas printeris</b></td><td>Tik šiame kompiuteryje, pultas <code>192.168.1.138</code></td><td>Prieš laidą, V perspėjus; jei printeris užimtas (<code>/api/status</code>), rinkinys sustoja</td><td>Kad tikras pultas iš printerio užsikrauna ir slicerio langas jame veikia. Nieko nespausdina, į SD nesaugo</td><td class="n">~3 min</td></tr>
+<tr><td><b>3 Telefonas</b></td><td>Fold7 per ADB, tikras telefono Chrome</td><td>Prieš laidą, kai keitėsi lietimas; ADB įjungiamas tik V sutikus ir išjungiamas po darbo</td><td>Pirštai tikrame ekrane, ekrano nuotraukos iš telefono</td><td class="n">~3 min</td></tr>
+</table></div>
+<div class="sub">2 ir 3 lygiui pagrindas jau yra (<code>gyvas-regresija.py</code>, <code>telefonas-b-testas.py</code>); juos perkelčiau į tą patį karkasą, kad ataskaita būtų viena.</div>
+
+<h2>2. Tikra naudotojo įvestis</h2>
+<p>Testas spaudžia ten, kur mygtukas <b>matomas ekrane</b>, ir siunčia tokius pat įvykius, kokius siunčia pelė, pirštas ar klaviatūra. Naršyklė juos laiko tikrais (<code>isTrusted=true</code>). Todėl pagaunamas ir uždengtas, paslėptas ar už ekrano nuslydęs mygtukas.</p>
+<div class="tblwrap"><table>
+<tr><th>Veiksmas</th><th>Kaip siunčiamas</th><th>Tikra įvestis?</th></tr>
+<tr><td>Paspaudimas, vilkimas, dešinys mygtukas, ratukas</td><td>Playwright pelė (Chrome <code>Input.dispatchMouseEvent</code>)</td><td class="ok">taip</td></tr>
+<tr><td>Vienas pirštas, du pirštai, suspaudimas artinimui</td><td>Chrome <code>Input.dispatchTouchEvent</code> (taip jau daro <code>face-stop-testas.py</code>)</td><td class="ok">taip</td></tr>
+<tr><td>Skaičiai laukuose, Enter, rodyklės slankikliui</td><td>Playwright klaviatūra</td><td class="ok">taip</td></tr>
+<tr><td>STL failo pasirinkimas</td><td>Failas paduodamas į <code>input</code> laukelį (<code>set_input_files</code>)</td><td class="warn">beveik</td></tr>
+<tr><td>Failo įmetimas pele į langą</td><td>Sukuriamas vilkimo įvykis su failu</td><td class="warn">ne visai</td></tr>
+<tr><td>Ryšio nutrūkimas, lėtas variklis</td><td>Naršyklės užklausos nutraukiamos ar vėlinamos</td><td>tai aplinka, ne naudotojas</td></tr>
+</table></div>
+<ul>
+<li><b>Failo pasirinkimas:</b> Windows failų lango naršyklė valdyti neleidžia. Pultas gauna tą patį <code>change</code> įvykį, kaip pasirinkus failą, tad tai artimiausia tikram, kas įmanoma.</li>
+<li><b>Įmetimas pele:</b> naršyklė neleidžia tikrai „nešti“ failo iš Windows. Įvykis sukuriamas iš kodo; tai vienintelė vieta, kur įvestis ne tikra. Siūlau šį atvejį palikti, nes jis tikrina, ar pultas apskritai priima įmestą failą.</li>
+<li><b>Rezultatas skaitomas iš puslapio</b> (kameros padėtis, detalės matmenys, sluoksnių skaičius, mygtuko būsena): tai matavimas, ne valdymas. Pulto funkcijų testas nekviečia.</li>
+<li><b>Skirtumas nuo dabartinių skriptų:</b> jie dažnai spaudžia mygtukus iš kodo (<code>.click()</code> per <code>evaluate</code>) ir patys suka detalę per <code>slicerTr</code>. Naujame rinkinyje to nebus.</li>
+</ul>
+
+<h2>3. Kaip tikrinamas vaizdas</h2>
+<div class="tblwrap"><table>
+<tr><th>Būdas</th><th>Ką duoda</th><th>Siūlau</th></tr>
+<tr><td><b>Matavimai iš puslapio</b></td><td>Kamera pasisuko, detalės matmenys atitinka (pvz. kubas pakreiptas 45° = 14,14 mm), mygtukas matomas, neuždengtas, įjungtas ar išjungtas</td><td class="ok">pagrindas</td></tr>
+<tr><td><b>Nuotraukos matavimas</b></td><td>Iš ekrano nuotraukos suskaičiuojamas detalės siluetas drobėje: plotas, centras, ribos. Patvirtina, kad vaizdas tikrai persipiešė, o ne tik pasikeitė skaičius</td><td class="ok">taip</td></tr>
+<tr><td><b>Palyginimas su etalonine nuotrauka</b></td><td>Rodo bet kokį pasikeitimą, bet 3D vaizdas be lango piešiamas programiškai, o Linux (GitHub) ir Windows kelių pikselių skirtumai jį dažnai klaidingai „sulaužytų“</td><td class="warn">tik ataskaitai: šalia rodomos „buvo“ ir „dabar“, sprendžia ne jis</td></tr>
+</table></div>
+<p>Klaida naršyklės konsolėje ar puslapio klaida bet kuriame atvejyje = atvejis nepraėjo.</p>
+
+<h2>4. Slicerio lango aprėptis (~45 atvejai)</h2>
+<div class="tblwrap"><table>
+<tr><th>Grupė</th><th>Atvejai</th><th class="n">Kiek</th></tr>
+<tr><td>Vaizdas</td><td>kairys vilkimas suka, dešinys stumia, ratukas artina, pelė be mygtuko nieko nekeičia, vienas pirštas suka, du pirštai stumia ir artina; detalė nuo to nepajuda</td><td class="n">6</td></tr>
+<tr><td>Įrankių juosta</td><td>Fit, Lay flat, Flip, Tilt, Rotate; Place on face (pelė, pirštas, dešinys atšaukia, vilkimas suka nepaguldęs); Scale (slankiklis, %, mm); Angle (laukai klaviatūra, „ant kampo“, varnelė). Kiekvienam: matmenys pasikeitė kaip turi, vaizdas persipiešė, mygtukas neuždengtas</td><td class="n">15</td></tr>
+<tr><td>Pjaustymas</td><td>Slice (progresas, sluoksnių skaičius), Stop, Stop ir iš karto Slice, Discard grąžina įrankius, Send (netikras printeris gavo failą su įvestu vardu), po pjaustymo įrankiai paslėpti</td><td class="n">7</td></tr>
+<tr><td>Sluoksnių slankiklis</td><td>pelė, rodyklių klavišai, pirštas, numeris sutampa su rodomu sluoksniu</td><td class="n">4</td></tr>
+<tr><td>Nustatymai</td><td>atramos, „Fit by“, dydis, AA, Reset; pasirinkimai išlieka perkrovus puslapį</td><td class="n">6</td></tr>
+<tr><td>Atsparumas</td><td>modulis neįsikrauna, ryšys nutrūksta pjaustant, didelis modelis, failas ne STL</td><td class="n">4</td></tr>
+<tr><td>Telefono dydis (412×915)</td><td>juosta telpa, langeliai neuždengia mygtukų, puslapis neslenka į šoną</td><td class="n">3</td></tr>
+</table></div>
+<div class="sub">Angle dar tik šakoje <code>slcr/angle</code>: kol mygtuko pulte nėra, jo atvejai pažymimi „praleista“, ne „nepraėjo“. Modeliai: maži (<code>bracket.stl</code> 2 KB, <code>cup10.stl</code> 50 KB) į repo, kubas generuojamas kode, didelis modelis generuojamas (4 MB <code>bareljefas.stl</code> į repo nekelčiau).</div>
+
+<h2>5. Paleidimas ir ataskaita</h2>
+<div class="tblwrap"><table>
+<tr><th>Kas</th><th>Kaip</th></tr>
+<tr><td>Stendas</td><td><code>powershell -File tests\e2e\run.ps1</code></td></tr>
+<tr><td>Vienas atvejis ar grupė</td><td><code>powershell -File tests\e2e\run.ps1 -Tik face</code></td></tr>
+<tr><td>Modulis iš slicerio šakos, ne išleistas</td><td><code>-Lib C:\PIO-build\exp2-wt\...</code> (kitaip imamas išleistas iš gh-pages, ta versija, kurios prašo pultas)</td></tr>
+<tr><td>Gyvas printeris / telefonas</td><td><code>-Lygis gyvas</code> / <code>-Lygis telefonas</code> (abu pirma paklausia patvirtinimo)</td></tr>
+<tr><td>Ataskaita</td><td><code>tests/e2e/ataskaita/index.html</code>: lentelė ✓/✗/praleista, kiekvienam atvejui nuotrauka, kas tikėta ir kas gauta, konsolės klaidos; atidaroma dešinėje panelėje</td></tr>
+<tr><td>GitHub</td><td>Naujas atskiras darbas <code>e2e</code> (esamo <code>build</code> neliečia), bėga, kai PR keičia <code>web/</code>; ataskaita pridedama prie paleidimo kaip atsisiunčiamas failas</td></tr>
+</table></div>
+<p>Įrankis: <b>pytest + Playwright</b>. Kodėl: vienas atvejis = viena funkcija, galima paleisti bet kurį atskirai, GitHub jį supranta be papildomo darbo. Reikia įdiegti <code>pytest</code> (dabar jo nėra; Playwright ir Pillow jau yra). Alternatyva - vienas savas skriptas kaip dabar: mažiau priklausomybių, bet atrinkti atvejus ir sudėti ataskaitą reikėtų rašyti patiems.</p>
+
+<h2>6. Ką rinkinys aptiks, o ko ne</h2>
+<div class="tblwrap"><table>
+<tr><th class="ok">Aptiks</th><th class="bad">Neaptiks</th></tr>
+<tr><td><ul>
+<li>neveikiantį ar nieko nedarantį mygtuką</li>
+<li>uždengtą, paslėptą, už ekrano išslydusį mygtuką (ir telefono dydžiu)</li>
+<li>neteisingą detalės padėtį ar matmenis po įrankio</li>
+<li>vaizdą, kuris nesisuka, nestumia, neartina ar nepersipiešia</li>
+<li>kabantį Stop, Slice, Discard, neteisingą mygtuko tekstą</li>
+<li>siuntimą su neteisingu vardu ar be failo</li>
+<li>JS klaidas ir pulto lūžimą nutrūkus ryšiui</li>
+</ul></td><td><ul>
+<li>tikrą printerio elgesį: įrašą į SD, spausdinimą, ekraną (tik 2 lygis iš dalies)</li>
+<li>tikros vaizdo plokštės piešimo klaidas (be lango piešia programiškai)</li>
+<li>tikro telefono naršyklės keistenybes, klaviatūrą, greitį (tik 3 lygis)</li>
+<li>ar sluoksnių turinys teisingas spausdinimui (tai variklio, ne pulto testai)</li>
+<li>„gražu ar negražu“: tai lieka V akims per ataskaitos nuotraukas</li>
+</ul></td></tr>
+</table></div>
+
+<h2>7. Darbo eilė</h2>
+<div class="tblwrap"><table>
+<tr><th>Nr</th><th>Darbas</th><th>Ką tai duoda</th><th>PR</th></tr>
+<tr><td class="n">1</td><td>Karkasas: vietinis serveris su demo pultu, modulio krovimas, pelės, piršto ir klaviatūros pagalbininkai, nuotraukos matavimas, ataskaita, <code>run.ps1</code></td><td>Visi kiti atvejai rašomi trumpai, vienodai</td><td>pirmas</td></tr>
+<tr><td class="n">2</td><td>Slicerio lango ~45 atvejai</td><td>Slicerio laidos tikrinamos be rankų</td><td>pirmas</td></tr>
+<tr><td class="n">3</td><td>GitHub darbas <code>e2e</code></td><td>Kiekvienas pulto PR patikrinamas pats</td><td>pirmas</td></tr>
+<tr><td class="n">4</td><td>Gyvas printeris ir telefonas tame pačiame karkase</td><td>Viena ataskaita prieš laidą</td><td>antras</td></tr>
+<tr><td class="n">5</td><td>Visas pultas (pradžia, spausdinimas, failai, nustatymai, Update)</td><td>Pilna aprėptis; atskiras planas, kai baigsis 1-3</td><td>vėlesni</td></tr>
+</table></div>
+<p>Radus produkto klaidą testo metu: netaisau, užrašau į ataskaitą ir pasakau, kurios srities ji (sliceris: <code>web/parts/*</code>, <code>wasm/</code>; printeris: <code>web/dashboard.html</code>, <code>src/*.ino</code>). Printerio nepaliečiu, kol printerio sesija ruošia 1.0.5.</p>
+
+<h2>8. Ko klausiu</h2>
+<div class="card q">
+<b>1</b><span>Ar pirmas PR = stendas + GitHub darbas (1-3), o gyvas printeris ir telefonas - antras PR? <i>Siūlau taip.</i></span>
+<b>2</b><span>Ar diegiam <code>pytest</code>? <i>Siūlau taip.</i></span>
+<b>3</b><span>GitHub darbas iš pradžių <b>tik informuoja</b> (raudonas nestabdo sujungimo), o kai kelias savaites bus stabilus - tampa privalomas? <i>Siūlau taip: kitaip pirmos melagingos klaidos stabdytų visus PR.</i></span>
+<b>4</b><span>Etaloninės nuotraukos tik ataskaitai, ne sprendimui? <i>Siūlau taip.</i></span>
+</div>
+</div>
+<script>
+document.getElementById('th').onclick=()=>{const r=document.documentElement,d=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.dataset.theme=d==='dark'?'light':'dark'};
+</script>
+</body>
+</html>

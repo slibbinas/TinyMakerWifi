@@ -185,6 +185,7 @@ to, kas jau surašyta — ten pilnas kontekstas):
 | Cloudflare worker'iais / hosting'u / `/plan` `/team` `/tests` panel'ais | [Firmware_Hosting/](Firmware_Hosting/) + [feedback-worker.md](Firmware_Hosting/feedback-worker.md) |
 | Versijų kopėčiomis / kas kur išleista | [ROADMAP.md](ROADMAP.md) |
 | Release istorija | [CHANGELOG.md](CHANGELOG.md) |
+| Pulto automatiniais testais (slicerio langas, stendas, CI `e2e`) | [tests/e2e/README.md](tests/e2e/README.md) |
 
 **PR šakos** (pilnos taisyklės — [CONTRIBUTING.md](CONTRIBUTING.md)): maža pataisa
 ar mažas self-contained feature → PR į `main`; didelis feature, WIP, daug failų →
