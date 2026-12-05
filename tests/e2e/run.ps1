@@ -51,7 +51,10 @@ if ($Lygis -eq 'telefonas') {
         $out = (& $bash $AdbToggle telefonas on 'TinyMakerWiFi e2e' 2>&1) | Out-String
         Write-Host $out.Trim()
         $turnOff = $true
-        foreach ($m in [regex]::Matches($out, '\d{1,3}(\.\d{1,3}){3}:\d{2,5}')) { & $adb connect $m.Value | Out-Null }
+        # The wireless-debugging port is in ADBToggle's info ("phone ip=... adb_port=...").
+        $info = (& $bash $AdbToggle info 'TinyMakerWiFi e2e' 2>&1) | Out-String
+        $m = [regex]::Match($info, 'phone ip=(\S+).*?adb_port=(\d+)')
+        if ($m.Success) { & $adb connect "$($m.Groups[1].Value):$($m.Groups[2].Value)" | Out-Null }
         Start-Sleep -Seconds 2
     }
     $dev = (& $adb devices) | Where-Object { $_ -match "`tdevice$" } | Select-Object -First 1

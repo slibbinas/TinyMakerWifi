@@ -138,6 +138,7 @@ def _window(browser, url, lib, request, mobile, slicer=True):
     if lv == 'telefonas':
         ctx, owned = browser.contexts[0], False       # the phone's real tab set
         page = ctx.new_page()
+        page.bring_to_front()       # Android pauses background tabs: they never finish loading
     else:
         vp = PHONE if mobile else DESKTOP
         ctx, owned = browser.new_context(viewport=vp, is_mobile=mobile, has_touch=mobile,
