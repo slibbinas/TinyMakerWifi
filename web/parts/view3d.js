@@ -518,6 +518,44 @@
      kurio nei ekrano kadras, nei stendas neparodo skaiciais. */
   window.DBGCAP=()=>capMesh?{vis:capMesh.visible,y:capMesh.position.y,w:capMesh.scale.x,
     d:capMesh.scale.y,tex:capW+'x'+capH,mine:mesh===fieldMesh}:null;
+  /* ---- Slicerio pjuvio DANGTIS (GL-ondemand, V 2026-12-05) ------------------------
+     Slicerio modelis yra STL pavirsius, tad pjuvio plokstuma ji nukerta, bet vidaus
+     neuzdengia: perpjauta detale ir atramos atrodydavo tuscios. Dangtis cia - pats
+     SLUOKSNIO PNG, kuris keliaus i printeri: rodomas tiksliai tas plotas, kuris bus
+     apsviestas, su atramomis, be jokio savo skaiciavimo.
+     Kaip PNG gula ant plokstes (ismatuota stende 2026-12-05, `cap_zondas.py`): 320 x 240
+     tasku dengia visa plokste 40,8 x 30,6 mm; X stulpelis - scenos x, o eilute APVERSTA:
+     PNG virsus yra plokstes tolimas (+z) kraštas. `alphaMap` ima sviesuma: kas kietes,
+     tas uzdengta, juoda - kiaura (tikros ertmes lieka ertmemis).
+     Piesiamas tik tol, kol vaizdas slicerio ir pjuvis ijungtas. */
+  let sliceCap=null,sliceTex=null,sliceSeq=0;
+  const sliceCapNuimk=()=>{ if(sliceCap)sliceCap.visible=false; };
+  window.gl3dSliceCap=async png=>{
+    const mano=++sliceSeq;
+    if(!png||CLIP===null||!ren||!scene||!window.slicerOwnsPreview){sliceCapNuimk();return false;}
+    let bm=null;
+    try{bm=await createImageBitmap(new Blob([png],{type:'image/png'}));}catch(e){sliceCapNuimk();return false;}
+    /* Kol PNG issikodavo, slankiklis galejo nuslinkti kitur arba pjuvis issijungti. */
+    if(mano!==sliceSeq||CLIP===null||!window.slicerOwnsPreview){if(bm.close)bm.close();return false;}
+    if(!sliceCap){
+      const g=new T.BufferGeometry(), x=MX/2, z=MY/2;
+      g.setAttribute('position',new T.BufferAttribute(new Float32Array([-x,0,-z, x,0,-z, x,0,z, -x,0,z]),3));
+      /* v=1 ties -z: PNG apatine eilute yra plokstes artimas kraštas. */
+      g.setAttribute('uv',new T.BufferAttribute(new Float32Array([0,1, 1,1, 1,0, 0,0]),2));
+      g.setIndex([0,2,1, 0,3,2]);
+      sliceCap=new T.Mesh(g,new T.MeshBasicMaterial({color:0xb85c08,alphaTest:0.5,side:T.DoubleSide}));
+      scene.add(sliceCap);
+    }
+    if(sliceTex)sliceTex.dispose();
+    sliceTex=new T.Texture(bm); sliceTex.flipY=false; sliceTex.needsUpdate=true;
+    sliceCap.material.alphaMap=sliceTex; sliceCap.material.needsUpdate=true;
+    /* Plaukas zemiau pjuvio - kaip SD dangtis: kitaip jis kovotu su modelio krastu del pikselio. */
+    sliceCap.position.y=CLIP_PL.constant-0.01;
+    sliceCap.visible=true;
+    return true;
+  };
+  window.DBGSLICECAP=()=>sliceCap?{vis:sliceCap.visible,y:sliceCap.position.y,
+    tex:sliceTex&&sliceTex.image?sliceTex.image.width+'x'+sliceTex.image.height:null}:null;
   const clipTaikyk=()=>{
     if(!ren||!mesh)return false;
     const buvo=(mesh.material.clippingPlanes||[]).length;
@@ -526,6 +564,7 @@
       if(buvo){mesh.material.clippingPlanes=[];mesh.material.needsUpdate=true;}
       if(window.gl3dSupClip)gl3dSupClip(null);
       capNuimk();
+      sliceCapNuimk(); sliceSeq++;      // ir dar kelyje esancio PNG nebepiesim
       return true;
     }
     /* Auksti gali nurodyti ir sliceris: jo modelis neturi nieko bendro su
