@@ -17,10 +17,12 @@ import hashlib
 import io
 import os
 import shutil
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
+PASIRASYK = os.path.join(REPO, 'scripts', 'sign_slicer.py')
 
 
 def skaityk(p):
@@ -52,6 +54,8 @@ def main():
     lib = os.path.join(a.ghp, 'lib')
     if not os.path.isdir(lib):
         sys.exit('nerandu %s - ar tikrai gh-pages worktree?' % lib)
+    if not os.path.isfile(PASIRASYK):
+        sys.exit('nerandu %s - be jo versijos nepasirasysim (SL-sign)' % PASIRASYK)
 
     # --- variklis (dvejetainis) ------------------------------------------
     for galas in ('js', 'wasm'):
@@ -174,6 +178,16 @@ def main():
         sys.exit('manifestas %d B, o printeris priima iki 1024' % len(manifestas))
     rasyk(os.path.join(lib, 'slicer-%s.sha256' % V), manifestas)
 
+    # --- parasas (SL-sign): firmware nuo 1.0.6 saraso be `.sig` nepriima -----
+    # Pasiraso tas pats skriptas, kaip ir visas senas versijas, tad zinute
+    # sudaroma vienoje vietoje (`slicerListSigOk()` Network.ino atvaizdas).
+    # Reikia `cryptography`, todel publish.py leidziamas PlatformIO penv python.
+    r = subprocess.run([sys.executable, PASIRASYK, V, '--ghp', a.ghp])
+    if r.returncode:
+        sys.exit('parasas nepavyko - be lib/slicer-%s.sha256.sig 1.0.6+ printeris '
+                 'sios versijos nepriims. Pataisyk ir paleisk: %s %s --ghp %s'
+                 % (V, PASIRASYK, V, a.ghp))
+
     print('printerio rinkinys (%d failai, manifestas %d B):' % (len(eilutes), len(manifestas)))
     for e in eilutes:
         print('   ', e)
@@ -202,7 +216,8 @@ def main():
     for f in sorted(os.listdir(lib)):
         if V in f or f.startswith(('slicer-wasm', 'sla-web')):
             print('   ', f)
-    print('\nToliau rankomis:  cd %s && git add lib slicer-versions.txt && git commit && git push' % a.ghp)
+    print('\nToliau rankomis:  cd %s && git add lib slicer-versions.txt && git commit && git push'
+          '\n(`lib` apima ir lib/slicer-%s.sha256.sig; patikra: %s --check)' % (a.ghp, V, PASIRASYK))
 
 
 if __name__ == '__main__':
