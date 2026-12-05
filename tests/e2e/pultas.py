@@ -27,6 +27,7 @@ class Pultas:
         self.errors = []
         self.shots = []          # (title, png bytes) for the report
         self.cdp = None
+        self.shot_sels = ('#printPreviewCard', '#slicerCard')   # None: the whole window
         self._on_err = lambda e: self.errors.append('pageerror: ' + str(e)[:300])
         self._on_console = lambda m: self.errors.append('console: ' + m.text[:300])             if m.type == 'error' and not self._ignored(m.text) else None
         page.on('pageerror', self._on_err)
@@ -70,6 +71,17 @@ class Pultas:
         loc = self.page.locator(sel)
         return loc.count() > 0 and loc.first.is_visible()
 
+    def text(self, el_id):
+        return self.js("(document.getElementById(%r)||{}).textContent||''" % el_id).strip()
+
+    def state(self):
+        return self.text('stateValue')
+
+    def until(self, expr, timeout=20000):
+        """Wait until a reading becomes true (expr is a JS expression)."""
+        self.page.wait_for_function(expr, timeout=timeout)
+        self.wait(300)
+
     def canvas(self):
         """The 3D view's canvas, scrolled into view; returns (element, box)."""
         e = self.page.locator('#gl3d canvas:visible').first
@@ -94,9 +106,15 @@ class Pultas:
         self.wait(250)
         return el.screenshot()
 
-    def shot(self, title, sels=('#printPreviewCard', '#slicerCard')):
+    def shot(self, title, sels=()):
         """Picture for the report: the smallest page area holding every visible
-        element of sels (by default the 3D view card and the slicer card)."""
+        element of sels (by default shot_sels: the 3D view card and the slicer
+        card; None for the window as it is)."""
+        sels = sels or self.shot_sels
+        if sels is None:
+            png = self.page.screenshot()
+            self.shots.append((title, png))
+            return png
         r = self.js("""(s=>{let a=null;for(const q of s){const e=document.querySelector(q);if(!e||!e.offsetWidth)continue;
           const b=e.getBoundingClientRect(),x=b.left+scrollX,y=b.top+scrollY;
           a=a?{x0:Math.min(a.x0,x),y0:Math.min(a.y0,y),x1:Math.max(a.x1,x+b.width),y1:Math.max(a.y1,y+b.height)}
@@ -133,6 +151,23 @@ class Pultas:
 
     def tool(self, name):
         self.click(TOOL % name)
+
+    def hover(self, sel):
+        self.page.locator(sel).first.hover()
+        self.wait(250)
+
+    def question(self, timeout=10000):
+        """The text of the dashboard's own question dialog, once it is up."""
+        self.page.wait_for_selector('#confirmModal:not(.hidden)', timeout=timeout)
+        self.wait(200)
+        return self.text('confirmText')
+
+    def answer(self, label):
+        """Press the dialog button with this exact label, where it is drawn."""
+        labels = self.js("[...document.querySelectorAll('#confirmButtons > *')].map(b=>b.textContent.trim())")
+        assert label in labels, 'no %r in the dialog, only %s' % (label, labels)
+        self.click('#confirmButtons > :nth-child(%d)' % (labels.index(label) + 1))
+        self.wait(300)
 
     def drag(self, x, y, dx, dy, button='left', steps=8):
         m = self.page.mouse
@@ -216,6 +251,13 @@ class Pultas:
           Worker.prototype.postMessage=function(...a){setTimeout(()=>O.apply(this,a),ms)}})(%d)""" % ms)
 
     # ---------- flows ----------
+    def home_ready(self):
+        """Home view with the printer's state and the SD list in."""
+        self.shot_sels = None
+        self.until("typeof statusData!=='undefined'&&!!statusData&&!!statusData.state"
+                   "&&document.querySelectorAll('#filesList .file').length>0", timeout=60000)
+        self.wait(700)
+
     def open_slicer(self):
         self.page.wait_for_function("typeof window.gl3dFaceMode==='function'", timeout=60000)
         self.wait(1200)

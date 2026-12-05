@@ -33,10 +33,19 @@ var STATUS={ok:true,firmwareVersion:'0.15.4',firmwareBuild:'demo',busy:false,pau
   // 0.17 SL-mod: the slicer card only exists while the printer says the module
   // is on. A real printer ships with it off; the demo shows it on, since the
   // landing page promises slicing in the browser.
-  slicerOn:true};
+  slicerOn:true,
+  sdRev:0};   // the firmware bumps it on every SD change; the dashboard reloads the list and marks what is New
 
-var CONFIG={ok:true,locked:false,layerHeight:0.10,baseExposure:35,regularExposure:14,
-  prevRegularExposure:0,baseLayers:2,transitionLayers:5,slowLiftDistance:1,
+// Test scenarios (tests/e2e): a state a visitor cannot reach by clicking, set
+// before the page loads through localStorage. The public demo never sets it.
+var SCENARIO='';try{SCENARIO=localStorage.getItem('tmDemoScenario')||'';}catch(e){}
+// The printer booted after a power loss and asks on its screen whether to resume.
+if(SCENARIO==='resume')STATUS.resumePending={model:'alienBust',layer:42,total:118};
+
+// Print values = the selected profile 'fast' (RESIN below), as on a real printer:
+// any difference makes the resin picker ask to save it before switching.
+var CONFIG={ok:true,locked:false,layerHeight:0.05,baseExposure:18,regularExposure:8.0,
+  prevRegularExposure:0,baseLayers:4,transitionLayers:5,slowLiftDistance:1,
   fastLiftDistance:2,slowLiftFeedrate:40,fastLiftFeedrate:50,dropBackFeedrate:50,
   vatMl:15,lowResinPause:true,lowResinMl:4,askRefill:true,uiTimeoutSecs:300,
   dryRun:false,uvLedEnabled:true,wifiEnabled:true,webDashboardEnabled:true,
@@ -148,12 +157,13 @@ var DEL_COUNT_MS=4000, DEL_TAIL_MS=1500;
 function delStatus(s){
   if(!del)return;
   var el=Date.now()-del.startMs;
-  if(el>DEL_COUNT_MS+DEL_TAIL_MS){delete MODELS[del.name];del=null;return;}
+  if(el>DEL_COUNT_MS+DEL_TAIL_MS){delete MODELS[del.name];del=null;STATUS.sdRev++;return;}
   s.sdJob='delete';s.sdJobName=del.name;s.sdJobTotal=del.total;
   s.sdJobDone=Math.min(del.total,Math.floor(del.total*el/DEL_COUNT_MS));
   s.sdText='Busy';}
 function currentStatus(){
   var s=Object.assign({},STATUS);
+  s.dryRun=CONFIG.dryRun;   // the firmware reports it in every status, idle too
   s.uptimeSecs=Math.round(performance.now()/1000)+33;
   delStatus(s);
   s.vatRemainingMl=Math.max(0,15-(sim&&!sim.dry?Math.min(simElapsed()/(sim.total*sim.secsPerLayer),1)*sim.ml:0));
@@ -256,7 +266,8 @@ function route(path,opt){
   function bodyVal(key){var m=body.match(new RegExp('(?:^|&)'+key+'=([^&]*)'));return m?decodeURIComponent(m[1].replace(/\+/g,' ')):'';}
 
   if(path.indexOf('/api/status')===0)return jresp(currentStatus());
-  if(path.indexOf('/api/config/dry-run')===0){CONFIG.dryRun=bodyVal('enabled')!=='0'&&bodyVal('enabled')!=='false';return jresp({ok:true,dryRun:CONFIG.dryRun});}
+  // The dashboard sends it in the address (?enabled=0); the body was read only.
+  if(path.indexOf('/api/config/dry-run')===0){var en=q(path,'enabled')||bodyVal('enabled');CONFIG.dryRun=en!=='0'&&en!=='false';return jresp({ok:true,dryRun:CONFIG.dryRun});}
   if(path.indexOf('/api/config/backup')===0)return jresp({ok:true,note:'demo'});
   if(path.indexOf('/api/config/restore')===0)return jresp({ok:false,error:'Demo mode: restore is simulated only'},400);
   if(path.indexOf('/api/config')===0){
@@ -295,6 +306,14 @@ function route(path,opt){
   if(path.indexOf('/api/print/pause')===0){if(sim&&!sim.pausedAt)sim.pausedAt=Date.now();return jresp({ok:true});}
   if(path.indexOf('/api/print/resume')===0){if(sim&&sim.pausedAt){sim.pausedTotal+=Date.now()-sim.pausedAt;sim.pausedAt=0;}return jresp({ok:true});}
   if(path.indexOf('/api/print/stop')===0){sim=null;return jresp({ok:true});}
+  if(path.indexOf('/api/resume/')===0){
+    // Like the firmware: valid only while the resume prompt is up (else 409).
+    var rp=STATUS.resumePending;
+    if(!rp)return jresp({ok:false,error:'no resume prompt on the printer'},409);
+    delete STATUS.resumePending;
+    if(path.indexOf('/api/resume/accept')===0&&startSim(rp.model,CONFIG.dryRun))
+      sim.startMs-=rp.layer*sim.secsPerLayer*1000;   // carries on from the finished layers
+    return jresp({ok:true});}
   if(path.indexOf('/api/vat/refilled')===0)return jresp({ok:true,vatRemainingMl:15});
   if(path.indexOf('/api/update/install')===0)return jresp({ok:false,error:'Demo mode: the update flow needs a real printer'},400);
   if(path.indexOf('/api/update')===0)return jresp(UPDATE);
@@ -420,6 +439,7 @@ window.XMLHttpRequest=function(){
             var src=urls?urls.length:480,pl=Math.ceil(src/2);
             if(urls)REAL[name]=urls;else delete REAL[name];
             MODELS[name]=[pl,+(src*0.05).toFixed(2),Math.round(pl*23),ml||6.5,'none'];
+            STATUS.sdRev++;
             self._status=200;
             self._responseText=JSON.stringify({ok:true,name:name,layers:src,printLayers:pl,sourceLayers:src,heightMm:MODELS[name][1]});
             if(self.onload)self.onload({});
