@@ -1577,7 +1577,8 @@ const slicerShowLayer=n=>{
   if(gl3dUp())gl3dClip(n>=slicerOut.layers||!H?null:Math.max(0,Math.min(1,n*0.05/H)));
   /* Pjuvio dangtis - to paties sluoksnio PNG (GL-ondemand). Iki virsaus pjuvio nera,
      tad ir dangcio nereikia; `gl3dClip(null)` ji nuima pats. */
-  if(window.gl3dSliceCap&&n<slicerOut.layers&&H){
+  /* Kaukes rodinyje 3D nematyti - PNG nedekoduojam; grizus perpies `slicerSetView`. */
+  if(window.gl3dSliceCap&&!slicerMaskOn&&n<slicerOut.layers&&H){
     const f=slicerOut.files&&slicerOut.files[n-1];
     gl3dSliceCap(f&&f.data?f.data:null);
   }
