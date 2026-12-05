@@ -523,9 +523,13 @@
      neuzdengia: perpjauta detale ir atramos atrodydavo tuscios. Dangtis cia - pats
      SLUOKSNIO PNG, kuris keliaus i printeri: rodomas tiksliai tas plotas, kuris bus
      apsviestas, su atramomis, be jokio savo skaiciavimo.
-     Kaip PNG gula ant plokstes (ismatuota stende 2026-12-05, `cap_zondas.py`): 320 x 240
-     tasku dengia visa plokste 40,8 x 30,6 mm; X stulpelis - scenos x, o eilute APVERSTA:
-     PNG virsus yra plokstes tolimas (+z) kraštas. `alphaMap` ima sviesuma: kas kietes,
+     Kaip PNG gula ant plokstes: 320 x 240 tasku dengia visa plokste 40,8 x 30,6 mm, ir
+     ABI asys apverstos (variklio `display_mirror_x`): PNG kaire yra scenos +x, PNG virsus -
+     plokstes tolimas (+z) kraštas. Ismatuota 2026-12-05 su nesimetrisku pjuviu (kuponas
+     Test_02, pjuvio taskai -> PNG): taip pataiko 94-99 % tasku, be X apvertimo - 56-72 %.
+     Pirmas matavimas (`cap_zondas.py`) lygino tik remus, o centruoto modelio remas X
+     veidrodzio nemato - todel pirmame variante dangtis buvo nupiestas atbulai (V pastebejo
+     gyvame pulte). `alphaMap` ima sviesuma: kas kietes,
      tas uzdengta, juoda - kiaura (tikros ertmes lieka ertmemis).
      Piesiamas tik tol, kol vaizdas slicerio ir pjuvis ijungtas. */
   let sliceCap=null,sliceTex=null,sliceSeq=0;
@@ -540,8 +544,9 @@
     if(!sliceCap){
       const g=new T.BufferGeometry(), x=MX/2, z=MY/2;
       g.setAttribute('position',new T.BufferAttribute(new Float32Array([-x,0,-z, x,0,-z, x,0,z, -x,0,z]),3));
-      /* v=1 ties -z: PNG apatine eilute yra plokstes artimas kraštas. */
-      g.setAttribute('uv',new T.BufferAttribute(new Float32Array([0,1, 1,1, 1,0, 0,0]),2));
+      /* u=1 ties -x (PNG desinys kraštas - scenos -x), v=1 ties -z (PNG apatine eilute -
+         plokstes artimas kraštas). */
+      g.setAttribute('uv',new T.BufferAttribute(new Float32Array([1,1, 0,1, 0,0, 1,0]),2));
       g.setIndex([0,2,1, 0,3,2]);
       sliceCap=new T.Mesh(g,new T.MeshBasicMaterial({color:0xb85c08,alphaTest:0.5,side:T.DoubleSide}));
       scene.add(sliceCap);
