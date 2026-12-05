@@ -147,6 +147,9 @@ function startSim(name,dry){
   sim={name:name,total:m[0],startMs:Date.now(),pausedAt:0,pausedTotal:0,
        secsPerLayer:0.45,ml:m[3],dry:!!dry}; // ~0.45 s/layer: a demo print finishes in minutes
   return true;}
+function simUsedMl(){return sim&&!sim.dry?Math.min(simElapsed()/(sim.total*sim.secsPerLayer),1)*sim.ml:0;}
+// A print that ends (finished or stopped) leaves its resin used.
+function endSim(){STATUS.vatRemainingMl=Math.max(0,STATUS.vatRemainingMl-simUsedMl());sim=null;}
 function simElapsed(){if(!sim)return 0;
   var end=sim.pausedAt||Date.now();return (end-sim.startMs-sim.pausedTotal)/1000;}
 /* Trynimo darbas eilėje (zr. /api/files/delete). Trys tarpsniai, kaip pas tikra
@@ -166,14 +169,15 @@ function currentStatus(){
   s.dryRun=CONFIG.dryRun;   // the firmware reports it in every status, idle too
   s.uptimeSecs=Math.round(performance.now()/1000)+33;
   delStatus(s);
-  s.vatRemainingMl=Math.max(0,15-(sim&&!sim.dry?Math.min(simElapsed()/(sim.total*sim.secsPerLayer),1)*sim.ml:0));
+  // What is in the vat (STATUS: refill, weighing, finished prints) minus the running print.
+  s.vatRemainingMl=Math.max(0,STATUS.vatRemainingMl-simUsedMl());
   s.vatText=s.vatRemainingMl.toFixed(1)+' ml';
   if(!sim)return s;
   var el=simElapsed(),cur=Math.min(sim.total,Math.floor(el/sim.secsPerLayer));
   if(cur>=sim.total){ // finished
     STATUS.lifetimePrintSecs+=Math.round(el);
     STATUS.lifetimePrintTime=fmtDur(STATUS.lifetimePrintSecs);
-    sim=null;return currentStatus();}
+    endSim();return currentStatus();}
   var remain=(sim.total-cur)*sim.secsPerLayer;
   var paused=!!sim.pausedAt;
   s.busy=true;s.dryRun=sim.dry;s.model=sim.name;
@@ -268,8 +272,17 @@ function route(path,opt){
   if(path.indexOf('/api/status')===0)return jresp(currentStatus());
   // The dashboard sends it in the address (?enabled=0); the body was read only.
   if(path.indexOf('/api/config/dry-run')===0){var en=q(path,'enabled')||bodyVal('enabled');CONFIG.dryRun=en!=='0'&&en!=='false';return jresp({ok:true,dryRun:CONFIG.dryRun});}
-  if(path.indexOf('/api/config/backup')===0)return jresp({ok:true,note:'demo'});
-  if(path.indexOf('/api/config/restore')===0)return jresp({ok:false,error:'Demo mode: restore is simulated only'},400);
+  // Backup / restore in memory, in the firmware's shape (buildConfigBackupJson,
+  // handleApiConfigRestore): a backup file holds backupVersion and the settings.
+  if(path.indexOf('/api/config/backup/sd')===0)return jresp({ok:true,message:'Backup saved to SD (tinymaker-backup.json).'});
+  if(path.indexOf('/api/config/backup')===0)
+    return jresp(Object.assign({backupVersion:1,firmware:STATUS.firmwareVersion,savedAtEpoch:0},CONFIG,{ok:undefined,locked:undefined}));
+  if(path.indexOf('/api/config/restore/sd')===0)return jresp(Object.assign({},CONFIG));
+  if(path.indexOf('/api/config/restore')===0){
+    var bk=null;try{bk=JSON.parse(body);}catch(e){}
+    if(!bk||!(bk.backupVersion>=1))return jresp({ok:false,error:'not a TinyMaker backup file'},400);
+    Object.keys(bk).forEach(function(k){if(k in CONFIG&&k!=='ok'&&typeof bk[k]===typeof CONFIG[k])CONFIG[k]=bk[k];});
+    return jresp(Object.assign({},CONFIG));}
   if(path.indexOf('/api/config')===0){
     if((opt.method||'GET')==='GET')return jresp(CONFIG);
     // save: merge posted urlencoded values over CONFIG where keys match
@@ -305,7 +318,7 @@ function route(path,opt){
     return startSim(pn,CONFIG.dryRun)?jresp({ok:true}):jresp({ok:false,error:'model not found'},404);}
   if(path.indexOf('/api/print/pause')===0){if(sim&&!sim.pausedAt)sim.pausedAt=Date.now();return jresp({ok:true});}
   if(path.indexOf('/api/print/resume')===0){if(sim&&sim.pausedAt){sim.pausedTotal+=Date.now()-sim.pausedAt;sim.pausedAt=0;}return jresp({ok:true});}
-  if(path.indexOf('/api/print/stop')===0){sim=null;return jresp({ok:true});}
+  if(path.indexOf('/api/print/stop')===0){if(sim)endSim();return jresp({ok:true});}
   if(path.indexOf('/api/resume/')===0){
     // Like the firmware: valid only while the resume prompt is up (else 409).
     var rp=STATUS.resumePending;
@@ -314,7 +327,7 @@ function route(path,opt){
     if(path.indexOf('/api/resume/accept')===0&&startSim(rp.model,CONFIG.dryRun))
       sim.startMs-=rp.layer*sim.secsPerLayer*1000;   // carries on from the finished layers
     return jresp({ok:true});}
-  if(path.indexOf('/api/vat/refilled')===0)return jresp({ok:true,vatRemainingMl:15});
+  if(path.indexOf('/api/vat/refilled')===0){STATUS.vatRemainingMl=CONFIG.vatMl;return jresp({ok:true,vatRemainingMl:CONFIG.vatMl});}
   if(path.indexOf('/api/update/install')===0)return jresp({ok:false,error:'Demo mode: the update flow needs a real printer'},400);
   if(path.indexOf('/api/update')===0)return jresp(UPDATE);
   if(path.indexOf('/api/boot-anim/select')===0){BOOTANIM.selected=bodyVal('name');return jresp({ok:true});}
@@ -340,8 +353,30 @@ function route(path,opt){
     CONFIG.dropBackFeedrate=pick.dropBackFeedrate;CONFIG.resinDensity=pick.density;
     CONFIG.layerHeight=pick.layerHeight;
     return jresp({ok:true,selected:nm});}
-  if(path.indexOf('/api/resin-profile/save')===0||path.indexOf('/api/resin-profile/rename')===0||
-     path.indexOf('/api/resin-profile/delete')===0)
+  // Profiles kept in memory: save writes the print values now in force into the
+  // named profile (mode=new: a new one), rename moves an own profile.
+  if(path.indexOf('/api/resin-profile/save')===0){
+    var sn=bodyVal('name'),cur=null;
+    for(var si=0;si<RESIN.profiles.length;si++)if(RESIN.profiles[si].name===sn)cur=RESIN.profiles[si];
+    if(bodyVal('mode')==='new'){
+      if(cur)return jresp({ok:false,error:'a profile with that name exists'},409);
+      cur={name:sn,builtin:false,edited:false,overlay:false,density:CONFIG.resinDensity,calFactor:1.0,calFixedMl:0.0,calSamples:0};
+      RESIN.profiles.push(cur);}
+    if(!cur)return jresp({ok:false,error:'profile not found'},404);
+    cur.display=bodyVal('display')||cur.display||sn;
+    ['layerHeight','baseExposure','regularExposure','baseLayers','transitionLayers','slowLiftDistance',
+     'fastLiftDistance','slowLiftFeedrate','fastLiftFeedrate','dropBackFeedrate'].forEach(function(k){cur[k]=CONFIG[k];});
+    if(cur.builtin)cur.edited=true;
+    RESIN.selected=sn;CONFIG.resinProfile=sn;
+    return jresp({ok:true,name:sn});}
+  if(path.indexOf('/api/resin-profile/rename')===0){
+    var from=bodyVal('name'),to=bodyVal('to'),rp2=null;
+    for(var ri=0;ri<RESIN.profiles.length;ri++)if(RESIN.profiles[ri].name===from)rp2=RESIN.profiles[ri];
+    if(!rp2||rp2.builtin)return jresp({ok:false,error:'only an own profile can be renamed'},400);
+    rp2.name=to;rp2.display=bodyVal('display')||to;
+    if(RESIN.selected===from){RESIN.selected=to;CONFIG.resinProfile=to;}
+    return jresp({ok:true,name:to});}
+  if(path.indexOf('/api/resin-profile/delete')===0)
     return jresp({ok:false,error:'Demo mode: no SD card to write profiles to'},400);
   if(path.indexOf('/api/resin-profile')===0)return jresp(RESIN);
   if(path.indexOf('/api/vat/weight')===0){
