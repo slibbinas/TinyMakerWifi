@@ -59,7 +59,10 @@ def test_lay_flat_grazina_ant_placiausio_sono(detale):
     p.tool('tilt')
     p.idle()
     assert abs(p.size()[2] - 12) > 1
+    tr1 = p.tr()
     p.tool('flat')
+    # idle() alone can come back before Lay flat has started (slow machine, full run).
+    p.until("JSON.stringify(slicerTr)!==%r" % tr1)
     p.idle()
     assert abs(p.size()[2] - 12) < 0.06, p.size()
 
