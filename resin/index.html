@@ -430,8 +430,11 @@ details.steps[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
 /* ---- kortele kaip skleidziama eilute (V 2026-10-13) ---- */
 /* Fiksuotas zenkleliu stulpelis: su automatiniu plociu jis prasidedavo ten, kur
    baigdavosi vardas, tad gretimose eilutese busenos zenklelis stovedavo skirtingai. */
+/* Visu lenteliu stulpeliai tie patys (V 2026-12-06): tipas, spalva ir desinys laukas
+   prasideda toje pacioje vietoje ir kalibruotose, ir eileje. Zenkleliai - atskiri
+   tinklo langeliai (.rbadges display:contents). */
 details.rc>summary{list-style:none;cursor:pointer;display:grid;
-  grid-template-columns:56px 72px minmax(0,1fr) 250px 92px 16px;align-items:center;gap:14px;
+  grid-template-columns:56px 72px minmax(0,1fr) 168px 104px 112px 16px;align-items:center;gap:14px;
   padding:12px 16px;user-select:none}
 details.rc>summary::-webkit-details-marker{display:none}
 details.rc>summary::after{content:"";width:0;height:0;border-left:7px solid var(--muted);
@@ -444,9 +447,12 @@ details.rc[open]>summary{border-bottom:1px solid var(--line);background:var(--bt
 .rname .maker{font-weight:400;font-size:11.5px;color:var(--muted);letter-spacing:.03em;
   text-transform:uppercase}
 .rbadges{display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap}
-.rnums{display:flex;flex-direction:column;align-items:flex-end;gap:1px;white-space:nowrap}
+@media(min-width:761px){.rbadges{display:contents}.rbadges>.bdg{justify-self:start}}
+/* Sekundes toje pacioje linijoje kaip zenkleliai, zingsniai kabo po jomis. */
+.rnums{display:flex;flex-direction:column;align-items:flex-end;gap:1px;white-space:nowrap;
+  position:relative;font-variant-numeric:tabular-nums}
 .rnums b{font-size:15px}
-.rnums span{font-size:11.5px;color:var(--muted)}
+.rnums span{font-size:11.5px;color:var(--muted);position:absolute;right:0;top:100%;margin-top:1px}
 details.rc[open] .top{padding-top:16px}
 .steps{border-top:1px solid var(--line)}
 @media(max-width:760px){
@@ -460,16 +466,18 @@ details.rc[open] .top{padding-top:16px}
   details.rc>summary{grid-template-columns:56px minmax(0,1fr) auto 14px}
 }
 /* Telefone nuotrauka grizta (V 2026-12-06): mazesne, o spalva ir ekspozicija
-   stovi viena virs kitos, kad eilute nepaaukstetu. */
+   stovi viena virs kitos, kad eilute nepaaukstetu. Stulpelis fiksuoto plocio, kad
+   spalva ir sekundes visose eilutese prasidetu toje pacioje vietoje. */
 @media(max-width:760px){
-  details.rc>summary{grid-template-columns:56px 48px minmax(0,1fr) auto 14px;
+  details.rc>summary{grid-template-columns:56px 48px minmax(0,1fr) 78px 14px;
     grid-template-rows:auto auto;row-gap:2px;padding:8px 12px}
   details.rc>summary .mlogo{grid-row:1/3;grid-column:1}
   details.rc>summary .rth{display:block;width:48px;height:36px;border-radius:6px;grid-row:1/3;grid-column:2}
   details.rc>summary .rname{grid-row:1/3;grid-column:3}
-  details.rc>summary .rbadges{grid-row:1;grid-column:4;justify-content:flex-end;align-self:end}
+  details.rc>summary .rbadges{grid-row:1;grid-column:4;justify-content:flex-start;justify-self:start;align-self:end}
   details.rc>summary .rbadges .bdg.col{padding-top:1px;padding-bottom:1px;line-height:1.2}
-  details.rc>summary .rnums{display:flex;grid-row:2;grid-column:4;align-self:start}
+  details.rc>summary .rnums{display:flex;grid-row:2;grid-column:4;align-self:start;
+    align-items:flex-start;justify-self:start;padding-left:9px}
   details.rc>summary .rnums b{font-size:13px;line-height:1.15}
   details.rc>summary .rnums span{display:none}
   details.rc>summary::after{grid-row:1/3;grid-column:5}
@@ -622,12 +630,23 @@ details.row>summary:hover{background:var(--btnsec)}
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]) .mlogo{filter:brightness(0) invert(1);opacity:.75}}
 :root[data-theme="dark"] .mlogo{filter:brightness(0) invert(1);opacity:.75}
-.rowin{display:grid;grid-template-columns:56px 72px minmax(0,1fr) 250px 92px 16px;
+.rowin{display:grid;grid-template-columns:56px 72px minmax(0,1fr) 168px 104px 112px 16px;
   align-items:center;gap:14px;width:100%}
-@media(max-width:760px){.rowin{grid-template-columns:56px minmax(0,1fr) auto 14px}
-  .rowin .rthx{display:none}
+.rowin .right{margin-left:0;justify-self:end}
+/* Kol derva neistestuota, nuotraukos vietoje - jos buteliukas (V 2026-12-06). */
+.rowin .rthx img{display:block;width:72px;height:54px;object-fit:contain;background:#fff;border-radius:8px}
+/* Telefone spalva po vardu: su buteliuku vardui kitaip lieka per siaura vieta. */
+@media(max-width:760px){
+  .rowin{grid-template-columns:56px 48px minmax(0,1fr) 14px;grid-template-rows:auto auto;row-gap:4px}
+  .rowin>:nth-child(1){grid-row:1/3;grid-column:1}
+  .rowin .rthx{grid-row:1/3;grid-column:2}
+  .rowin .rthx img{width:48px;height:36px;border-radius:6px}
+  .rowin .rname{grid-row:1;grid-column:3;align-self:end}
+  .rowin .rbadges{grid-row:2;grid-column:3;align-self:start}
   .rowin .rbadges .bdg:not(.col){display:none}
-  .rowin .right{display:none}}
+  .rowin .rbadges .bdg.col{white-space:nowrap}
+  .rowin .right{display:none}
+  .rowin>:last-child{grid-row:1/3;grid-column:4}}
 /* Pilka - ANTRASTE, turinys korteles fone. Taip visame puslapyje: atidaryta galva
    pazymeta, o duomenys skaitomi ant ramaus fono. */
 .dsbox{border-top:1px solid var(--line);padding:12px 15px 16px;background:var(--card)}
@@ -1253,16 +1272,18 @@ function rowsHtml(list,live){
     var ds=dsBlock(x);
     return '<'+(ds?'details':'div')+' class="row"><'+(ds?'summary':'span')+' class="rowin">'+
       /* Toks pat pavidalas kaip dervu eilutese: gamintojas virsuje, vardas po juo. */
-      /* Stulpelis tuscias, bet lieka: taip eiles vardai stovi toje pacioje linijoje
-         kaip istestuotu, o nufotografavus buteliukus nuotrauka atsistos cia. */
+      /* Nuotraukos stulpelyje - buteliukas: taip eiles vardai stovi toje pacioje
+         linijoje kaip istestuotu. */
       (x.logo?'<img class="mlogo" src="'+x.logo+'" alt="'+esc(x.maker)+'" loading="lazy">'
             :'<span></span>')+
-      '<span class="rthx"></span>'+
+      '<span class="rthx">'+(x.bottle?'<img src="'+x.bottle+'" alt="" loading="lazy">':'')+'</span>'+
       '<span class="rname">'+
       (x.logo?'':'<span class="maker">'+esc(x.maker)+'</span>')+
       esc(dervosVardas(x.name,x.color,x.type))+'</span>'+
-      '<span class="rbadges"><span class="bdg" title="'+tfull(x.type)+'">'+tname(x.type)+'</span>'+
-      (x.wash?'<span class="bdg" title="'+wfull(x.wash)+'">'+wname(x.wash)+'</span>':'')+
+      /* Tipas ir plovimas viename zenklelyje: taip eileje du zenkleliai, kaip ir
+         kalibruotose, ir abu stulpeliai sutampa (V 2026-12-06). */
+      '<span class="rbadges"><span class="bdg" title="'+tfull(x.type)+(x.wash?' / '+wfull(x.wash):'')+'">'+
+        tname(x.type)+(x.wash?' · '+wname(x.wash):'')+'</span>'+
       (x.color?'<span class="bdg col">'+swatch(x.color)+esc(x.color)+'</span>':'')+'</span>'+
       /* Stulpelis siauras: ilgas sakinys jame virsdavo trimis eilutemis. Pilna
          prasme lieka uzvedus pele. */
