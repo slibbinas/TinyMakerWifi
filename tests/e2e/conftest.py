@@ -265,6 +265,9 @@ def pytest_configure(config):
         REPORT.meta['pultas'] = git_head(Path(config.getoption('--repo')))
         REPORT.meta['modulio aplankas'] = config.getoption('--lib') or (
             str(LOCAL_LIB) if LOCAL_LIB.is_dir() else 'internetas')
+    if config.option.keyword:
+        # A partial run (run.ps1 -Tik) overwrites the same report: say so in it.
+        REPORT.meta['tik atvejai'] = config.option.keyword
 
 
 @pytest.hookimpl(hookwrapper=True)

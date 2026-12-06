@@ -10,7 +10,7 @@ Rezultatas - scripts/dev/index.html, tad `http://localhost:8899/` atidaro pultą
 Archyvuoti = perkelti failą į scripts/dev/archyvas/ (jis lieka pasiekiamas, tik
 atskiroje, suskleistoje sekcijoje).
 """
-import io, os, re, time, html, json
+import glob, io, os, re, time, html, json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARCH = os.path.join(HERE, "archyvas")
@@ -67,6 +67,10 @@ REGISTRAS = [
      "Parsisiunčia Resin Lab (privati repo, per gh prisijungimą) ir ūkį, perkuria nuorodas ir paleistį, perkrauna serverius.",
      "privati repo TinyMakerResinLab, scripts/dev/resin-lab/install.ps1",
      "PowerShell: gh api … install.ps1 | Set-Content …; powershell -File … (pilna komanda - README)", "Ne"),
+    ("Pulto automatiniai testai", None,
+     "Pultas valdomas tikra pele, pirštu ir klaviatūra: stende, gyvame printeryje ir telefone. Ataskaitos ir planai - skiltis „Automatiniai testai“ žemiau.",
+     "printerio repo tests\\e2e; ataskaitos - tests\\e2e\\ataskaita (git jų nemato)",
+     "PowerShell iš repo: powershell -File tests\\e2e\\run.ps1 [-Lygis gyvas | telefonas] [-Tik žodis]", "Ne"),
     ("Printerio pultas", "http://tinymaker.local/",
      "Tikras printeris: būsena, modeliai, dervos, nustatymai.", "printerio firmware", "visada įjungtas", "Ne"),
     ("Testų pultas (www)", "https://tinymakerwifi.com/tests",
@@ -127,9 +131,11 @@ def card(r, archived=False):
     elif r["days"] <= AGE_OLD: pill, cls = "%d d." % r["days"], "p-warn"
     else: pill, cls = "%d d. neliesta" % r["days"], "p-old"
     if archived: pill, cls = "archyve", "p-mut"
+    if r.get("pill"): pill, cls = r["pill"]
     href = ("archyvas/" if archived else "") + r["file"]
     meta = time.strftime("%Y-%m-%d %H:%M", time.localtime(r["mtime"]))
     if r["ver"]: meta += " · " + html.escape(r["ver"])
+    if r.get("info"): meta += " · " + html.escape(r["info"])
     meta += " · %d KB" % r["kb"]
     return ("""<a class="c" href="{href}" target="_blank" rel="noopener">
   <div class="ct"><span class="cn">{title}</span><span class="pill {cls}">{pill}</span></div>
@@ -176,12 +182,83 @@ def copy_plans():
                     "group": "planai"})
     return out
 
+# Pulto automatiniai testai (tests/e2e). Ataskaitos gimsta tame printerio repo
+# darbo medyje, kuriame paleistas run.ps1, ir git jų nemato - todėl kiekvienam
+# lygiui imama naujausia iš visų repo kopijų ir nukopijuojama į local/e2e/.
+REPO = os.path.join(os.path.expanduser("~"), "Documents", "TinyOwl", "ESP32", "TinyMakerWiFi")
+E2E = [
+    ("ataskaita/index.html", "stendas.html", "Testai · stendas",
+     "Demo pultas be printerio: visi atvejai, ir tie, kurie spausdina ar keičia nustatymus. Apie 9 min."),
+    ("ataskaita/gyvas.html", "gyvas.html", "Testai · gyvas printeris",
+     "Tikro printerio pultas, tik skaitantys atvejai. Printeris turi būti laisvas."),
+    ("ataskaita/telefonas.html", "telefonas.html", "Testai · telefonas",
+     "Printerio pultas telefono Chrome per ADB: telefono dydžio langas ir lietimas."),
+    ("pasiulymas.html", "pasiulymas.html", "Testų lygiai: kodėl ir kaip",
+     "Kodėl trys lygiai (stendas, gyvas, telefonas), ką kiekvienas pagauna ir ko ne."),
+    ("pasiulymas-pultas.html", "pasiulymas-pultas.html", "Testai visam pultui: planas",
+     "Kokie atvejai kiekvienai pulto daliai ir kas lieka rankiniam testui."),
+]
+
+def e2e_dirs():
+    roots = [os.path.dirname(os.path.dirname(HERE)), REPO] + glob.glob(os.path.join(REPO, ".claude", "worktrees", "*"))
+    seen, out = set(), []
+    for r in roots:
+        d = os.path.normcase(os.path.abspath(os.path.join(r, "tests", "e2e")))
+        if d not in seen and os.path.isdir(d):
+            seen.add(d)
+            out.append(d)
+    return out
+
+def e2e_counts(s):
+    """Skaičiai iš ataskaitos santraukos: praėjo, nepraėjo, žinomi radiniai, praleisti."""
+    n = {}
+    for key, word in (("ok", "praėjo"), ("bad", "nepraėjo"), ("known", "žinomi radiniai"), ("skip", "praleista")):
+        m = re.search(r"(\d+) " + word + "<", s)
+        n[key] = int(m.group(1)) if m else 0
+    m = re.search(r"tik atvejai: ([^<·]+)", s)
+    n["tik"] = m.group(1).strip() if m else ""
+    return n
+
+def copy_e2e():
+    out, dirs = [], e2e_dirs()
+    dst_dir = os.path.join(LOCAL, "e2e")
+    for src_rel, dst, title, purpose in E2E:
+        srcs = [os.path.join(d, *src_rel.split("/")) for d in dirs]
+        srcs = [p for p in srcs if os.path.isfile(p)]
+        if not srcs:
+            continue
+        src = max(srcs, key=os.path.getmtime)
+        try:
+            data = io.open(src, encoding="utf-8", errors="replace").read()
+            if not os.path.isdir(dst_dir):
+                os.makedirs(dst_dir)
+            io.open(os.path.join(dst_dir, dst), "w", encoding="utf-8", newline="").write(data)
+        except OSError:
+            continue
+        st = os.stat(src)
+        # Kurioje repo kopijoje gulėjo: worktree vardas arba „pagrindinė“.
+        parts = os.path.normpath(src).split(os.sep)
+        where = parts[parts.index("worktrees") + 1] if "worktrees" in parts else "pagrindinė kopija"
+        r = {"file": "local/e2e/" + dst, "title": title, "purpose": purpose, "mtime": st.st_mtime,
+             "kb": round(st.st_size / 1024), "ver": "", "days": int((time.time() - st.st_mtime) / 86400),
+             "group": "e2e", "info": where}
+        if src_rel.startswith("ataskaita/"):
+            n = e2e_counts(data)
+            r["ver"] = "✓ %(ok)d · ✗ %(bad)d · ! %(known)d · – %(skip)d" % n
+            if n["bad"]:
+                r["pill"] = ("%d nepraėjo" % n["bad"], "p-old")
+            elif n["tik"]:
+                r["pill"] = ("dalinis", "p-warn")
+                r["purpose"] += " Paskutinis paleidimas dalinis: tik „%s“." % n["tik"]
+        out.append(r)
+    return out
+
 
 def main():
     live = rows(HERE)
-    planai = copy_plans()
+    planai = copy_plans() + copy_e2e()
     arch = rows(ARCH)
-    groups = [("Testai ir scenarijai", "testai"), ("Įrankiai", "irankiai"),
+    groups = [("Automatiniai testai", "e2e"), ("Testai ir scenarijai", "testai"), ("Įrankiai", "irankiai"),
               ("Planai", "planai"), ("Stendai ir prototipai", "stendai")]
     body = [registras()]
     for label, key in groups:
