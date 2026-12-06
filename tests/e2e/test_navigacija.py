@@ -47,11 +47,18 @@ def test_nustatymu_skiltis(namai, pane):
 
 
 def test_meniu_klaviatura(namai):
-    """Klaviatūra: Tab nuo Dashboard pereina į Settings, o Enter jį atidaro."""
+    """Klaviatūra: Tab nuo Dashboard eina meniu mygtukais iki Settings, o Enter jį atidaro."""
     p = namai
     p.page.locator('#homeViewButton').focus()
-    p.key('Tab')
-    assert p.js("document.activeElement.id") == 'configViewButton'
+    seen = []
+    # Connect stands between them only when it is set up (live printer), so up to 3 steps.
+    for _ in range(3):
+        p.key('Tab')
+        seen.append(p.js("document.activeElement.id"))
+        assert seen[-1].endswith('ViewButton'), seen
+        if seen[-1] == 'configViewButton':
+            break
+    assert seen[-1] == 'configViewButton', seen
     p.key('Enter')
     p.wait(400)
     assert only_view(p, 'configView')

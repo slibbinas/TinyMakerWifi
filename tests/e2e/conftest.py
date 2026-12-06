@@ -159,7 +159,16 @@ def _window(browser, url, lib, request, mobile, slicer=True, home=False):
         # A demo printer state no click can reach (scripts/dev/demo_shim.js
         # SCENARIO). Environment, not user input; stand only (marker stendas).
         page.add_init_script("localStorage.setItem('tmDemoScenario', %r)" % scen.args[0])
-    page.goto(url)
+    try:
+        page.goto(url)
+    except Exception as e:
+        # The printer's web server now and then drops a connection; one more
+        # try, counted in the report header so it stays visible.
+        if lv == 'stendas' or 'ERR_CONNECTION_RESET' not in str(e):
+            raise
+        REPORT.meta['ryšys nutrūko ir pakartota'] = REPORT.meta.get('ryšys nutrūko ir pakartota', 0) + 1
+        page.wait_for_timeout(2000)
+        page.goto(url)
     if lv != 'stendas':
         page.wait_for_function("typeof statusData!=='undefined'&&statusData&&!!statusData.firmwareBuild", timeout=60000)
         if p.js("!!statusData.busy"):
