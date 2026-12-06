@@ -13,8 +13,8 @@
  "bottle": "bottles/anycubic-water-wash-resin-2-0.png",
  "logo": "logos/anycubic.png",
  "product": "Water-Wash Resin 2.0",
- "hero": "photos/anycubic-water-wash-resin-2-0-anycubic-water-wash-resin-2-0-card-01.jpg",
- "heroMm": 150.0,
+ "hero": "photos/anycubic-water-wash-resin-2-0-anycubic-water-wash-resin-2-0-2026-12-06-complex-005-g2.jpg",
+ "heroMm": 48.7,
  "retest": false,
  "about": "Anycubic's water-wash standard resin. It cleans in plain water instead of alcohol, which is why it gets used for quick parts.",
  "take": "Re-tested with the current method: 11.9 s at 0.05 mm, down from the old 14.0 s. Parts come off the plate clean; thin lattices and long flat parts are sensitive to drying - two lattice cubes cracked and flat plates warped slightly while drying.",
@@ -141,7 +141,7 @@
    "base": 35,
    "txt": "Six of seven pins stand at 11.9 s; the thinnest, 0.30 mm, bent over. Only the 3 largest holes and 3-4 slots stay open all the way through.",
    "photo": "photos/anycubic-water-wash-resin-2-0-anycubic-water-wash-resin-2-0-2026-12-05-simple-005-p1.jpg",
-   "mm": 0,
+   "mm": 39.4,
    "credit": null,
    "post": false,
    "props": [
@@ -161,7 +161,7 @@
    "base": 35,
    "txt": "All four bridges held at 11.9 s, up to 8 mm, with no sag - how far apart supports can stand under a flat area.",
    "photo": "photos/anycubic-water-wash-resin-2-0-anycubic-water-wash-resin-2-0-2026-12-05-simple-005-t1.jpg",
-   "mm": 0,
+   "mm": 47.1,
    "credit": null,
    "post": false,
    "props": [
@@ -181,7 +181,7 @@
    "base": 35,
    "txt": "Coupon at the final exposure, 11.9 s (the 11-16 coupon was 9.8 s), base 35 s × 4. It did not warp while drying, unlike the flat pins and bridges.",
    "photo": "photos/anycubic-water-wash-resin-2-0-anycubic-water-wash-resin-2-0-2026-12-06-coupon-005-k1.jpg",
-   "mm": 0,
+   "mm": 34.2,
    "credit": null,
    "post": false,
    "props": []
@@ -195,7 +195,7 @@
    "base": 35,
    "txt": "A 16 mm lattice cube with 0.55 mm struts at 11.9 s: every strut intact and no warping after washing. Not yet dried or cured.",
    "photo": "photos/anycubic-water-wash-resin-2-0-anycubic-water-wash-resin-2-0-2026-12-06-complex-005-g1.jpg",
-   "mm": 0,
+   "mm": 48.7,
    "credit": null,
    "post": false,
    "props": []
