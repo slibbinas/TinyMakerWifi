@@ -7,7 +7,7 @@
  "wash": "water",
  "demo": false,
  "testedOn": "2026-12",
- "verdict": "S16 lattice cube (16 mm, 2.57 mm cells, 0.55 mm struts) printed flat on the plate without supports, 11.9 s, base 35 s × 4. Washed at once and briefly. Intact after washing: no broken struts, no warping. Not yet dried or cured.",
+ "verdict": "S16 lattice cube (16 mm, 2.57 mm cells, 0.55 mm struts) printed flat on the plate without supports, 11.9 s, base 35 s × 4. Washed at once and briefly. Intact after washing and still intact after drying: no broken struts, no warping. Not cured yet.",
  "future": "",
  "buy": "https://tinymakerwifi.com/r/anycubic-ww-005",
  "bottle": "bottles/anycubic-water-wash-resin-2-0.png",
@@ -17,7 +17,7 @@
  "heroMm": 48.7,
  "retest": false,
  "about": "Anycubic's water-wash standard resin. It cleans in plain water instead of alcohol, which is why it gets used for quick parts.",
- "take": "Re-tested with the current method: 11.9 s at 0.05 mm, down from the old 14.0 s. Parts come off the plate clean; thin lattices and long flat parts are sensitive to drying - two lattice cubes cracked and flat plates warped slightly while drying.",
+ "take": "Re-tested with the current method: 11.9 s at 0.05 mm, down from the old 14.0 s. Parts come off the plate clean. Drying is the weak point for fine lattices: the 21 mm cube and the denser 20 mm lattice with 0.3 mm struts cracked while drying, while a 16 mm cube with 0.55 mm struts dried intact. Long flat parts warp slightly while drying.",
  "densityMeasured": false,
  "steps": [
   {
@@ -193,7 +193,7 @@
    "stars": 0,
    "regular": 11.9,
    "base": 35,
-   "txt": "A 16 mm lattice cube with 0.55 mm struts at 11.9 s: every strut intact and no warping after washing. Not yet dried or cured.",
+   "txt": "A 16 mm lattice cube with 0.55 mm struts at 11.9 s: every strut intact and no warping after washing and after drying, unlike the denser lattices. Not cured yet.",
    "photo": "photos/anycubic-water-wash-resin-2-0-anycubic-water-wash-resin-2-0-2026-12-06-complex-005-g1.jpg",
    "mm": 48.7,
    "credit": null,
