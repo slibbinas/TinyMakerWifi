@@ -198,7 +198,12 @@ void PNGDraw(PNGDRAW *pDraw) {
     uint8_t g = (p >> 5) & 0x3F;
     uint8_t b = p & 0x1F;
     // normalize to 0..255-ish and test brightness
-    bool lit = (((r << 3) + (g << 2) + (b << 3)) / 3 > 128);
+    uint8_t lum = (uint8_t)(((r << 3) + (g << 2) + (b << 3)) / 3);
+    // Resin grey threshold (V 12-08): an anti-aliased edge pixel darker than the
+    // threshold is drawn black - this resin does not cure that shade, so leaving
+    // it lit only blurs the edge. Brighter greys are drawn as sliced.
+    if (lum < greyThreshold) { usPixels[x] = 0; lum = 0; }
+    bool lit = (lum > 128);
     if (lit) whitePixelsAccum++;
 #if ENABLE_NETWORK
     if (liveCap && lit) {

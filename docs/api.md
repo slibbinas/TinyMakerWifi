@@ -50,7 +50,7 @@ Key `/api/status` fields (additive; ignore unknowns):
 | `firmwareVersion`, `firmwareBuild`, `buildDate` | SemVer, git rev, compile moment |
 | `dashEtag` | content hash of the dashboard page this firmware serves (0.17). The firmware version does not identify the page - a web-only change ships a new dashboard under an unchanged version - so a bug report needs both |
 | `busy`, `paused`, `pausing`, `resuming`, `stopping` | print lifecycle booleans |
-| `state`, `stateCode` | human text + numeric state |
+| `state`, `stateCode` | human text + numeric state. `9` / `"Waiting"` = the resin's wait before exposure: the plate has settled, the UV is still off (1.0.8). The countdown covers the wait, then restarts for `1` / `"Curing"` |
 | `canPause`, `canResume`, `canStop` | which controls are valid right now |
 | `refillPending` | `true` while a low-resin pause (`stateCode` 10) is waiting for the VAT to be refilled. Resume is refused with `409 {"error":"only Stop available, please refill"}` until `POST /api/vat/refilled`, which marks a **full** refill (it sets the level to the VAT size; it does not measure what was poured). `/api/vat/weight` cannot be used here - it refuses a busy printer, a pause included. `canResume` stays `true` so clients can still show the paused controls (0.17) |
 | `phaseTotalMs`, `phaseElapsedMs` | live phase countdown (0 = unknown) |
@@ -149,7 +149,7 @@ Nothing here detects lost steps - the motor has no feedback.
 
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/api/config` | GET/POST | full settings read / form-encoded save |
+| `/api/config` | GET/POST | full settings read / form-encoded save. Two of the fields belong to the resin profile and travel with it (1.0.8): `greyThreshold` / `grey_threshold` (0-255, default 144: darker anti-aliased pixels are drawn black) and `preExposureWait` / `pre_exposure_wait` (seconds, 0-10, step 0.5, default 0). In a profile file they are `grey_threshold` and `pre_exposure_wait` |
 | `/api/config/defaults` | POST | factory print/web settings, and with them the resin: the active profile returns to `slow`, its overlay is deleted from the card and the resin calibration is cleared. The printer's own "Back to Default" does the same and then reboots (the device flags only take effect at boot) |
 | `/api/config/mqtt/defaults`, `/api/config/connect/defaults` | POST | reset one integration |
 | `/api/config/backup` | GET | JSON backup download (includes secrets - handle with care) |
