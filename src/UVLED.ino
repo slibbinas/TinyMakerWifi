@@ -40,9 +40,8 @@ void turn_on_LED(){
   // Unsigned from here on: a bad setting giving a negative exposure must still
   // end the loop at once, as the old signed comparison did.
   const unsigned long expMs = ExposureMillis > 0 ? (unsigned long)ExposureMillis : 0;
-  exposureWaiting = (waitMs > 0);
+  exposureWaiting = (waitMs > 0);   // already set by the caller before its label redraw
   waitingExposureMs = expMs;
-  if (exposureWaiting) screen1111_state();   // "Waiting..." instead of "UV Curing..."
 
   startTime = millis();
   Duration = 0;

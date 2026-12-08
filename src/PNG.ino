@@ -197,8 +197,11 @@ void PNGDraw(PNGDRAW *pDraw) {
     uint8_t r = (p >> 11) & 0x1F;
     uint8_t g = (p >> 5) & 0x3F;
     uint8_t b = p & 0x1F;
-    // normalize to 0..255-ish and test brightness
-    uint8_t lum = (uint8_t)(((r << 3) + (g << 2) + (b << 3)) / 3);
+    // Full 8-bit brightness (low bits replicated), so white is 255 and every
+    // threshold up to 255 means what it says - the old "<< 3" scale topped out
+    // at 249, and a threshold of 250+ blacked out the whole layer (audit 12-08).
+    uint8_t lum = (uint8_t)((((r << 3) | (r >> 2)) + ((g << 2) | (g >> 4)) +
+                             ((b << 3) | (b >> 2))) / 3);
     // Resin grey threshold (V 12-08): an anti-aliased edge pixel darker than the
     // threshold is drawn black - this resin does not cure that shade, so leaving
     // it lit only blurs the edge. Brighter greys are drawn as sliced.

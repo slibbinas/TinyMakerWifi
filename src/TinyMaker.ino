@@ -3036,6 +3036,9 @@ void loop() {
           
           if (current_state != 4 && current_state != 5){
             current_state = 1;
+            // Set before the label is drawn, so a layer with a wait shows
+            // "Waiting..." straight away instead of "UV Curing..." then a redraw.
+            exposureWaiting = (preExposureWaitDs > 0);
             screen1111_state();
           }
                   
