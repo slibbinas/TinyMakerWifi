@@ -512,8 +512,14 @@ bool writeResinProfile(const String &name, const String &display) {
   resinProfileFromCurrent(v);
   ResinProfileMeta meta;
   ResinProfileInfo old;
-  if (resinProfileInfo(name, old)) meta = old.meta;   // keep who tested it
-  return writeResinProfileValues(name, display, v, meta);
+  String label = display;
+  if (resinProfileInfo(name, old)) {
+    meta = old.meta;                                  // keep who tested it
+    // The dashboard's Save sends the slug alone; without this a profile named
+    // "Lab: Anycubic WW clear" came back as "Lab Test" (slug turned to title).
+    if (label.length() == 0) label = old.display;
+  }
+  return writeResinProfileValues(name, label, v, meta);
 }
 
 /* Gamyklinis atstatymas nuima VISU isiutu profiliu overlay failus. Anksciau
