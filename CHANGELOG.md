@@ -13,6 +13,16 @@ the upstream TinyMaker3D firmware is `1.0.2`. Format follows
 Credits: features are by **Viktoras Šidlauskas ([@slibbinas](https://github.com/slibbinas))**
 unless noted. Community contributors are tagged inline.
 
+## [1.0.8] - 2026-12-10
+
+- **Two new resin settings for tuning resins.** Every resin profile now has a **Grey threshold**
+  (0-255, default 144): grey edge pixels darker than it are drawn black, because the resin does
+  not cure them and they only blur the edge. And a **Wait before exposure** (0-10 s, default 0):
+  after the plate settles the UV stays off for that long, so a thick resin can flow back. The
+  dashboard shows **Waiting** with its own countdown. Both are in Settings → Print → Resin.
+- **Save no longer renames a profile.** Saving the Resin card turned a profile named, for
+  example, "Lab: Anycubic WW clear" into "Lab Test". It now keeps its name.
+
 ## [1.0.7] - 2026-12-06
 
 - **The section cut lines up with the part.** In 1.0.6 the solid face that caps the slicer's
