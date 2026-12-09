@@ -487,10 +487,13 @@ void publishPauseEstimate(int fromPhase) {
     // Ekspozicija: jos likutis zinomas tiksliai, o po jos dar visas pakelimas.
     unsigned long el = millis() - phaseStartMs;
     if (phaseTotalMs > el) total += phaseTotalMs - el;
+    // Paspausta per laukima pries ekspozicija: fazes skaicius dengia tik laukima,
+    // o po jo dar visa ekspozicija.
+    if (exposureWaiting) total += waitingExposureMs;
     total += prevLiftMs;
   } else if (fromPhase == 3) {
     // Leidziamasi: pauzes taskas ateina tik po KITO sluoksnio ekspozicijos ir pakelimo.
-    total += exposureMsForLayer(current_layer + 1) + prevLiftMs;
+    total += (unsigned long)preExposureWaitDs * 100UL + exposureMsForLayer(current_layer + 1) + prevLiftMs;
   }
   // Plius pauzes pakelimas apziurai, apkarpytas pagal likusi auksti (kaip TinyMaker.ino).
   float fastSps = Fast_Lift_Feedrate * steps_mm / 60.0f;

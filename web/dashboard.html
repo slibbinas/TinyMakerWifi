@@ -608,6 +608,8 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     <label><span>Slow lift feedrate</span><input name='slow_lift_feedrate' id='cfgSlowLiftFeedrate' type='number' min='20' max='50' step='10'></label>
     <label><span>Fast lift feedrate</span><input name='fast_lift_feedrate' id='cfgFastLiftFeedrate' type='number' min='20' max='50' step='10'></label>
     <label><span>Drop back feedrate</span><input name='drop_back_feedrate' id='cfgDropBackFeedrate' type='number' min='20' max='50' step='10'></label>
+    <label title='Edge pixels darker than this (0-255) are drawn black: this resin does not cure that shade. 0 = draw every shade.'><span>Grey threshold</span><input name='grey_threshold' id='cfgGreyThreshold' type='number' min='0' max='255' step='1'></label>
+    <label title='After the plate settles, the light stays off this long so thick resin can flow back under it.'><span>Wait before exposure (s)</span><input name='pre_exposure_wait' id='cfgPreExposureWait' type='number' min='0' max='10' step='0.5'></label>
   </div>
   <div class='hint'>A profile is a <b>starting point</b>. This printer's colour screen
     absorbs UV, so manufacturer tables read far too short here - run the exposure
@@ -1959,7 +1961,8 @@ const RESIN_FIELDS=[['cfgLayerHeight','layerHeight',2],['cfgBaseExposure','baseE
   ['cfgRegularExposure','regularExposure',1],['cfgBaseLayers','baseLayers',0],
   ['cfgTransitionLayers','transitionLayers',0],['cfgSlowLiftDistance','slowLiftDistance',0],
   ['cfgFastLiftDistance','fastLiftDistance',0],['cfgSlowLiftFeedrate','slowLiftFeedrate',0],
-  ['cfgFastLiftFeedrate','fastLiftFeedrate',0],['cfgDropBackFeedrate','dropBackFeedrate',0]];
+  ['cfgFastLiftFeedrate','fastLiftFeedrate',0],['cfgDropBackFeedrate','dropBackFeedrate',0],
+  ['cfgGreyThreshold','greyThreshold',0],['cfgPreExposureWait','preExposureWait',1]];
 const resinFormDiffers=()=>{
   const p=resinById(resinSel);
   /* Ijungto profilio failo korteleje gali nebebuti (V radinys 08-31: pavadinimas
@@ -2331,7 +2334,7 @@ const installResinProfile=async(e,btn)=>{
     const body=new URLSearchParams({name:e.name,mode:'new',display:j.name||e.display||''});
     ['layer_height','base_exposure','regular_exposure','base_layers','transition_layers',
      'slow_lift_distance','fast_lift_distance','slow_lift_feedrate','fast_lift_feedrate',
-     'drop_back_feedrate','density','cal_factor','cal_fixed_ml','tested_by','tested_on',
+     'drop_back_feedrate','grey_threshold','pre_exposure_wait','density','cal_factor','cal_fixed_ml','tested_by','tested_on',
      'buy_url'].forEach(function(k){if(j[k]!==undefined&&j[k]!==null)body.append(k,j[k]);});
     await api('/api/resin-profile/save',{method:'POST',body});
     msg('Installed "'+(j.name||e.display)+'".');
@@ -6067,7 +6070,7 @@ const renderStateValue=()=>{
      spaudini, ir niekas is ju nieko nesprendzia - tik triuksmas. Pauze, tesimas ir
      stabdymas savo skaiciu turi PRANESIME, tad eiluteje jo nebekartojam - kartu
      dingsta ir nesutapimas, kada tas skaicius atsiranda vienoje ir kitoje vietoje. */
-  const showSecs=statusData&&(statusData.stateCode===1||statusData.stateCode===8);
+  const showSecs=statusData&&(statusData.stateCode===1||statusData.stateCode===8||statusData.stateCode===9);
   if(statusData&&statusData.busy&&phaseRx&&showSecs){
     const rem=phaseRx.remainMs-(Date.now()-phaseRx.at);
     // A little over is normal (the estimate is last layer's measurement);
@@ -6374,7 +6377,7 @@ const loadConfig=async()=>{
     connectConfig=c;
     $('cfgLayerHeight').value=Number(c.layerHeight).toFixed(2); $('cfgBaseExposure').value=c.baseExposure; $('cfgRegularExposure').value=c.regularExposure; $('cfgBaseLayers').value=c.baseLayers; $('cfgTransitionLayers').value=c.transitionLayers;
     // One-click undo of the last replaced exposure (test pick / config save)
-    $('cfgSlowLiftDistance').value=c.slowLiftDistance; $('cfgFastLiftDistance').value=c.fastLiftDistance; $('cfgSlowLiftFeedrate').value=c.slowLiftFeedrate; $('cfgFastLiftFeedrate').value=c.fastLiftFeedrate; $('cfgDropBackFeedrate').value=c.dropBackFeedrate; $('cfgPauseLift').value=c.pauseLiftMm; $('cfgVatMl').value=c.vatMl; $('cfgLowResinMl').value=c.lowResinMl; $('cfgLowResinWarn').value=c.lowResinWarnMl;
+    $('cfgSlowLiftDistance').value=c.slowLiftDistance; $('cfgFastLiftDistance').value=c.fastLiftDistance; $('cfgSlowLiftFeedrate').value=c.slowLiftFeedrate; $('cfgFastLiftFeedrate').value=c.fastLiftFeedrate; $('cfgDropBackFeedrate').value=c.dropBackFeedrate; $('cfgGreyThreshold').value=c.greyThreshold??''; $('cfgPreExposureWait').value=c.preExposureWait??''; $('cfgPauseLift').value=c.pauseLiftMm; $('cfgVatMl').value=c.vatMl; $('cfgLowResinMl').value=c.lowResinMl; $('cfgLowResinWarn').value=c.lowResinWarnMl;
     $('cfgVatEmptyG').value=c.vatEmptyG;   /* 0.17 0-16 */
     $('cfgSlicerOn').checked=!!c.slicerOn;   /* 0.17 SL-mod: modulio jungiklis */
     $('vatEmptyShow').textContent=Number(c.vatEmptyG||0).toFixed(2);

@@ -97,15 +97,19 @@ static const ResinBuiltin RESIN_BUILTIN[] = {
   // while dropping it to zero would promise enough resin for a print that then
   // stops half way. A shipped number errs upward on purpose (V 2026-09-06).
   { "fast", "Fast fine", "", "", "",
-    { 0.05f, 18, 80,  4, 5, 1, 2, 40, 50, 50, 1.157f, 1.010f, 0.63f, -1, -1, -1, -1 } },
+    { 0.05f, 18, 80,  4, 5, 1, 2, 40, 50, 50, 1.157f, 1.010f, 0.63f, -1, -1, -1, -1,
+      RESIN_GREY_DEFAULT, RESIN_WAIT_DEFAULT } },
   { "fast-draft", "Fast draft", "", "", "",
-    { 0.10f, 18, 80,  2, 5, 1, 2, 40, 50, 50, 1.157f, 1.010f, 0.63f, -1, -1, -1, -1 } },
+    { 0.10f, 18, 80,  2, 5, 1, 2, 40, 50, 50, 1.157f, 1.010f, 0.63f, -1, -1, -1, -1,
+      RESIN_GREY_DEFAULT, RESIN_WAIT_DEFAULT } },
   { "slow", "Slow draft", "", "", "",
     // 0.10 mm, not 0.05: this profile IS resetSettingsToDefault() (EEPROM addr 1
     // = 10), and the two have to agree or the name lies about the machine.
-    { 0.10f, 35, 140, 2, 5, 1, 2, 40, 50, 50, 1.100f, 1.000f, 0.00f, -1, -1, -1, -1 } },
+    { 0.10f, 35, 140, 2, 5, 1, 2, 40, 50, 50, 1.100f, 1.000f, 0.00f, -1, -1, -1, -1,
+      RESIN_GREY_DEFAULT, RESIN_WAIT_DEFAULT } },
   { "slow-fine", "Slow fine", "", "", "",
-    { 0.05f, 35, 140, 4, 5, 1, 2, 40, 50, 50, 1.100f, 1.000f, 0.00f, -1, -1, -1, -1 } },
+    { 0.05f, 35, 140, 4, 5, 1, 2, 40, 50, 50, 1.100f, 1.000f, 0.00f, -1, -1, -1, -1,
+      RESIN_GREY_DEFAULT, RESIN_WAIT_DEFAULT } },
 };
 #define RESIN_BUILTIN_COUNT ((int)(sizeof(RESIN_BUILTIN) / sizeof(RESIN_BUILTIN[0])))
 
@@ -276,6 +280,10 @@ bool resinProfileInfo(const String &name, ResinProfileInfo &info) {
     v.calFactor = (float)d;
   if (readJsonNumberAny(json, "cal_fixed_ml", d) && d >= 0 && d <= RESIN_FIXED_MAX)
     v.fixedMl = (float)d;
+  if (readJsonNumberAny(json, "grey_threshold", d))
+    v.greyThreshold = (uint8_t)constrain((long)lround(d), 0L, 255L);
+  if (readJsonNumberAny(json, "pre_exposure_wait", d))   // seconds in the file
+    v.waitDs = (uint8_t)constrain((long)lround(d * 10.0), 0L, 100L);
   if (readJsonNumberAny(json, "cal_raw_a", d) && d > 0) v.calRawA = (float)d;
   if (readJsonNumberAny(json, "cal_grams_a", d) && d > 0) v.calGramsA = (float)d;
   if (readJsonNumberAny(json, "cal_raw_b", d) && d > 0) v.calRawB = (float)d;
@@ -327,6 +335,8 @@ bool applyResinProfile(const String &name) {
   Slow_Lift_Feedrate = v.slowLiftFeed;
   Fast_Lift_Feedrate = v.fastLiftFeed;
   Drop_Back_Feedrate = v.dropBackFeed;
+  greyThreshold = v.greyThreshold;     // persisted by saveDeviceConfig() below
+  preExposureWaitDs = v.waitDs;
   // The lift settings feed a cached timing table; without this the print-time
   // estimate would keep answering with the previous profile's movement.
   get_motor_updown_time();
@@ -402,6 +412,8 @@ void resinProfileFromCurrent(ResinProfileValues &v) {
   v.slowLiftFeed = Slow_Lift_Feedrate;
   v.fastLiftFeed = Fast_Lift_Feedrate;
   v.dropBackFeed = Drop_Back_Feedrate;
+  v.greyThreshold = greyThreshold;
+  v.waitDs = preExposureWaitDs;
   v.density = resinDensity;
   v.calFactor = resinCalFactor;
   v.fixedMl = resinFixedMl;
@@ -451,6 +463,10 @@ bool writeResinProfileValues(const String &name, const String &display,
   f.print(vals.fastLiftFeed);
   f.print(",\n  \"drop_back_feedrate\": ");
   f.print(vals.dropBackFeed);
+  f.print(",\n  \"grey_threshold\": ");
+  f.print(vals.greyThreshold);
+  f.print(",\n  \"pre_exposure_wait\": ");
+  f.print(String(vals.waitDs / 10.0f, 1));
   f.print(",\n  \"density\": ");
   f.print(String(vals.density, 3));
   f.print(",\n  \"cal_factor\": ");
@@ -496,8 +512,14 @@ bool writeResinProfile(const String &name, const String &display) {
   resinProfileFromCurrent(v);
   ResinProfileMeta meta;
   ResinProfileInfo old;
-  if (resinProfileInfo(name, old)) meta = old.meta;   // keep who tested it
-  return writeResinProfileValues(name, display, v, meta);
+  String label = display;
+  if (resinProfileInfo(name, old)) {
+    meta = old.meta;                                  // keep who tested it
+    // The dashboard's Save sends the slug alone; without this a profile named
+    // "Lab: Anycubic WW clear" came back as "Lab Test" (slug turned to title).
+    if (label.length() == 0) label = old.display;
+  }
+  return writeResinProfileValues(name, label, v, meta);
 }
 
 /* Gamyklinis atstatymas nuima VISU isiutu profiliu overlay failus. Anksciau
