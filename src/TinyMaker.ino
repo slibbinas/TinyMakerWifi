@@ -117,7 +117,18 @@ struct ResinProfileValues {
   // weighing fit a line through two different resins - and would make the
   // dashboard call a never-weighed resin "calibrated". -1 = no sample.
   float calRawA, calGramsA, calRawB, calGramsB;
+  // Layer drawing and timing that belong to the resin, not the machine (V 12-08):
+  // a grey pixel darker than greyThreshold is drawn black (anti-aliased edges in
+  // a shade this resin never cures), and waitDs holds the UV off after the plate
+  // settles so a thick resin can flow back under it.
+  uint8_t greyThreshold;   // 0-255, 0 = draw every shade as sliced
+  uint8_t waitDs;          // deciseconds, 0-100 (0-10 s), 0 = no wait
 };
+// Defaults for a profile that does not carry the keys yet. 144 is the one
+// threshold measured on this printer (T-90 grey coupon, 09-12); every profile
+// starts there until its own resin is tested (V 12-08).
+#define RESIN_GREY_DEFAULT 144
+#define RESIN_WAIT_DEFAULT 0
 // Provenance travels WITH the profile, not just in the gh-pages catalogue: once
 // installed, a profile still has to be able to say who tested it and where to
 // buy it, otherwise the badge disappears exactly when the resin starts being
@@ -369,6 +380,10 @@ bool resumeEnabled = true;          // 0-34: false = never checkpoint / never of
 bool resumePrecise = false;         // 0.17 1-38b: false = Balanced cadence, true = Precise (finer resume, more SD writes)
 long resumeLiveSteps = 0;           // 0.17: physical relabel height loaded from a checkpoint (== base for legacy records)
 long resumeCycleBaseSteps = 0;      // 0.17: exact pre-lift base of the current layer cycle (drift-free target reference)
+uint8_t greyThreshold = RESIN_GREY_DEFAULT;  // active resin: darker grey pixels are drawn black (0-255)
+uint8_t preExposureWaitDs = RESIN_WAIT_DEFAULT; // active resin: UV-off wait after the plate settles (ds, 0-100)
+bool exposureWaiting = false;       // true while turn_on_LED() holds the UV off for that wait
+unsigned long waitingExposureMs = 0; // the exposure still ahead while exposureWaiting (pause estimate)
 int pauseLiftMm = 20;               // 0.17 #82: Pause plate-lift height for inspection (mm, 20-40; runtime-clamped to headroom)
 // Granular-checkpoint cadence during the ~9s lift/drop motion (0.17 1-38b).
 // Defined here (the first-concatenated TU) so Motor.ino - concatenated before
@@ -482,6 +497,9 @@ void loadDeviceConfig() {
   resumeEnabled = sysPrefs.getBool("resumeEn", true);
   resumePrecise = sysPrefs.getBool("resumePrec", false);
   pauseLiftMm = sysPrefs.getUChar("pauseLift", 20);   // 0.17 #82
+  greyThreshold = sysPrefs.getUChar("greyThr", RESIN_GREY_DEFAULT);
+  preExposureWaitDs = sysPrefs.getUChar("preExpWait", RESIN_WAIT_DEFAULT);
+  if (preExposureWaitDs > 100) preExposureWaitDs = RESIN_WAIT_DEFAULT;
   if (pauseLiftMm < 20 || pauseLiftMm > 40) pauseLiftMm = 20;   // clamp legacy/garbage
   statsPingEnabled = sysPrefs.getBool("statsPing", true);
   printsOkCount = sysPrefs.getUShort("printsOk", 0);     // 1.0.0 K8
@@ -608,6 +626,8 @@ void saveDeviceConfig() {
   sysPrefs.putBool("resumeEn", resumeEnabled);
   sysPrefs.putBool("resumePrec", resumePrecise);
   sysPrefs.putUChar("pauseLift", (uint8_t)pauseLiftMm);   // 0.17 #82
+  sysPrefs.putUChar("greyThr", greyThreshold);
+  sysPrefs.putUChar("preExpWait", preExposureWaitDs);
   sysPrefs.putBool("statsPing", statsPingEnabled);
   sysPrefs.putString("bootAnimName", bootAnimName);
   sysPrefs.putBool("mqttEnabled", mqttEnabled);
@@ -1307,6 +1327,10 @@ String buildConfigBackupJson(bool includeSecrets = true) {
   out += resumePrecise ? "true" : "false";
   out += ",\"pauseLiftMm\":";
   out += String(pauseLiftMm);
+  out += ",\"greyThreshold\":";
+  out += String(greyThreshold);
+  out += ",\"preExposureWait\":";
+  out += String(preExposureWaitDs / 10.0, 1);
   out += ",\"bootAnim\":\"";
   out += backupEscape(bootAnimName);
   out += "\"";
@@ -1506,6 +1530,8 @@ void applyConfigBackup(const String &j) {
   resumeEnabled = backupBool(j, "resumeEnabled", resumeEnabled);
   resumePrecise = backupBool(j, "resumePrecise", resumePrecise);
   pauseLiftMm = backupClamp(backupNum(j, "pauseLiftMm", pauseLiftMm), 20, 40);
+  greyThreshold = backupClamp(backupNum(j, "greyThreshold", greyThreshold), 0, 255);
+  preExposureWaitDs = backupClamp(lround(backupNum(j, "preExposureWait", preExposureWaitDs / 10.0) * 10.0), 0, 100);
   bootAnimName = backupStr(j, "bootAnim", bootAnimName);
   mqttEnabled = wifiEnabled && backupBool(j, "mqttEnabled", mqttEnabled);
   mqttHost = backupStr(j, "mqttHost", mqttHost);
@@ -1787,6 +1813,8 @@ void resetEverythingToFactory() {
   resumeEnabled = true;
   resumePrecise = false;
   pauseLiftMm = 20;
+  greyThreshold = RESIN_GREY_DEFAULT;
+  preExposureWaitDs = RESIN_WAIT_DEFAULT;
   /* The three resin-level settings belong here too. They were left out while the stop
      level was a matter of taste; it is not one any more - 3 ml is where this vat's floor
      goes dry, measured, so the defaults below are the only values that make the feature
@@ -2949,7 +2977,8 @@ void loop() {
           motor_updown_time_total = 0;
           if (current_layer < Base_Layer)
             estimated_seconds += (Base_Layer - current_layer) * Base_Exposure;                
-          estimated_seconds += (layer_counter - current_layer) * Regular_Exposure / 10;   // 0.17 0-3: ds -> s            
+          estimated_seconds += (layer_counter - current_layer) * Regular_Exposure / 10;   // 0.17 0-3: ds -> s
+          estimated_seconds += (layer_counter - current_layer) * preExposureWaitDs / 10;
           motor_updown_time_total += (layer_counter - current_layer - 1) * motor_updown_time;            
           estimated_seconds += motor_updown_time_total;             
           estimated_hours = estimated_seconds / 3600;
@@ -3007,6 +3036,9 @@ void loop() {
           
           if (current_state != 4 && current_state != 5){
             current_state = 1;
+            // Set before the label is drawn, so a layer with a wait shows
+            // "Waiting..." straight away instead of "UV Curing..." then a redraw.
+            exposureWaiting = (preExposureWaitDs > 0);
             screen1111_state();
           }
                   

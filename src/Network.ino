@@ -876,7 +876,9 @@ String printerStateText() {
     String prefix = uvLedEnabled ? "" : "Testing - ";
     switch (current_state) {
       case 0: return prefix + "Homing";
-      case 1: return prefix + "Curing";   // dry run: "Testing - Curing", like the other phases (was a bare "Testing")
+      // The UV-off wait before exposure is reported as its own state (code 9 in
+      // /api/status): "Curing" with the light off would be a false statement.
+      case 1: return prefix + (exposureWaiting ? "Waiting" : "Curing");   // dry run: "Testing - Curing", like the other phases (was a bare "Testing")
       case 2: return prefix + "Lifting";
       case 3: return prefix + "Dropping";
       case 4: return prefix + "Canceling";
@@ -940,6 +942,7 @@ uint32_t remainingPrintSecs() {
     secs += (Base_Layer - current_layer) * Base_Exposure;
   }
   secs += layersLeft * Regular_Exposure / 10;   // 0.17 0-3: ds -> s
+  secs += layersLeft * preExposureWaitDs / 10;
   if (layersLeft > 1) {
     secs += (uint32_t)((layersLeft - 1) * motor_updown_time);
   }
@@ -1083,6 +1086,17 @@ long formLong(const char *name, long fallback, long minVal, long maxVal) {
   if (v < minVal) return minVal;
   if (v > maxVal) return maxVal;
   return v;
+}
+
+// Wait before exposure: the form sends SECONDS (step 0.5), stored in deciseconds,
+// 0-10 s. A missing or unparsable field keeps the fallback.
+uint8_t preExposureWaitFromForm(uint8_t fallback) {
+  if (!server.hasArg("pre_exposure_wait")) return fallback;
+  String a = server.arg("pre_exposure_wait");
+  a.trim();
+  if (a.length() == 0) return fallback;
+  long ds = lroundf(a.toFloat() * 10.0f);
+  return (uint8_t)constrain(ds, 0L, 100L);
 }
 
 String formString(const char *name, const String &fallback, uint16_t maxLen) {
@@ -1600,6 +1614,10 @@ String configJson() {
   out += String(Fast_Lift_Feedrate);
   out += ",\"dropBackFeedrate\":";
   out += String(Drop_Back_Feedrate);
+  out += ",\"greyThreshold\":";
+  out += String(greyThreshold);
+  out += ",\"preExposureWait\":";
+  out += String(preExposureWaitDs / 10.0, 1);   // seconds
   out += ",\"vatMl\":";
   out += String(Vat_Capacity_Ml);
   out += ",\"lowResinPause\":";
@@ -1738,6 +1756,8 @@ void applyConfigRequest() {
   Slow_Lift_Feedrate = formLong("slow_lift_feedrate", Slow_Lift_Feedrate, 20, 50);
   Fast_Lift_Feedrate = formLong("fast_lift_feedrate", Fast_Lift_Feedrate, 20, 50);
   Drop_Back_Feedrate = formLong("drop_back_feedrate", Drop_Back_Feedrate, 20, 50);
+  greyThreshold = formLong("grey_threshold", greyThreshold, 0, 255);
+  preExposureWaitDs = preExposureWaitFromForm(preExposureWaitDs);
   Vat_Capacity_Ml = formLong("vat_ml", Vat_Capacity_Ml, 10, 40);
   lowResinPauseEnabled = formCheck("low_resin_pause", lowResinPauseEnabled);
   lowResinThresholdMl = formLong("low_resin_ml", lowResinThresholdMl, 3, 8);
@@ -2768,7 +2788,9 @@ void handleApiStatus() {
   out += ",\"state\":\"";
   out += jsonEscape(printerStateText());
   out += "\",\"stateCode\":";
-  out += String(current_state);
+  // 9 = Waiting before exposure. Internally the layer stays in state 1 - pause,
+  // stop and the estimates treat the wait as part of the exposure phase.
+  out += String((exposureWaiting && current_state == 1) ? 9 : current_state);
   // 1-32/1-33: what the SD job (if any) is doing - lets EVERY dashboard show
   // "Deleting/Importing X" instead of the presser knowing and observers guessing.
   out += ",\"sdJob\":\"";
@@ -4771,6 +4793,8 @@ void handleApiResinProfileList() {
     out += ",\"slowLiftFeedrate\":" + String(v.slowLiftFeed);
     out += ",\"fastLiftFeedrate\":" + String(v.fastLiftFeed);
     out += ",\"dropBackFeedrate\":" + String(v.dropBackFeed);
+    out += ",\"greyThreshold\":" + String(v.greyThreshold);
+    out += ",\"preExposureWait\":" + String(v.waitDs / 10.0f, 1);
     out += ",\"density\":" + String(v.density, 3);
     out += ",\"calFactor\":" + String(v.calFactor, 3);
     out += ",\"calFixedMl\":" + String(v.fixedMl, 2);
@@ -4842,6 +4866,10 @@ void handleApiResinProfileSave() {
     v.slowLiftFeed = formLong("slow_lift_feedrate", v.slowLiftFeed, 20, 50);
     v.fastLiftFeed = formLong("fast_lift_feedrate", v.fastLiftFeed, 20, 50);
     v.dropBackFeed = formLong("drop_back_feedrate", v.dropBackFeed, 20, 50);
+    // A library file that predates these keys gets the defaults, not whatever
+    // the active resin happens to use - they belong to the resin being installed.
+    v.greyThreshold = formLong("grey_threshold", RESIN_GREY_DEFAULT, 0, 255);
+    v.waitDs = preExposureWaitFromForm(RESIN_WAIT_DEFAULT);
     if (server.hasArg("density")) {
       float d = server.arg("density").toFloat();
       if (d >= 0.8f && d <= 2.0f) v.density = d;
