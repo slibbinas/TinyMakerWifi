@@ -174,7 +174,7 @@ window.addEventListener('DOMContentLoaded',function(){window.tmSyncSite();tmWire
 </div>
 
 <header class="hero">
-  <span class="badge">User Manual · v1.0.7</span>
+  <span class="badge">User Manual · v1.0.8</span>
   <h1>TinyMakerWifi</h1>
   <p class="tag">WiFi, wireless upload &amp; over-the-air updates for the TinyMaker resin printer</p>
   <p class="author">by <b>Viktoras Šidlauskas</b> · <a href="https://github.com/slibbinas">@slibbinas</a> · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a></p>
@@ -432,6 +432,17 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
   0.05&nbsp;mm needs less light than 0.10&nbsp;mm. Two profiles for one resin is the normal case.
   What describes the <i>printer</i> rather than the resin - vat size, the low-resin levels, the
   pause lift - stays outside.</p>
+  <p>Two more settings belong to the resin (1.0.8):</p>
+  <ul>
+    <li><b>Grey threshold</b> (0-255, default 144) - sliced layers have soft grey edges. A pixel
+      darker than the threshold is drawn black: the resin does not cure that shade, so leaving it lit
+      only blurs the edge. 144 is the level below which the first resin measured on this printer
+      cured nothing. A clear or white resin may cure from dimmer light - lower it for those.</li>
+    <li><b>Wait before exposure</b> (0-10&nbsp;s, default 0) - after the plate settles, the UV stays
+      off for this long so a thick resin can flow back under it. The dashboard shows
+      <b>Waiting</b> with its own countdown, the printer screen <b>Waiting...</b>, and the time
+      estimates include it.</li>
+  </ul>
   <p>Four profiles are <b>built into the firmware</b> - two resins, each at both layer heights:
   <code>Fast fine</code> and <code>Fast draft</code>, <code>Slow fine</code> and <code>Slow draft</code>
   (<i>fine</i> is 0.05 mm, <i>draft</i> is 0.10 mm). So the list is never empty: no SD card, no
@@ -950,7 +961,7 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
    closed by script, and the TinyMakerWifi link at the top leads home instead (V 2026-09-26). */
 (function(){try{var h=document.referrer?new URL(document.referrer).hostname:"";var lan=/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h)||/\.local$/.test(h);if(!(lan&&history.length<=1))return;document.querySelectorAll(".tmclose").forEach(function(e){e.hidden=false;});var a=document.querySelector(".tmcrumb a,.crumb a");if(a){var o=new URL(document.referrer).origin+"/";a.textContent="Printer";a.href=o;a.title="Back to the printer dashboard";a.onclick=function(){window.close();setTimeout(function(){location.href=o;},300);return false;};}}catch(e){}})();</script>
 <footer>
-  <p>TinyMakerWifi · User Manual · v1.0.7 · by Viktoras Šidlauskas · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a><br>
+  <p>TinyMakerWifi · User Manual · v1.0.8 · by Viktoras Šidlauskas · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a><br>
   Based on the open-source <a href="https://tinymaker3d.com/">TinyMaker 3D printer</a>. Firmware MIT-licensed.</p>
 </footer>
 </body>
