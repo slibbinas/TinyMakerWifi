@@ -13,6 +13,23 @@ the upstream TinyMaker3D firmware is `1.0.2`. Format follows
 Credits: features are by **Viktoras Šidlauskas ([@slibbinas](https://github.com/slibbinas))**
 unless noted. Community contributors are tagged inline.
 
+## [1.1.0] - 2026-12-10
+
+- **Several WiFi networks, and the printer's own WiFi.** The printer remembers up to 3 networks
+  and joins the one in range it used last, so moving between home, a workshop and a phone
+  hotspot needs no setup. Hold **UP** while switching it on to pick a network yourself, add a new
+  one, or choose **Own WiFi**: the printer becomes a WiFi network itself (no router), and the
+  screen shows its name, password and the address to open. The dashboard lists the saved
+  networks under Settings → Network, with Forget. Asked for in
+  [#71](https://github.com/slibbinas/TinyMakerWifi/issues/71) and by a user taking the printer to a show.
+- **LCD test.** System → Advanced → Resin → LCD test shows 5 patterns on the masking screen, so
+  a faulty screen or ribbon cable can be told from a faulty file. Vat off, white paper on the
+  screen. Asked for in feedback after a print came out as stripes.
+- **For developers: `/api/screen`** returns the text on the printer's own screen, so tests can
+  read it without a person looking. See [docs/api.md](docs/api.md).
+- **Damaged settings memory no longer stops the plate.** The lift and drop speeds and distances
+  are now range-checked at start-up, like the exposures already were.
+
 ## [1.0.8] - 2026-12-10
 
 - **Two new resin settings for tuning resins.** Every resin profile now has a **Grey threshold**
