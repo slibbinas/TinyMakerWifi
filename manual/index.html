@@ -174,7 +174,7 @@ window.addEventListener('DOMContentLoaded',function(){window.tmSyncSite();tmWire
 </div>
 
 <header class="hero">
-  <span class="badge">User Manual · v1.0.8</span>
+  <span class="badge">User Manual · v1.1.0</span>
   <h1>TinyMakerWifi</h1>
   <p class="tag">WiFi, wireless upload &amp; over-the-air updates for the TinyMaker resin printer</p>
   <p class="author">by <b>Viktoras Šidlauskas</b> · <a href="https://github.com/slibbinas">@slibbinas</a> · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a></p>
@@ -316,8 +316,19 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
   <p>On every later boot the printer shows <b>animated signal bars</b> while connecting - they turn <b>green</b> when it’s on the network, and the printer goes straight to the main menu (the IP address is only shown after the first-time portal setup). Need the address later? WiFi status, signal strength and IP are always under <b>System → WiFi Info</b>.</p>
   <p>If the saved network can’t be reached, the printer simply boots offline after 15&nbsp;s - printing from the SD card works as always.</p>
 
+  <h3 id="wifi-multi">Several networks and the printer’s own WiFi (1.1.0)</h3>
+  <p>The printer remembers up to <b>3 networks</b> - every network it joins is kept. At power-on it joins the one in range it used most recently, so moving between home, a workshop and a phone hotspot needs no setup. When all 3 places are taken, a new network replaces the one unused for the longest time.</p>
+  <p>To choose yourself, <b>hold <kbd>UP</kbd> while powering the printer on</b>. The <b>WiFi at start</b> menu opens; <kbd>UP</kbd>/<kbd>DOWN</kbd> pick, <kbd>OK</kbd> uses it:</p>
+  <ul>
+    <li><b>Auto</b> - the printer picks, as described above (also what <kbd>BACK</kbd> or 30&nbsp;s without a press gives).</li>
+    <li><b>1, 2, 3</b> - join that saved network this time.</li>
+    <li><b>Own WiFi</b> - no router needed: the printer becomes a WiFi network itself (<code>TinyMaker-XXXX</code>). The screen shows the network name, its password and the address to open (<code>192.168.4.1</code>) for 30&nbsp;s; they are always under <b>System → WiFi Info</b> too. Own WiFi stays on across restarts until you pick <b>Auto</b> in this menu.</li>
+    <li><b>New network</b> - opens the <code>TinyMaker-Setup</code> portal to add a network; the saved ones stay.</li>
+  </ul>
+  <p>The saved networks are listed in the dashboard under <b>Settings → Network → Saved WiFi networks</b>, where <b>Forget</b> removes one.</p>
+
   <h3>Resetting WiFi</h3>
-  <p>To move the printer to another network, erase the stored credentials:</p>
+  <p>To start from scratch, erase every saved network (and the Own WiFi choice):</p>
   <ul>
     <li><b>From the menu:</b> System → WiFi Info → press <kbd>OK</kbd> → confirm. The printer reboots into the <code>TinyMaker-Setup</code> portal.</li>
     <li><b>Emergency reset:</b> hold the <kbd>BACK</kbd> button while powering the printer on - use this if it keeps trying an old network and you can’t reach the menu.</li>
@@ -658,6 +669,7 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
     <tr><td>Resume mode</td><td><b>Balanced</b> writes a checkpoint every 800&nbsp;ms of plate movement, <b>Precise</b> every 400&nbsp;ms: a resume closer to where the power went, at the cost of more writes to the card.</td></tr>
     <tr><td>Pause lift</td><td>How high the plate rises when you pause to look at the print: 20&ndash;40&nbsp;mm in 5&nbsp;mm steps (OK cycles). A dry run uses the same height instead of going to the top.</td></tr>
     <tr><td>Exposure test</td><td>Cures an 8-bar calibration strip straight from the printer - each bar gets a different exposure time around your Regular setting. Pick the crispest bar and set its time in Settings. Resin in the vat, no build plate.</td></tr>
+    <tr><td>LCD test</td><td>Shows 5 patterns on the masking screen - all white, checkerboard, rows, columns, frame with a cross - to tell a faulty screen or ribbon cable from a faulty file. The masking screen is lit only by the UV LED, so remove the vat, lay a sheet of white paper on the screen and watch through it; don’t look into the UV. <kbd>OK</kbd> = next pattern, <kbd>BACK</kbd> = stop; the UV switches off by itself after 2&nbsp;minutes. Gaps or stripes in a pattern point to the screen or its cable.</td></tr>
     <tr><td>Dry run</td><td>Test prints without UV - motion and display only. Great for checking mechanics or a new model without wasting resin. Note: while Dry run is on, the UV LED stays off <i>everywhere</i>, including the exposure test.</td></tr>
   </table>
   </div>
@@ -961,7 +973,7 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
    closed by script, and the TinyMakerWifi link at the top leads home instead (V 2026-09-26). */
 (function(){try{var h=document.referrer?new URL(document.referrer).hostname:"";var lan=/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h)||/\.local$/.test(h);if(!(lan&&history.length<=1))return;document.querySelectorAll(".tmclose").forEach(function(e){e.hidden=false;});var a=document.querySelector(".tmcrumb a,.crumb a");if(a){var o=new URL(document.referrer).origin+"/";a.textContent="Printer";a.href=o;a.title="Back to the printer dashboard";a.onclick=function(){window.close();setTimeout(function(){location.href=o;},300);return false;};}}catch(e){}})();</script>
 <footer>
-  <p>TinyMakerWifi · User Manual · v1.0.8 · by Viktoras Šidlauskas · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a><br>
+  <p>TinyMakerWifi · User Manual · v1.1.0 · by Viktoras Šidlauskas · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a><br>
   Based on the open-source <a href="https://tinymaker3d.com/">TinyMaker 3D printer</a>. Firmware MIT-licensed.</p>
 </footer>
 </body>
