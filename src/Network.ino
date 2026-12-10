@@ -5450,7 +5450,8 @@ void network_setup() {
 
   if (apMode) {
     // Own WiFi: no router to join. Show what to join and where the dashboard is
-    // until a button is pressed (max 15 s) - WiFi Info shows it again later.
+    // until a button is pressed (max 30 s - V 12-10: 15 s was too short to find the
+    // network on a phone and type the password) - WiFi Info shows it again later.
     wifiStartAp();
     uiWakeScreen();
     gfx2->fillScreen(BLACK);
@@ -5462,7 +5463,7 @@ void network_setup() {
     gfx2->setTextColor(WHITE);
     wifiApInfoDraw(35);
     unsigned long t0 = millis();
-    while (millis() - t0 < 15000UL &&
+    while (millis() - t0 < 30000UL &&
            digitalRead(buttonOK) == HIGH && digitalRead(buttonBack) == HIGH &&
            digitalRead(buttonUp) == HIGH && digitalRead(buttonDown) == HIGH) delay(20);
     while (digitalRead(buttonOK) == LOW || digitalRead(buttonBack) == LOW ||
