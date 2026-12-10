@@ -87,6 +87,9 @@ def test_suskleidimas(namai):
     assert p.visible('#filesList .file')
 
 
+TRASH_Q = 'Move "%s" to the trash? You can restore it until the trash is emptied.'
+
+
 @pytest.mark.stendas('deletes a model from the SD card')
 def test_trynimas_atsaukiamas(namai):
     """Delete pirma klausia; „Cancel“ palieka modelį sąraše."""
@@ -94,25 +97,65 @@ def test_trynimas_atsaukiamas(namai):
     name = rows(p)[0]
     p.hover(ROW % name)
     p.click(ROW % name + ' button.delete')
-    assert p.question() == 'Delete "%s"?' % name
+    assert p.question() == TRASH_Q % name
     p.answer('Cancel')
     p.wait(1500)
+    assert name not in trash(p)
     assert name in rows(p)
 
 
+def trash(p):
+    return p.js("filesTrash.map(t=>t.name)")
+
+
 @pytest.mark.stendas('deletes a model from the SD card')
-def test_trynimas(namai):
-    """Delete ir „OK“: rodoma trynimo eiga, o baigus modelis dingsta iš sąrašo."""
+def test_trynimas_i_siuksliadeze(namai):
+    """Delete perkelia modelį į šiukšliadėžę iš karto; Restore jį grąžina."""
     p = namai
     name = rows(p)[0]
     p.hover(ROW % name)
     p.click(ROW % name + ' button.delete')
     p.question()
-    p.answer('OK')
+    p.answer('Delete')
+    p.until("!filesItems.some(i=>i.name===%r)" % name, timeout=10000)
+    assert name in trash(p)
+    assert 'Trash: 1' in p.js("document.getElementById('sdCountsText').textContent")
+    p.click('#sdCountsText a:last-child')
+    p.wait(300)
+    p.shot('Šiukšliadėžė: ' + name)
+    p.click('#sdExtra .sdxRow button')
+    p.until("filesItems.some(i=>i.name===%r)" % name, timeout=10000)
+    assert name not in trash(p)
+
+
+@pytest.mark.stendas('empties the trash on the SD card')
+def test_siuksliadezes_istustinimas(namai):
+    """Empty trash: klausia, rodo eigą, o baigus šiukšliadėžė tuščia."""
+    p = namai
+    name = rows(p)[0]
+    p.hover(ROW % name)
+    p.click(ROW % name + ' button.delete')
+    p.question()
+    p.answer('Delete')
+    p.until("filesTrashN===1", timeout=10000)
+    p.click('#sdCountsText a:last-child')
+    p.click('#sdExtra .sdxEmpty')
+    assert p.question().startswith('Empty the trash? 1 item')
+    p.answer('Empty trash')
     p.wait(1500)
-    p.shot('Trinama: ' + name)
-    p.until("!filesItems.some(i=>i.name===%r)" % name, timeout=30000)
+    p.shot('Tuštinama')
+    p.until("filesTrashN===0", timeout=30000)
     assert name not in rows(p)
+
+
+def test_paslepti_irasai(namai):
+    """„N hidden“ atveria sąrašą su priežastimi; trinti siūloma tik svetimus."""
+    p = namai
+    p.click('#sdCountsText a:first-child')
+    p.wait(300)
+    p.shot('Paslėpti įrašai')
+    assert p.js("document.querySelectorAll('#sdExtra .sdxRow').length") == 4
+    assert p.js("document.querySelectorAll('#sdExtra .sdxRow button.delete').length") == 2
 
 
 @pytest.mark.stendas('writes a model to the SD card')
@@ -127,3 +170,14 @@ def test_ikelimas(namai, modeliai):
     p.until("document.getElementById('uploadHint').textContent.includes('complete')", timeout=40000)
     p.until("filesItems.some(i=>i.name==='bandymas')", timeout=20000)
     p.shot('Įkelta')
+
+
+def test_paskutinis_spaudinys(namai):
+    """SD-last: prie paskutinio spausdinto modelio - žymė, kaip spaudinys baigėsi."""
+    p = namai
+    name = rows(p)[0]
+    p.js("statusData.lastPrint={name:%r,result:'power',at:Math.round(Date.now()/1000)-7200};renderFiles();0" % name)
+    p.wait(300)
+    p.shot('Paskutinis spaudinys: ' + name)
+    assert p.js("document.querySelector('#filesList .file .lastPill').textContent") == 'Last: power cut · 2h ago'
+    assert p.js("document.querySelectorAll('#filesList .lastPill').length") == 1

@@ -17,7 +17,7 @@
 #gl3dClipNo{flex:0 0 auto;align-self:flex-end;width:64px;margin-right:2px;text-align:right;margin-bottom:5px;font-size:10px;line-height:1;color:var(--muted);white-space:nowrap;text-shadow:0 0 3px var(--bg);pointer-events:none}#gl3dClipBar input{writing-mode:vertical-lr;direction:rtl;width:22px;height:100%;margin:0;padding:0;background:none;border:0;accent-color:var(--accent)}.calBadge{display:inline-block;padding:2px 9px;border-radius:999px;border:1px solid currentColor;background:var(--tile);font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;vertical-align:1px;margin-right:4px}.calBadge.ok{color:var(--accent)}.calBadge.part{color:var(--warncol)}.calBadge.off{color:var(--muted)}.calLbl{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.03em;margin-right:6px}.fwBadge:hover{color:var(--text);text-decoration:none}.fwBadge::before{content:'v'}.fwBadge:empty{display:none}.fwBadge.upd{color:var(--accent);border-color:var(--accent)}.fwBadge.upd::after{content:' ↑'}.gsRow{display:flex;gap:10px;border-top:1px solid var(--line);padding:9px 0;align-items:flex-start}.gsRow:first-child{border-top:0;padding-top:0}.gsMark{cursor:pointer;color:var(--muted);font-size:16px;width:22px;flex:0 0 auto;text-align:center;line-height:1.3}.gsMark.on{color:#2fbf4f;cursor:default}.qHelp{display:inline-block;margin-left:6px;width:16px;height:16px;line-height:15px;text-align:center;border:1px solid var(--line2);border-radius:50%;font-size:11px;color:var(--muted)}.qHelp:hover{color:var(--text);text-decoration:none}.card{background:var(--card);border:1px solid var(--line3);border-radius:10px;padding:18px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.label{font-size:12px;color:var(--muted)}.value{font-size:16px;margin-top:4px}.relNotes{display:inline-block;font-size:12px;margin-top:3px}.sdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3fa34d;vertical-align:middle;margin-left:4px}.sdot.stale{background:var(--warncol)}#syncNote{color:var(--warncol);margin-left:4px}#sdUsageBar.warn{background:var(--warncol)}#updFileCell{grid-column:1/-1}.cardHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.cardHead h2{margin:0}.files strong{font-size:14px;font-weight:600}/* Dvi FIKSUOTOS vietos: kaireje - Start arba krovimo suktukas, desineje - Delete. Todel Delete visada to paties plocio ir toje pacioje vietoje (V 08-16), o krovimo zyma stoja tiksliai ten, kur po sekundes atsiras Start - eilute nesokineja. Taikoma TIK eilutems: ta pacia klase turi ir puslapiavimo juosta saraso apacioje, o joje trys vaikai dvieju stulpeliu tinklelyje persilauztu (auditas 08-16). */.files .file .rowActions{width:228px;flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}.files .file .rowActions>*{width:100%;margin:0}#uploadButton{width:228px;padding:12px 14px;font-size:15px}#dashShareButton,#modelShareButton{width:auto;padding:11px 16px;font-size:14px}#dashShareButton.shared,#modelShareButton.shared{background:none;color:var(--muted);cursor:default}#uploadButton.cta{background:var(--accent);color:#fff}.files{display:grid;gap:8px}.file{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:10px}.file:first-child{border-top:0}.rowActions{display:flex;gap:8px;align-items:center}.meta{font-size:12px;color:var(--muted2);margin-top:3px;display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}/* Simetriskos parastes: kaireje jos buvo, desineje - ne, tad Delete gludejo prie pat eilutes krasto (V 08-19, matosi ryskiai, kai po pele issilygina fonas). */.files .file{padding-left:9px;padding-right:9px}/* Eilute pati yra mygtukas: paspaudus krauna perziura, o veiksmai (Start/Delete) rodomi TIK pazymetoje eiluteje. Todel „In preview" piliules nebereikia - pazymeta eilute matosi is fono (V 08-16). *//* Vienodas eilutes aukstis pazymetai ir nepazymetai: be jo sarasas pasokteli, kai pazymejus atsiranda mygtukai (auditas 08-16). 44 px - ir mygtuko aukstis, ir patogus pirsto taikinys. */.files .file{cursor:pointer;padding-bottom:10px;min-height:44px}/* Nepazymetos eilutes veiksmai: `visibility`, NE `display` - vieta lieka uzimta, tad sarasas nepasokteli, kai jie pasirodo (ta pati priezastis, del kurios eilutes aukstis fiksuotas). */.files .file .rowActions.hov{display:none}@media(hover:hover) and (pointer:fine){.files .file .rowActions.hov{display:grid;visibility:hidden}.files .file:hover .rowActions.hov{visibility:visible}}/* Tik ten, kur pele TIKRAI yra: telefone `:hover` uzsikabina po bakstelejimo ir liktu kabeti ant atsitiktines eilutes. `pointer:fine` atskiria pele nuo pirsto. *//* Klaviatura - VISADA, ne tik ten, kur yra pele: `:focus-within` mediju uzklausos viduje reikstu, kad be pelės mygtuku apskritai nepasieksi (rado stendas 08-19). */.files .file:focus-within .rowActions.hov{display:grid;visibility:visible}.files .file:focus-visible{outline:2px solid var(--accent);outline-offset:2px}/* Pazymetos eilutes fonas ispleciamas i abi puses (neigiamos parastes), o turinys lieka toje pacioje linijoje - kitaip Delete atsiduria prispaustas prie pat bloko krasto (V 08-16). Pazymeta eilute skiriasi VARDO spalva, ne krasto bruksniu: bruksnys pulto stiliuje buvo svetimkunis (V 08-16). *//* Tamsaus fono pazymetai eilutei NEBERA (V 08-16): ja ir taip pasako oranzinis vardas, piktogramos remelis ir atsirade mygtukai - fonas buvo ketvirtas tos pacios zinios kartojimas. Kartu dingo ir neigiamu parasciu gudrybe, tad turinys visose eilutese savaime stovi vienoje vertikaleje. */.files .file.sel strong,.files .file.sel .fico{color:var(--accent)}
 /* Puslapiavimo juosta gyvena .files grid'e, tad virs jos jau yra eilutes 10 px
    apacia + 8 px grid gap; margin-top 12 darydavo 30 virs ir 20 po (V 08-16). */
-/* Maza piktograma: sluoksniai modeliui, deze archyvui. Piesiama pacio pulto, tad nieko nekainuoja - tikra miniatiura reikstu ~100 KB siuntima IS PRINTERIO kiekvienai eilutei. *//* Puslapiavimo juosta stovi VIDURY tarp paskutinio irašo ir vietos juostos. Virsuje tarpa duoda saraso `gap` (8 px), apacioje - 16 px iki `#sdUsageBox`; su 2 px parastė juosta gludejo prie paskutinio modelio (V 08-20, ismatuota: 10 vs 16). 8 px sulygina abu galus i 16. */.pager{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:8px}/* Juosta yra SARASO dalis ir gyvena jo viduje. Buvo bandyta iskelti ir prispausti prie korteles apacios, kad `Next` nejudetu - is to isejo du blogesni dalykai: spausdinant, kai puslapis trumpas, virs juostos atsivere delnas tuscios vietos ir sarasas atrode istemptas, o suskleidus bloka (slicinant) juosta likdavo kaboti viena, nes slepiamas tik sarasas (V 08-27/28). Tuscia vieta yra korteles parastė, ne saraso dalis - jos vieta apacioje, po viskuo. */.pager a,.pager .pgOff{padding:8px 10px;font-size:13px;font-weight:600;text-decoration:none}.pager .pgOff{color:var(--muted2);opacity:.5}.files .nm{display:flex;align-items:center;gap:8px}/* Visos eilutes - vienodo dydzio kvadratelis: jame arba modelio vaizdas, arba blankus zenklas, reiskiantis „vaizdo dar nera". Taip nuotrauka ir piestinis zenklas nebeatrodo kaip du skirtingi pasauliai (V 08-16). */.files .fico{flex:0 0 auto;width:26px;height:26px;border-radius:6px;color:var(--muted2)}.files svg.fico{background:var(--tile);border:1px solid var(--line);padding:4px}.files .ficoImg{background:var(--tile);border:1px solid var(--line);object-fit:contain}.files .file.sel .ficoImg{border-color:var(--accent)}.files .file.sel svg.fico{border-color:var(--accent)}.fwrap{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto}.ftext{min-width:0}.files .file .meta{margin-left:0}.files .file:not(.locked):not(.sel):hover{background:var(--tile);border-radius:8px}.files .file.locked{cursor:default}.files .file .rowActions:empty{display:none}/* Siaurame ekrane veiksmai driekiasi per visa ploti. Sena taisykle media query'je (`.files .rowActions`) po sio pertaikymo nustojo galioti - musu selektorius specifiskesnis ir laimedavo net telefone (auditas 08-16). */@media(max-width:520px){/* Telefone 107 px apacios tarpas atima per daug: blokas ir taip zemas, o slankiklis lieka toks trumpas, kad ji sunku pagauti (V 09-01). Stumdymo pado VIRSUTINE eilute yra [tuscia][^][tuscia] - desinysis jos langelis tuscias, tad slankiklis gali nusileisti iki „aukstyn" mygtuko apacios nieko neuzdengdamas: pado virsus 90 px nuo bloko apacios, pirma eilute 26 px, lieka 64 - imam 66, kad apvali slankiklio rankenele neprisiliestu prie „i desine" mygtuko (62 buvo per zemai: V pamate, kad liecia, 09-01). Ta pati reiksme yra slicer.css #gl3dLayer. */#gl3dClipBar{bottom:66px}.files .file .rowActions{width:100%}.files .file .fwrap{align-self:stretch}}.rowWait{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--muted);font-size:12px;white-space:nowrap}.rowSpin{display:inline-block;width:14px;height:14px;flex:0 0 auto;border:2px solid var(--line2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.newPill{display:inline-block;flex:none;margin-left:0;padding:0 7px;border-radius:999px;background:transparent;border:1px solid var(--accent);color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.3px;vertical-align:middle}/* Vardas - VIENOJE eiluteje, o „New" piliule - datos eilutes gale. Piliule prie vardo atimdavo jam vietos, ilgas vardas persilauzdavo i tris eilutes, ir tokia aukšta eilute puslapio virsuje suklaidindavo eiluciu matuokli (`sdFitRows` zingsni ima is dvieju virsutiniu eiluciu): puslapiai sokinedavo tarp 5 ir 3 eiluciu be galo (V 2026-09-19). Netelpantis vardas nukerpamas „…", pilnas matosi uzvedus pele. Piliules eilutes aukstis prispaustas, kad nauja eilute nebutu aukstesne uz kitas. Vardas savo ilgio i stulpelio ploti neneša (`width:0` + `flex:1 1 0`, o `.ftext` uzima likusia vieta): 40 zenklu vardas be tarpu (riba `safeModelName`) kitaip isplesdavo `#homeRight` uz `1fr` ir desines bloku stulpelis islisdavo uz remo (V 2026-10-29). Telefone eilute yra stulpelis, tad `.fwrap` istempiamas per visa ploti (`align-self:stretch` 520 px bloke) - kitaip vardui liktu tik datos eilutes plotis. */.files .nm{min-width:0}.files .nm strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;width:0;flex:1 1 0}.files .ftext{flex:1 1 0}.files .meta .newPill{line-height:12px;vertical-align:0}.files .meta .newPill:first-child{margin-left:0}.navTag{margin-left:6px;padding:0 5px;border-radius:999px;border:1px solid currentColor;opacity:.7;font-size:9px;font-weight:600;letter-spacing:.2px;vertical-align:middle}.connectTabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-top:14px;overflow-x:auto}.connectTabs button{width:auto;flex:0 0 auto;margin:0;padding:7px 2px 9px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);font-size:13.5px;font-weight:600;cursor:pointer}.connectTabs button.active{background:none;color:var(--text);border-bottom-color:var(--accent)}.connectTabs button:hover{background:none;color:var(--text)}a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}a:visited{color:var(--link)}input[type=file],input[type=number],input[type=text],input[type=password],select{width:100%;margin:6px 0 12px;padding:10px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);color:var(--text)}label span{display:block;font-size:13px;color:var(--muted)}.configGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.spanAll{grid-column:1/-1}.check{display:flex;align-items:center;gap:8px;margin:6px 0 12px}.check input{width:auto}.check span{display:inline;color:var(--text)}.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.toolbar button,.toolbar .button{width:auto;flex:1;margin-top:0;background:var(--btnsec);color:var(--btnsec-t)}.toolbar .active{background:var(--accent);color:#fff}.wbars{display:inline-flex;gap:2px;align-items:flex-end;margin-left:8px;vertical-align:middle}.wbars i{width:4px;background:var(--wbar);border-radius:1px}.wbars i:nth-child(1){height:5px}.wbars i:nth-child(2){height:9px}.wbars i:nth-child(3){height:13px}.wbars i.on{background:#2fbf4f}.banner{background:var(--banner);border-color:var(--accent)}.banner strong{display:block;color:var(--warncol);margin-bottom:4px}.progress{height:10px;border:1px solid var(--line2);border-radius:999px;overflow:hidden;background:var(--bg);margin:10px 0 16px}.progress span{display:block;height:100%;width:45%;background:var(--accent);animation:barMove 1.1s infinite linear}.storageBar{height:10px;border:1px solid var(--line2);border-radius:999px;overflow:hidden;background:var(--bg);margin-top:8px}.storageBar span{display:block;height:100%;width:0;background:var(--accent);transition:width .2s ease}@keyframes barMove{0%{transform:translateX(-110%)}100%{transform:translateX(230%)}}button,.button{display:inline-block;width:100%;border:0;border-radius:8px;background:var(--accent);color:#fff;padding:12px 14px;margin-top:10px;font-size:15px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}.small,.delete{width:auto;padding:9px 11px;font-size:13px}.delete{background:var(--danger);color:#fff}button:disabled{background:var(--dis);color:var(--dis-t);cursor:not-allowed}
+/* Maza piktograma: sluoksniai modeliui, deze archyvui. Piesiama pacio pulto, tad nieko nekainuoja - tikra miniatiura reikstu ~100 KB siuntima IS PRINTERIO kiekvienai eilutei. *//* Puslapiavimo juosta stovi VIDURY tarp paskutinio irašo ir vietos juostos. Virsuje tarpa duoda saraso `gap` (8 px), apacioje - 16 px iki `#sdUsageBox`; su 2 px parastė juosta gludejo prie paskutinio modelio (V 08-20, ismatuota: 10 vs 16). 8 px sulygina abu galus i 16. */.pager{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:8px}/* Juosta yra SARASO dalis ir gyvena jo viduje. Buvo bandyta iskelti ir prispausti prie korteles apacios, kad `Next` nejudetu - is to isejo du blogesni dalykai: spausdinant, kai puslapis trumpas, virs juostos atsivere delnas tuscios vietos ir sarasas atrode istemptas, o suskleidus bloka (slicinant) juosta likdavo kaboti viena, nes slepiamas tik sarasas (V 08-27/28). Tuscia vieta yra korteles parastė, ne saraso dalis - jos vieta apacioje, po viskuo. */.pager a,.pager .pgOff{padding:8px 10px;font-size:13px;font-weight:600;text-decoration:none}.pager .pgOff{color:var(--muted2);opacity:.5}.files .nm{display:flex;align-items:center;gap:8px}/* Visos eilutes - vienodo dydzio kvadratelis: jame arba modelio vaizdas, arba blankus zenklas, reiskiantis „vaizdo dar nera". Taip nuotrauka ir piestinis zenklas nebeatrodo kaip du skirtingi pasauliai (V 08-16). */.files .fico{flex:0 0 auto;width:26px;height:26px;border-radius:6px;color:var(--muted2)}.files svg.fico{background:var(--tile);border:1px solid var(--line);padding:4px}.files .ficoImg{background:var(--tile);border:1px solid var(--line);object-fit:contain}.files .file.sel .ficoImg{border-color:var(--accent)}.files .file.sel svg.fico{border-color:var(--accent)}.fwrap{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto}.ftext{min-width:0}.files .file .meta{margin-left:0}.files .file:not(.locked):not(.sel):hover{background:var(--tile);border-radius:8px}.files .file.locked{cursor:default}.files .file .rowActions:empty{display:none}/* Siaurame ekrane veiksmai driekiasi per visa ploti. Sena taisykle media query'je (`.files .rowActions`) po sio pertaikymo nustojo galioti - musu selektorius specifiskesnis ir laimedavo net telefone (auditas 08-16). */@media(max-width:520px){/* Telefone 107 px apacios tarpas atima per daug: blokas ir taip zemas, o slankiklis lieka toks trumpas, kad ji sunku pagauti (V 09-01). Stumdymo pado VIRSUTINE eilute yra [tuscia][^][tuscia] - desinysis jos langelis tuscias, tad slankiklis gali nusileisti iki „aukstyn" mygtuko apacios nieko neuzdengdamas: pado virsus 90 px nuo bloko apacios, pirma eilute 26 px, lieka 64 - imam 66, kad apvali slankiklio rankenele neprisiliestu prie „i desine" mygtuko (62 buvo per zemai: V pamate, kad liecia, 09-01). Ta pati reiksme yra slicer.css #gl3dLayer. */#gl3dClipBar{bottom:66px}.files .file .rowActions{width:100%}.files .file .fwrap{align-self:stretch}}.rowWait{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--muted);font-size:12px;white-space:nowrap}.rowSpin{display:inline-block;width:14px;height:14px;flex:0 0 auto;border:2px solid var(--line2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.sdxHead{margin:10px 0 2px}.sdxMore{margin-top:4px}.sdxRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)}.sdxRow .ftext{min-width:0}.sdxRow .nm{font-size:.88rem;overflow-wrap:anywhere}.sdxRow button{margin:0;flex:none}.sdxEmpty{margin-top:8px}.files .file .ftext .meta{flex-wrap:nowrap;overflow:hidden;white-space:nowrap}.lastPill{display:inline-block;flex:none;padding:0 7px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);font-size:11px;font-weight:600;line-height:12px}.lastPill.ok{border-color:#2fbf4f;color:#2fbf4f}.lastPill.bad{border-color:var(--warncol);color:var(--warncol)}.newPill{display:inline-block;flex:none;margin-left:0;padding:0 7px;border-radius:999px;background:transparent;border:1px solid var(--accent);color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.3px;vertical-align:middle}/* Vardas - VIENOJE eiluteje, o „New" piliule - datos eilutes gale. Piliule prie vardo atimdavo jam vietos, ilgas vardas persilauzdavo i tris eilutes, ir tokia aukšta eilute puslapio virsuje suklaidindavo eiluciu matuokli (`sdFitRows` zingsni ima is dvieju virsutiniu eiluciu): puslapiai sokinedavo tarp 5 ir 3 eiluciu be galo (V 2026-09-19). Netelpantis vardas nukerpamas „…", pilnas matosi uzvedus pele. Piliules eilutes aukstis prispaustas, kad nauja eilute nebutu aukstesne uz kitas. Vardas savo ilgio i stulpelio ploti neneša (`width:0` + `flex:1 1 0`, o `.ftext` uzima likusia vieta): 40 zenklu vardas be tarpu (riba `safeModelName`) kitaip isplesdavo `#homeRight` uz `1fr` ir desines bloku stulpelis islisdavo uz remo (V 2026-10-29). Telefone eilute yra stulpelis, tad `.fwrap` istempiamas per visa ploti (`align-self:stretch` 520 px bloke) - kitaip vardui liktu tik datos eilutes plotis. */.files .nm{min-width:0}.files .nm strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;width:0;flex:1 1 0}.files .ftext{flex:1 1 0}.files .meta .newPill{line-height:12px;vertical-align:0}.files .meta .newPill:first-child{margin-left:0}.navTag{margin-left:6px;padding:0 5px;border-radius:999px;border:1px solid currentColor;opacity:.7;font-size:9px;font-weight:600;letter-spacing:.2px;vertical-align:middle}.connectTabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-top:14px;overflow-x:auto}.connectTabs button{width:auto;flex:0 0 auto;margin:0;padding:7px 2px 9px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);font-size:13.5px;font-weight:600;cursor:pointer}.connectTabs button.active{background:none;color:var(--text);border-bottom-color:var(--accent)}.connectTabs button:hover{background:none;color:var(--text)}a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}a:visited{color:var(--link)}input[type=file],input[type=number],input[type=text],input[type=password],select{width:100%;margin:6px 0 12px;padding:10px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);color:var(--text)}label span{display:block;font-size:13px;color:var(--muted)}.configGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.spanAll{grid-column:1/-1}.check{display:flex;align-items:center;gap:8px;margin:6px 0 12px}.check input{width:auto}.check span{display:inline;color:var(--text)}.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.toolbar button,.toolbar .button{width:auto;flex:1;margin-top:0;background:var(--btnsec);color:var(--btnsec-t)}.toolbar .active{background:var(--accent);color:#fff}.wbars{display:inline-flex;gap:2px;align-items:flex-end;margin-left:8px;vertical-align:middle}.wbars i{width:4px;background:var(--wbar);border-radius:1px}.wbars i:nth-child(1){height:5px}.wbars i:nth-child(2){height:9px}.wbars i:nth-child(3){height:13px}.wbars i.on{background:#2fbf4f}.banner{background:var(--banner);border-color:var(--accent)}.banner strong{display:block;color:var(--warncol);margin-bottom:4px}.progress{height:10px;border:1px solid var(--line2);border-radius:999px;overflow:hidden;background:var(--bg);margin:10px 0 16px}.progress span{display:block;height:100%;width:45%;background:var(--accent);animation:barMove 1.1s infinite linear}.storageBar{height:10px;border:1px solid var(--line2);border-radius:999px;overflow:hidden;background:var(--bg);margin-top:8px}.storageBar span{display:block;height:100%;width:0;background:var(--accent);transition:width .2s ease}@keyframes barMove{0%{transform:translateX(-110%)}100%{transform:translateX(230%)}}button,.button{display:inline-block;width:100%;border:0;border-radius:8px;background:var(--accent);color:#fff;padding:12px 14px;margin-top:10px;font-size:15px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}.small,.delete{width:auto;padding:9px 11px;font-size:13px}.delete{background:var(--danger);color:#fff}button:disabled{background:var(--dis);color:var(--dis-t);cursor:not-allowed}
 /* Antriniai mygtukai savo fona nurodo klase, tad ji nugalėdavo „uzrakinta" spalva:
    Start ir Delete pilkėdavo, o Preview ir Upload atrodydavo beveik gyvi, nors buvo
    uzrakinti taip pat (V 08-14). Uzrakintas mygtukas visur atrodo vienodai. */
@@ -485,6 +485,8 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
       <div class='meta' style='display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px'><span id='sdCountsText'>SD card</span><span id='sdUsageText'>-</span></div>
       <div id='sdUsageBarWrap' class='storageBar'><span id='sdUsageBar'></span></div>
     </div>
+    <!-- SD-hidden / SD-trash: atsidaro paspaudus „N hidden" arba „Trash" apatineje eiluteje -->
+    <div id='sdExtra' class='hidden'></div>
     <!-- Sliceriui atsidarius modeliu sarasas suskleidziamas: peruziura tuo metu
          priklauso sliceriui, ir du modeliai viename lange tik klaidintu. -->
     <div id='sdCollapsedHint' class='hint' style='display:none;margin-top:8px'>Model list hidden while the slicer is open.</div>
@@ -1110,6 +1112,7 @@ const api=async(path,opt,timeoutMs)=>{
            atnaujinama), nespejam - sakom neutraliai. Melagingas „busy printing" per
            trynima buvo blogiau uz bendra sakini (V 08-14). */
         throw new Error(jb==='delete'?'The printer is deleting a model - this unlocks when it finishes.'
+                       :jb==='empty'?'The printer is emptying the trash - this unlocks when it finishes.'
                        :jb==='import'?'The printer is unpacking a model - this unlocks when it finishes.'
                        :(statusData&&statusData.busy&&!jb)?'The printer is busy printing - this unlocks when the print ends.'
                        :'The printer is busy - this unlocks when it finishes.');
@@ -1395,7 +1398,8 @@ const checkUploadFits=(bytes,hintEl)=>{
   if(!sdFreeBytes)return true;
   const need=uploadRequiredBytes(bytes);
   if(need<=sdFreeBytes)return true;
-  hintEl.textContent='Not enough SD space. Need about '+formatBytes(need)+' free while unpacking; available '+formatBytes(sdFreeBytes)+'.';
+  hintEl.textContent='Not enough SD space. Need about '+formatBytes(need)+' free while unpacking; available '+formatBytes(sdFreeBytes)+'.'+
+    (filesTrashBytes>0?' Emptying the trash frees '+formatBytes(filesTrashBytes)+'.':'');
   return false;
 };
 // One footer line for the whole card: model counts on the left, SD usage on the
@@ -1405,12 +1409,21 @@ const checkUploadFits=(bytes,hintEl)=>{
 // list's innerHTML rewrite cannot wipe them.
 let sdUsageKnown=false,sdCountsStr='';
 const sdFooterSync=()=>{
-  show('sdUsageBox',sdUsageKnown||!!sdCountsStr);
+  /* SD-hidden / SD-trash: „N hidden" ir siuksliadeze yra nuorodos - paspaudus po juosta
+     atsidaro sarasas su priezastimi ir veiksmais. Siuksliadeze rodoma su dydziu: ji
+     uzima vieta, tad be jos zmogus stebetusi, kodel istrynus vietos nepadaugejo. */
+  const links=[];
+  if(filesHidden>0)links.push('<a href="#" onclick="sdExtraToggle(\'hidden\');return false">'+filesHidden+' hidden</a>');
+  if(filesTrashN>0)links.push('<a href="#" onclick="sdExtraToggle(\'trash\');return false">Trash: '+filesTrashN+
+                              (filesTrashBytes>0?' · '+formatBytes(filesTrashBytes):'')+'</a>');
+  show('sdUsageBox',sdUsageKnown||!!sdCountsStr||links.length>0);
   /* Spausdinant sarasas rodomas is atminties ir neatsinaujina (kortele priklauso spausdintuvui;
      patikra sdRev veikia tik laisvam printeriui) - taip printerio ekrane gali buti 13 modeliu, o
      telefone 10 (V 08-16). Uzraso apie tai NERASOM (V 08-16): spausdinant sarasas ir taip
      uzrakintas, tad veiksmo is to nebutu, o pasibaigus darbui jis atsinaujina pats. */
-  setText('sdCountsText',sdCountsStr||'SD card');   // usage alone still needs a label
+  $('sdCountsText').innerHTML=[sdCountsStr?esc(sdCountsStr):''].concat(links).filter(Boolean).join(' · ')||'SD card';   // usage alone still needs a label
+  if(sdExtraOpen==='hidden'&&!filesHidden||sdExtraOpen==='trash'&&!filesTrashN)sdExtraOpen='';
+  sdExtraRender();
   show('sdUsageText',sdUsageKnown);      // a bar without numbers would be a guess
   show('sdUsageBarWrap',sdUsageKnown);
 };
@@ -1426,6 +1439,50 @@ const updateSdUsage=d=>{
   }
   sdFooterSync();
 };
+/* SD-hidden (#105): kodel irasas ne modeliu sarase. Svetimus (be 1.png, ne modelio failas)
+   galima istrinti - jie keliauja i siuksliadeze kaip ir modeliai; printerio savu - ne. */
+const HIDDEN_WHY={'no-layer1':'folder without layer 1.png - not a printable model','not-model':'not a model file',
+  'printer':"the printer's own file",'system':'kept by Windows or macOS','list-full':'a model past the 64 the list can show','bad-name':'a name the printer cannot handle'};
+const sdExtraToggle=k=>{sdExtraOpen=sdExtraOpen===k?'':k;sdExtraRender();};
+const sdExtraRender=()=>{
+  if(!sdExtraOpen){show('sdExtra',false);return;}
+  const locked=uiBusy()||(statusData&&statusData.webControl===false);
+  const dis=locked?' disabled':'';
+  let h='';
+  if(sdExtraOpen==='hidden'){
+    h+='<div class="meta sdxHead">Not in the model list</div>';
+    filesHiddenList.forEach(it=>{
+      const del=it.reason==='no-layer1'||it.reason==='not-model';
+      h+='<div class="sdxRow"><div class="ftext"><div class="nm">'+esc(it.name)+(it.dir?'/':'')+'</div>'+
+         '<div class="meta">'+esc(HIDDEN_WHY[it.reason]||it.reason)+'</div></div>'+
+         (del?'<button class="delete small"'+dis+' onclick="deleteFile(\''+enc(it.name)+'\')">Delete</button>':'')+'</div>';
+    });
+    if(filesHidden>filesHiddenList.length)h+='<div class="meta sdxMore">and '+(filesHidden-filesHiddenList.length)+' more</div>';
+  }else{
+    h+='<div class="meta sdxHead">Trash - deleted items stay here until it is emptied</div>';
+    filesTrash.forEach(it=>{
+      const sz=bytesNum(it.bytes||0);
+      h+='<div class="sdxRow"><div class="ftext"><div class="nm">'+esc(it.name)+'</div>'+
+         '<div class="meta">'+(sz>0?formatBytes(sz):'&nbsp;')+'</div></div>'+
+         '<button class="small secondary"'+dis+' onclick="restoreTrash(\''+enc(it.id)+'\',\''+enc(it.name)+'\')">Restore</button></div>';
+    });
+    if(filesTrashN>filesTrash.length)h+='<div class="meta sdxMore">and '+(filesTrashN-filesTrash.length)+' more</div>';
+    h+='<button class="delete small sdxEmpty"'+dis+' onclick="emptyTrash()">Empty trash</button>';
+  }
+  $('sdExtra').innerHTML=h;show('sdExtra',true);
+};
+const restoreTrash=async(idEnc,nameEnc)=>{const id=decodeURIComponent(idEnc),name=decodeURIComponent(nameEnc);
+  try{await api('/api/trash/restore?id='+enc(id),{method:'POST'},30000);msg('Restored '+shortName(name));loadFiles();}
+  catch(e){msg(e.message,true);}};
+/* Istustinimas - tikrasis, ilgas trynimas: printeris ji daro is laisvo ciklo kaip SD darba,
+   o eiga rodoma tuo paciu snacku visiems langams (renderSdJob). */
+const emptyTrash=async()=>{
+  if(!await uiConfirm('Empty the trash? '+filesTrashN+' item'+(filesTrashN===1?'':'s')+
+       (filesTrashBytes>0?', '+formatBytes(filesTrashBytes):'')+' will be deleted for good.',{danger:true,ok:'Empty trash'}))return;
+  sdExtraOpen='';sdExtraRender();
+  try{const r=await api('/api/trash/empty',{method:'POST'},30000);
+    if(r&&r.queued){sdJobQuietUntil=Date.now()+20000;refreshStatus();}else loadFiles();}
+  catch(e){msg(e.message,true);}};
 /* Ka ir kada siuntem MES. Printeris `receiving` laiko dar kelias sekundes po to, kai
    naršyklės uzklausa jau baigta (jis vis dar rasinėja baitus i korta), o musu veliavos
    tuo metu jau nuleistos - tad zinute apie „kita irenginį" pasakodavo apie ta pati faila,
@@ -1711,9 +1768,7 @@ let pollWarnTxt='';
 /* Svetimas ikelimas: kada printeris paskutini karta pasake „priimu" ir kokia zinute
    del to stovi ekrane. Zr. refreshStatus. */
 let lastRxAt=0, rxSnackTxt='';
-/* Kada issiustas apdorojamas busenos atsakymas - kad trynimo pabaiga butu sprendziama tik
-   is atsakymo, paprasyto PO trynimo patvirtinimo (auditas 2026-09-22, zr. `deleteQueuedName`). */
-let statusReqAt=0;
+let lastPrintKey='';   // SD-last: see applyStatus
 let statusInFlight=false,statusFailCount=0,pendingPrintCmd='',pendingPrintInFlight=false,localPrintStartedAt=0,lpsSynced=false,uploadBusy=false,updLock=false,updSawDown=false,updLockAt=0,lastSdRev=null;
 /* Kiek sekundziu tyla po ramios busenos dar vadinama uzimtumu, o ne gedimu (T-119).
    9,5 s - ismatuota trukme, kiek printeris neatsakineja ruosdamas `Bibio` (897 sluoksniai,
@@ -2628,6 +2683,9 @@ const applyStatus=s=>{
     const justConnected=!firstStatusSeen&&!!(s&&s.ok);
     if(justConnected){firstStatusSeen=true;setPageWaiting(false);}
     const was=statusData&&statusData.busy; statusData=s;
+    /* SD-last: zyme sarase keiciasi tik pasikeitus paskutiniam spaudiniui - perpiesiam
+       viena karta, ne kas apklausa. */
+    {const k=JSON.stringify(s.lastPrint||null);if(k!==lastPrintKey){lastPrintKey=k;if(filesItems.length)renderFiles();}}
     // 1-32/1-33: busy may mean an SD job (delete/import), not a print - the
     // print UI must not appear then (its Stop/Pause would target nothing).
     const sdJob=s.sdJob||'', busyPrint=!!s.busy&&!sdJob;
@@ -2993,12 +3051,14 @@ const applyStatus=s=>{
     syncUploadGate();
     // One line, not three: the card used to stack "Uploads and SD actions are
     // disabled", "Locked while printing" and "SD contents load after the print
-    // finishes" on top of each other (user finding).
+    // finishes" on top of each other (user finding). While printing the card is
+    // folded (PR #207), so it says nothing then (SD-lockmsg); a busy printer also
+    // reports sdReady false, hence the !s.busy guard on the missing-card line.
     if(sdJob){
       /* Skaiciai isikele i snacka (V 08-14: cia jie buvo isblukusia „hint" spalva ir
          ju niekas nepastebedavo). Kortelėje - tik kodel viskas uzrakinta. */
       $('uploadHint').textContent='SD actions come back when it finishes.';
-    } else if(s.busy){$('uploadHint').textContent='Locked while printing - SD contents and uploads come back when the print ends.';} else if(!s.sdReady){$('uploadHint').textContent='Insert an SD card before uploading or managing models.';} else {$('uploadHint').textContent='Uploaded SL1/ZIP files are unpacked into printable model folders on the SD card.';}
+    } else if(!s.busy&&!s.sdReady){$('uploadHint').textContent='Insert an SD card before uploading or managing models.';} else {$('uploadHint').textContent='Uploaded SL1/ZIP files are unpacked into printable model folders on the SD card.';}
     /* `loadResinProfiles()` cia BUTINAS: spausdinant tas galas atmeta uzklausa, tad
        langas, atidarytas darbo metu, lieka su TUSCIU sarasu. Be sito rinkiklis
        pasibaigus spaudiniui atsirakina, o viduje - nieko: nei aktyvios dervos, nei
@@ -3023,7 +3083,6 @@ const localBusyStatus=(state,code)=>Object.assign({},statusData||{},{
 const refreshStatus=async()=>{
   if(statusInFlight)return;
   statusInFlight=true;
-  statusReqAt=Date.now();
   try{
     // While the update overlay is up the printer is rebooting: a poll on the
     // old connection can hang the full 30s and, via statusInFlight, block the
@@ -3172,7 +3231,7 @@ const refreshStatus=async()=>{
   }finally{statusInFlight=false;}
 };
 
-let filesItems=[],filesHidden=0,filesPage=0,filesQuery='',connectLocalModels={},localBootAnims={},activeBootAnim='';
+let filesItems=[],filesHidden=0,filesHiddenList=[],filesTrash=[],filesTrashN=0,filesTrashBytes=0,sdExtraOpen='',filesPage=0,filesQuery='',connectLocalModels={},localBootAnims={},activeBootAnim='';
 // 0-28: names that landed out-of-band (upload/other device) since this tab
 // loaded - flagged "New" in the list until you open/preview/print them or F5.
 // In-memory only: a reload means you have seen the current SD state.
@@ -3378,6 +3437,24 @@ window.filesShowName=name=>{
       if(row&&row.scrollIntoView)row.scrollIntoView({block:'nearest'});}catch(e){}
   return true;
 };
+/* SD-last: paskutinis tikras spaudinys ir kaip jis baigesi - zyme prie modelio eilutes,
+   kad grizus po keliu valandu nereiketu speti is vardu. Kortelėje atskiro bloko nera
+   (taip sutarta iskart). Laikas - tik kai printeris zinojo laikrodi (NTP). */
+/* Trumpai: eilutes metos vietoje nedaug, o ilgesnis uzrasas nukrisdavo i trecia eilute ir
+   isdarkydavo vienodus eiluciu auksčius (sdFitRows). Pilnas sakinys - patarime (title). */
+const LAST_PRINT_TXT={finished:['Last: finished','ok','finished'],stopped:['Last: stopped','bad','was stopped'],
+  power:['Last: power cut','bad','was cut by a power loss'],resin:['Last: out of resin','bad','stopped - out of resin'],
+  error:['Last: homing error','bad','stopped - homing error']};
+const lastPrintPill=name=>{
+  const lp=statusData&&statusData.lastPrint;
+  if(!lp||lp.name!==name)return '';
+  const t=LAST_PRINT_TXT[lp.result];if(!t)return '';   // "printing" - the print view says it already
+  let when='';
+  const at=Number(lp.at)||0;
+  if(at>0){const d=Math.max(0,Date.now()/1000-at);
+    when=d<3600?Math.max(1,Math.round(d/60))+'m ago':d<86400?Math.round(d/3600)+'h ago':Math.round(d/86400)+'d ago';}
+  return '<span class="lastPill '+t[1]+'" title="The last print '+t[2]+(when?', '+when:'')+'">'+t[0]+(when?' · '+when:'')+'</span>';
+};
 const renderFiles=()=>{
   const list=$('filesList');
   const q=filesQuery.toLowerCase();
@@ -3439,6 +3516,7 @@ const renderFiles=()=>{
     const sel=isModel&&it.name===dashPreviewName;
     const loading=sel&&previewLoadingName===it.name;
     const isNew=isModel&&newNames.has(it.name);
+    const lp=isModel?lastPrintPill(it.name):'';
     const ico=isModel?rowIcon(it.name):'';   // viena uzklausa i saugykla, ne dvi
     if(ico)icoPushSoon(it.name);             // turim, o kortelė gal ne - nusiuncia fone
     const clickable=isModel&&!busy&&!(statusData&&statusData.webControl===false);
@@ -3457,7 +3535,7 @@ const renderFiles=()=>{
       '<div class="ftext"><div class="nm"><strong title="'+esc(it.name)+'">'+esc(it.name)+'</strong></div>'+
       /* Datos eilute - VISADA, net tuscia: senas modelis be laiko ir dydzio kitaip gautu ~9 px
          zemesne eilute, o `sdFitRows` zingsni ima is dvieju virsutiniu eiluciu. */
-      '<div class="meta">'+(esc(meta)||(isNew?'':'&nbsp;'))+(isNew?'<span class="newPill">New</span>':'')+'</div></div></div>'+
+      '<div class="meta">'+(esc(meta)||((isNew||lp)?'':'&nbsp;'))+(isNew?'<span class="newPill">New</span>':'')+lp+'</div></div></div>'+
       /* `hov` - eilute, kurios veiksmai laukia pelės. Pazymetoje ju nereikia slepti:
          ji ir taip yra ta, su kuria dirbama. */
       '<div class="rowActions'+(isModel&&!sel?' hov':'')+'">';
@@ -3495,8 +3573,6 @@ const renderFiles=()=>{
   // of their own - one line now carries what the card holds and how full it is.
   sdCountsStr='';
   if(items.length>3)sdCountsStr=nModels+' model'+(nModels===1?'':'s')+(nArch?' · '+nArch+' archive'+(nArch===1?'':'s'):'');
-  if(filesHidden>0)sdCountsStr+=(sdCountsStr?' · ':'')+filesHidden+' hidden';
-  $('sdCountsText').title=filesHidden>0?filesHidden+' other SD item(s) are not shown here':'';
   sdFooterSync();
   /* Puslapiavimas - NARSYMAS sarase, ne veiksmas su printeriu, tad tekstines nuorodos,
      o ne mygtukai: trys pilki mygtukai konkuravo demesiu su Start ir Delete, nors ju
@@ -3547,6 +3623,7 @@ const loadFiles=async()=>{
     const d=await api('/api/files');
     updateSdUsage(d);
     filesItems=d.items||[];filesHidden=d.hiddenCount||0;
+    filesHiddenList=d.hidden||[];filesTrash=d.trash||[];filesTrashN=Number(d.trashCount)||0;filesTrashBytes=bytesNum(d.trashBytes||0);
     saveFilesCache();
     connectLocalModels={};
     filesItems.forEach(it=>{if(it.type==='model'&&it.connectPublicId)connectLocalModels[it.connectPublicId]=it.name;});
@@ -5994,11 +6071,10 @@ const startPrint=async(nameEnc,force)=>{const name=decodeURIComponent(nameEnc||e
     }
     msg(e.message,true);}
   }finally{ startSnackDone(); startBusy=false; bgJob=''; syncActionLocks(); }};
-// Deleting a big model removes hundreds of layer files and blocks the printer
-// for a while - keep a persistent "deleting" toast and silence the status-poll
-// timeouts instead of flashing "Status unavailable" (user finding, 0.14.3).
+// This window is moving an item to the trash: rows stay locked until the
+// printer answers (SD-trash made it one rename, so this lasts a moment).
 let deleteBusy=false;
-/* Trynimas i eile: HTTP atsakymas grizta IS KARTO, o printeris trina dar
+/* Siuksliadezes istustinimas i eile: HTTP atsakymas grizta IS KARTO, o printeris trina dar
    desimtis sekundziu. Tuo metu `deleteBusy` jau nuimta (mygtukai atrakinti), o
    `sdJobCur` dar neatsirado - ir tarp ju lieka skyle, kurioje apklausa krinta ir
    isoka geltonas „Printer not answering". `msg()` israuna eigos snacko vidu, o
@@ -6017,41 +6093,26 @@ let sdJobQuietUntil=0;
    pulte varda rodo nuo pat pradziu - cia buvo vienintele isimtis.
    Komentaras stovi VIRS eilutes samoningai: `strip_html_comments.py` salina tik
    istisas komentaru eilutes, tad prilipdytas prie kodo jis nukeliautu i flash'a. */
-const deleteFile=async nameEnc=>{const name=decodeURIComponent(nameEnc);if(!await uiConfirm('Delete "'+name+'"?',{danger:true}))return;
-  /* Trynimas ir perziuros krovimas eina i ta pati vieninteli printerio rysi. Nuo tada,
-     kai Delete pasiekiamas tik pazymejus eilute (o pazymejimas paleidzia krovima), abu
-     darbai lengvai susitinka - tad krovima nutraukiam vietoj to, kad leistume jiems
-     stumdytis ir gauti timeout'a (auditas 08-16). Tik kai krovimas TIKRAI vyksta:
-     kitaip archyvo trynimas be reikalo pasididintu skaitikli. */
+const deleteFile=async nameEnc=>{const name=decodeURIComponent(nameEnc);
+  /* SD-trash: Delete perkelia i siuksliadeze (vienas pervadinimas printeryje - akimirksniu),
+     tad eigos juostos ir laukimo nebereikia, o klaida atitaisoma Restore mygtuku. */
+  if(!await uiConfirm('Move "'+name+'" to the trash? You can restore it until the trash is emptied.',{ok:'Delete'}))return;
+  /* Trynimas ir perziuros krovimas eina i ta pati vieninteli printerio rysi - krovima
+     nutraukiam, kad abu nesistumdytu (auditas 08-16). Tik kai krovimas TIKRAI vyksta. */
   if(previewLoadingName)fetchSlicesSeq++;
   /* Piktograma iseina kartu su modeliu: kitaip ikelus TA PATI varda is naujo sarase
-     kabotu senojo modelio vaizdas, kol kas nors ji persluoksniuos (auditas 08-16). */
+     kabotu senojo modelio vaizdas (auditas 08-16). */
   icoDrop(name);
   deleteBusy=true;
   renderFiles();       // sarasas uzsirakina is karto, nelaukiant printerio atsakymo
-  /* Ta pati snacko forma kaip visiems ilgiems darbams; skaiciai atsiras, kai printeris
-     paskelbs darba (iki tol - tik tekstas ir tuscia juostele). */
-  /* Vaikstanti juostele nuo pirmos sekundes (V 08-27, variantas A): be jos snackas
-     rodomas BE juosteles, o printeriui paskelbus darba ji staiga atsiranda - pranesimas
-     paaukstėja ir atrodo kaip ANTRAS popup'as. Su ja forma nesikeicia: is pradziu
-     „dirbu", paskui toje pacioje vietoje atsiranda skaiciai. */
-  /* Laukimas rodomas ZODZIU, ne judesiu: vaikstantis 34 % gabalas slinko i desine ir
-     ten buvo nukerpamas (atrode, kad MAZEJA), o tuo pat metu tikroji juostele pradedavo
-     augti nuo kaires - dvi priesingos kryptys viename plote (V 08-27). Dabar griovelis
-     rodomas su 0 % uzpildu: aukstis rezervuotas, o vienintelis judesys per visa trynima
-     yra viena kryptis - i prieki. */
-  snackProgress(jobText('Deleting ',shortName(name),'starting…'),-1,-1,'',undefined,0);
-  /* B1: skaičių langelis rezervuojamas iš karto - trynimui jie tikrai ateis. */
-  {const pc=$('statusMsg').querySelector('.snackPct'); if(pc)pc.classList.add('reserve');}try{const r=await api('/api/files/delete?name='+enc(name),{method:'POST'},30000);deleteBusy=false;
-  // Folders come back "queued" (1-32): the printer deletes from its idle loop
-  // and the status-driven job snackbar (renderSdJob) takes over on every
-  // device; its closure announces "Deleted X." and refreshes the list.
+  try{const r=await api('/api/files/delete?name='+enc(name),{method:'POST'},30000);deleteBusy=false;
   syncActionLocks();   // savo zyme nuemem - mygtukai atgal tuoj pat, nelaukiant apklausos
-  if(r&&r.queued){sdJobQuietUntil=Date.now()+20000;deleteQueuedName=name;deleteQueuedAt=Date.now();refreshStatus();return;}
-  /* Be tasko: zinute baigiasi VARDU, o vardai patys turi taskus („model.zip.")
-     ir trumpinami daugtaskiu („ilgas_varda…."). Kitur pulte sakiniai taska turi -
-     cia jis ne sakinio pabaiga zymi, o lipa prie svetimo teksto (V 08-27). */
-  msg('Deleted '+shortName(name));if(localStorage.getItem('dashPreviewModel')===name)forgetDashPreview();sdPamirsk(name);if(dashPreviewName===name)dashPreviewPlaceholder();loadFiles();refreshStatus();}catch(e){deleteBusy=false;syncActionLocks();msg(e.message,true);}};
+  /* Pilna kortele: aplanko perkelti nepavyksta, printeris trina negriztamai is laisvo ciklo.
+     Eiga ir pabaiga - per busena (renderSdJob); trumpo darbo apklausa gali nepamatyti, bet
+     sdRev pasikeitimas sarasa vis tiek atnaujins. */
+  if(r&&r.queued){sdJobQuietUntil=Date.now()+20000;msg('Card full - deleting '+shortName(name)+' for good');refreshStatus();return;}
+  /* Be tasko: zinute baigiasi VARDU, o vardai patys turi taskus (V 08-27). */
+  msg((r&&r.trash===false?'Deleted ':'Moved to trash: ')+shortName(name));if(localStorage.getItem('dashPreviewModel')===name)forgetDashPreview();sdPamirsk(name);if(dashPreviewName===name)dashPreviewPlaceholder();loadFiles();refreshStatus();}catch(e){deleteBusy=false;syncActionLocks();msg(e.message,true);}};
 const printCommand=async(cmd,confirmText)=>{
   if(confirmText&&!await uiConfirm(confirmText,{danger:cmd==='stop'}))return;
   pendingPrintCmd=cmd;pendingPrintCmdAt=Date.now();applyPendingPrintUi();
@@ -6216,12 +6277,6 @@ const renderPrintWait=()=>{
 // alike - at the shared coordinate-less centre spot. Clears itself and
 // announces the result when the job ends.
 let sdJobCur='',sdJobLast='',sdJobLastName='';
-/* Musu trynimas, kuri printeris prieme i eile, bet apklausa jo darbo dar nemate. Mazas
-   modelis istrinamas greiciau, nei ateina kitas atsakymas - tada darbo apklausa
-   nepamatydavo niekada, ir „Deleting ... starting…" kabodavo, o modelis likdavo
-   sarase iki F5 (V 2026-09-22). Pirmas atsakymas be darbo, PAPRASYTAS po patvirtinimo,
-   = jau baigta. Senesnis atsakymas (apklausa, issiusta pries Delete) nieko nesako. */
-let deleteQueuedName='',deleteQueuedAt=0;
 /* Zyme gyvena sessionStorage: perkrovus puslapi (F5) tas pats zmogus tame paciame
    skirtuke matydavo „started from another device" apie savo paties trynima (V 08-14).
    sessionStorage isnyksta uzdarius skirtuka, tad kitas langas svetimo darbo savu
@@ -6232,18 +6287,17 @@ const shortName=(n,max=24)=>{n=String(n||'');return n.length>max?(n.slice(0,max-
 const renderSdJob=s=>{
   const job=(s&&s.sdJob)||'',name=(s&&s.sdJobName)||'';
   const e=$('statusMsg');
-  if(job)deleteQueuedName='';
   if(!job){
-    if(deleteQueuedName&&statusReqAt>=deleteQueuedAt){
-      if(!sdJobCur){sdJobCur='-';sdJobLast='delete';sdJobLastName=deleteQueuedName;}
-      deleteQueuedName='';
-    }
     if(sdJobCur){
       /* Musu paciu ikelimas gali dar vykti (jis pats piesia snacka) - tada jo neliesk. */
       if(!uploadBusy&&!deleteBusy)snackProgressClear();
       sdJobCur='';
       // one-shot closure - the job just finished
-      if(sdJobLast==='delete'){
+      if(sdJobLast==='empty'){
+        sdJobQuietUntil=0;
+        msg('Trash emptied');
+        loadFiles();
+      }else if(sdJobLast==='delete'){
         sdJobQuietUntil=0;   // darbas baigtas - tyla nebereikalinga
         msg('Deleted '+shortName(sdJobLastName));
         if(localStorage.getItem('dashPreviewModel')===sdJobLastName)forgetDashPreview();
@@ -6283,7 +6337,7 @@ const renderSdJob=s=>{
   /* Rodom VISIEMS - ir savo, ir svetimiems darbams (V 08-14: viena vieta, vienas
      pavidalas). Zinute nesako, IS KUR darbas atsirado - pultas to tiksliai nezino.
      „Unpacking", ne „Importing": tas pats zodis kaip printerio ekrane ir busenoje. */
-  const txt=jobText(job==='delete'?'Deleting ':'Unpacking ',shortName(name));
+  const txt=job==='empty'?jobText('Emptying the trash','',''):jobText(job==='delete'?'Deleting ':'Unpacking ',shortName(name));
   /* Kol MUSU paties ikelimas dar siuncia baitus, snacka valdo jis. Printeris ispakavima
      pradeda dar nespejus uzsidaryti uzklausai, tad abi zinutes imdavo keistis vietomis
      kas apklausa - zmogui tai mirksejimas (V 08-18). Ispakavimas perima savaime, kai
@@ -6587,6 +6641,7 @@ const busyNowText=kodel=>{
 };
 const busyBoxText=()=>{
   const s=statusData||{}, jb=s.sdJob||'';
+  if(jb==='empty')return 'Emptying the trash…';
   if(jb)return (jb==='delete'?'Deleting ':'Unpacking ')+shortName(s.sdJobName||'')+'…';
   if(shareInFlight)return 'Sharing this model…';
   if(uploadBusy)return 'Uploading the model…';
@@ -6604,6 +6659,7 @@ const busyWhat=()=>{
   if(startBusy)return 'this window is preparing the print';
   if(jb==='import')return 'the printer is unpacking a model';
   if(jb==='delete')return 'the printer is deleting a model';
+  if(jb==='empty')return 'the printer is emptying the trash';
   if(statusData&&statusData.busy)return 'the printer is printing';
   return '';
 };

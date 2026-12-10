@@ -139,7 +139,17 @@ function filesPayload(){
     return {name:n,type:'model',printable:true,sizeBytes:'0',estimatedSecs:MODELS[n][2],
       folderBytes:String(MODELS[n][0]*46000)};});   // ~46 KB per layer, as measured
   return {ok:true,sdReady:true,usageKnown:true,totalBytes:'248512512',
-    freeBytes:'218304512',usedBytes:'30208000',usagePct:12,items:items,hiddenCount:3};}
+    freeBytes:'218304512',usedBytes:'30208000',usagePct:12,items:items,hiddenCount:4,
+    // SD-hidden: what the list leaves out and why, as the firmware reports it.
+    hidden:[{name:'old-model',dir:true,reason:'no-layer1'},{name:'System Volume Information',dir:true,reason:'system'},
+            {name:'resin',dir:true,reason:'printer'},{name:'notes.txt',dir:false,reason:'not-model'}],
+    // SD-trash: deleted models wait here until the trash is emptied.
+    trashCount:Object.keys(TRASH).length,
+    trashBytes:String(Object.keys(TRASH).reduce(function(a,k){return a+TRASH[k].m[0]*46000;},0)),
+    trash:Object.keys(TRASH).map(function(k){return {id:k,name:TRASH[k].name,dir:true,bytes:String(TRASH[k].m[0]*46000)};})};}
+/* SD-trash: id -> {name, model row}. Delete moves a model here at once (one rename on
+   the real printer); emptying runs as an SD job, like the real one. */
+var TRASH={},trashSeq=0;
 
 // -------------------------------------------------------- print simulation
 function startSim(name,dry){
@@ -149,19 +159,22 @@ function startSim(name,dry){
   return true;}
 function simUsedMl(){return sim&&!sim.dry?Math.min(simElapsed()/(sim.total*sim.secsPerLayer),1)*sim.ml:0;}
 // A print that ends (finished or stopped) leaves its resin used.
-function endSim(){STATUS.vatRemainingMl=Math.max(0,STATUS.vatRemainingMl-simUsedMl());sim=null;}
+function endSim(result){STATUS.vatRemainingMl=Math.max(0,STATUS.vatRemainingMl-simUsedMl());
+  // SD-last: the list marks the last real print and how it ended.
+  if(sim&&!sim.dry)STATUS.lastPrint={name:sim.name,result:result||'stopped',at:Math.round(Date.now()/1000)};
+  sim=null;}
 function simElapsed(){if(!sim)return 0;
   var end=sim.pausedAt||Date.now();return (end-sim.startMs-sim.pausedTotal)/1000;}
-/* Trynimo darbas eilėje (zr. /api/files/delete). Trys tarpsniai, kaip pas tikra
-   printeri: skaiciuojam dalis, paskui „done==total" su vaikstancia juostele (jis
-   dar trina sena kopija), paskui darbas dingsta ir pultas taria pabaigos zodi. */
+/* Siuksliadezes istustinimas eileje (zr. /api/trash/empty). Trys tarpsniai, kaip pas
+   tikra printeri: skaiciuojam dalis, paskui „done==total" su vaikstancia juostele,
+   paskui darbas dingsta ir pultas taria pabaigos zodi. */
 var del=null;
 var DEL_COUNT_MS=4000, DEL_TAIL_MS=1500;
 function delStatus(s){
   if(!del)return;
   var el=Date.now()-del.startMs;
-  if(el>DEL_COUNT_MS+DEL_TAIL_MS){delete MODELS[del.name];del=null;STATUS.sdRev++;return;}
-  s.sdJob='delete';s.sdJobName=del.name;s.sdJobTotal=del.total;
+  if(el>DEL_COUNT_MS+DEL_TAIL_MS){TRASH={};del=null;STATUS.sdRev++;return;}
+  s.sdJob='empty';s.sdJobName='trash';s.sdJobTotal=del.total;
   s.sdJobDone=Math.min(del.total,Math.floor(del.total*el/DEL_COUNT_MS));
   s.sdText='Busy';}
 function currentStatus(){
@@ -177,7 +190,7 @@ function currentStatus(){
   if(cur>=sim.total){ // finished
     STATUS.lifetimePrintSecs+=Math.round(el);
     STATUS.lifetimePrintTime=fmtDur(STATUS.lifetimePrintSecs);
-    endSim();return currentStatus();}
+    endSim('finished');return currentStatus();}
   var remain=(sim.total-cur)*sim.secsPerLayer;
   var paused=!!sim.pausedAt;
   s.busy=true;s.dryRun=sim.dry;s.model=sim.name;
@@ -302,15 +315,20 @@ function route(path,opt){
     var meta=modelMeta(q(path,'name'));
     return meta?jresp(meta):jresp({ok:false,error:'model not found'},404);}
   if(path.indexOf('/api/files/delete')===0){
-    /* Tikras printeris didelio modelio istrinti is karto negali: jis atsako
-       „priimta, 40 daliu" ir trina is savo laisvo ciklo, o pultas eiga mato per
-       busena (sdJob). Anksciau stendas atsakydavo „istrinta" akimirksniu, tad
-       butent tas kelias - su skaiciais ir su pabaigos zodziu - stende buvo
-       neistestuojamas (V 08-28, S-7). */
     var dn=q(path,'name');
-    if(!MODELS[dn])return jresp({ok:false,error:'model not found'},404);
-    del={name:dn,total:40,startMs:Date.now()};
-    return jresp({ok:true,queued:del.total});}
+    if(!MODELS[dn])return jresp({ok:false,error:'sd item not found'},404);
+    TRASH['.tm_trash_'+(++trashSeq)+'_'+dn]={name:dn,m:MODELS[dn]};delete MODELS[dn];STATUS.sdRev++;
+    return jresp({ok:true,deleted:true,trash:true});}
+  if(path.indexOf('/api/trash/restore')===0){
+    var ti=q(path,'id'),te=TRASH[ti];
+    if(!te)return jresp({ok:false,error:'not in the trash'},404);
+    if(MODELS[te.name])return jresp({ok:false,error:'an item with this name is on the card'},409);
+    MODELS[te.name]=te.m;delete TRASH[ti];STATUS.sdRev++;return jresp({ok:true,restored:true});}
+  if(path.indexOf('/api/trash/empty')===0){
+    /* Tikras printeris trina is savo laisvo ciklo, o pultas eiga mato per busena (sdJob). */
+    if(!Object.keys(TRASH).length)return jresp({ok:true,queued:false});
+    del={total:40,startMs:Date.now()};
+    return jresp({ok:true,queued:true});}
   if(path.indexOf('/api/files')===0)return jresp(filesPayload());
   if(path.indexOf('/api/print/start')===0){
     var pn=q(path,'name');
