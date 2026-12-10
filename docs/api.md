@@ -42,6 +42,9 @@ JSON fields.
 |---|---|---|
 | `/api/version` | GET | OctoPrint-compatible identity - lets PrusaSlicer's "Send to printer" test pass |
 | `/api/status` | GET | The heartbeat: everything the dashboard shows, one poll |
+| `/api/screen` | GET | The text on the printer's own UI screen right now (1.1): `{"screen":N,"blanked":bool,"lines":[{"x","y","color":"#F800","text"}]}` (colour is RGB565 hex), top to bottom. Text only - icons, pictures and button colours are not reported. For tests that need to read the printer screen without a person |
+| `/api/wifi` | GET | Saved WiFi networks (1.1): `{"ownWifi":bool,"ownWifiName":"TinyMaker-XXXX" (only in Own WiFi mode),"max":3,"networks":[{"slot":1,"ssid","current":bool}]}`. SSIDs only - passwords never leave the printer |
+| `/api/wifi/forget?slot=N` | POST | Forget saved network N (1-based, as the printer's boot menu numbers them); answers with the new list. Web control + own-dashboard gate like every write. The link in use stays up; the network is just not joined again |
 
 Key `/api/status` fields (additive; ignore unknowns):
 

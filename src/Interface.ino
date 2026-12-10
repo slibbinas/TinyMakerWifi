@@ -643,7 +643,7 @@ int advancedGroupItemCount(int g) {
   // is NOT here: at the printer one OK would wipe a tuned exposure with no way
   // to confirm, and the dashboard already asks before doing it (same split as
   // boot animations - the printer picks, the dashboard manages).
-  if (g == 2) return 11;
+  if (g == 2) return 12;
   if (g == 3) return 2;  // idle timeout, boot animation
   return 0;
 }
@@ -660,9 +660,9 @@ int advancedGroupItem(int g, int pos) {
   }
   if (g == 2) {
     // profile, refilled, stop chk, stop ml, warn ml, ask, power resume,
-    // resume mode, pause lift, exp test, dry run
-    const int items[11] = {17, 3, 4, 5, 16, 6, 13, 14, 15, 9, 2};
-    if (pos >= 1 && pos <= 11) return items[pos - 1];
+    // resume mode, pause lift, exp test, LCD test, dry run
+    const int items[12] = {17, 3, 4, 5, 16, 6, 13, 14, 15, 9, 18, 2};
+    if (pos >= 1 && pos <= 12) return items[pos - 1];
   }
   if (g == 3) {
     if (pos == 1) return 1;   // Idle timeout
@@ -693,6 +693,7 @@ String advancedLabel(int item) {
   if (item == 15) return "Pause lift";   // 0.17 #82: pause plate-lift height for inspection
   if (item == 16) return "Warn (ml)";    // 0.17 #40: low-resin WARN level
   if (item == 17) return "Resin profile";  // 0.17 0-16
+  if (item == 18) return "LCD test";       // 1.1 LCD-test: mask screen patterns
   return "";
 }
 
@@ -709,6 +710,7 @@ String advancedValue(int item) {
   if (item == 7) return wifiEnabled ? "On" : "Off";
   if (item == 8) return bootUpdateCheckEnabled ? "On" : "Off";
   if (item == 9) return String(expTestBarSecs(1) / 10.0, 1) + "-" + String(expTestBarSecs(8) / 10.0, 1) + "s";   // 0.17 0-3: ds -> X.X s
+  if (item == 18) return "Patterns";
   if (item == 10) {
     if (bootAnimName.length() == 0) return "Default";
     if (bootAnimShuffleSelected(bootAnimName)) return "Shuffle";
@@ -857,6 +859,9 @@ void advancedOptionsSelect() {
     bootUpdateCheckEnabled = !bootUpdateCheckEnabled;
   } else if (id == 9) {
     screenExpTestIntro();       // action item: opens the exposure test flow
+    return;
+  } else if (id == 18) {
+    screenLcdTestIntro();       // action item: opens the mask LCD test
     return;
   } else if (id == 10) {
     bootAnimName = nextBootAnim(bootAnimName);  // cycle Default -> each installed animation
@@ -1041,7 +1046,8 @@ void drawIdleScreen(uint8_t pos){
   // Idle keeps the IP - it is the one place a fresh user discovers where the
   // dashboard lives. The PRINT saver shows layers instead (V pick 07-22).
   drawSaverBlock(pos, "Idle", "",
-                 WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String(""));
+                 WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() :
+                 (wifiApActive() ? WiFi.softAPIP().toString() : String("")));   // Own WiFi
 }
 
 // 0-22: printing saver - "Printing" + "47% 1h23m" (percent + time left),
@@ -1078,9 +1084,9 @@ void screen422(){
   gfx2->setCursor(5, 42);
   gfx2->print("upload a firmware.bin:");
   gfx2->setCursor(5, 58);
-  if (WiFi.status() == WL_CONNECTED) {
+  if (WiFi.status() == WL_CONNECTED || wifiApActive()) {
     gfx2->print("URL: ");
-    gfx2->print(WiFi.localIP());
+    gfx2->print(WiFi.status() == WL_CONNECTED ? WiFi.localIP() : WiFi.softAPIP());
     gfx2->print("/update");
   } else {
     gfx2->print("WiFi not connected");
@@ -2739,6 +2745,146 @@ int expTestBarSecs(int bar) {          // bar 1..8 -> deciseconds, always distin
     if (i && t[i] <= t[i - 1]) t[i] = t[i - 1] + 1;       // distinct by >= 0.1 s
   }
   return t[bar - 1];
+}
+
+// ---------------------------------------------------------------------------
+// LCD test (1.1, plan item LCD-test; feedback #26): show known patterns on the
+// MASK LCD so a user can tell a bad mask screen or ribbon cable from a bad
+// file. The mask LCD has no backlight of its own - the UV LED is its light, so
+// nothing is visible without it (measured 2026-12-10: dry run shows nothing).
+// The user removes the vat, lays white paper on the screen and watches the
+// pattern through the paper, as in the 12-10 grey-threshold mask test.
+// OK = next pattern, BACK = stop. UV is capped at LCD_TEST_MAX_MS in total so a
+// forgotten test cannot cook the LCD. Dry run on = UV stays off (said on screen).
+// ---------------------------------------------------------------------------
+#define LCD_TEST_PATTERNS 5
+#define LCD_TEST_MAX_MS   120000UL
+
+const char *lcdTestPatternName(int p) {
+  switch (p) {
+    case 0: return "All white";
+    case 1: return "Checkerboard";
+    case 2: return "Rows";
+    case 3: return "Columns";
+    default: return "Frame + cross";
+  }
+}
+
+void lcdTestDrawPattern(int p) {
+  int W = gfx1->width(), H = gfx1->height();
+  gfx1->fillScreen(BLACK);
+  if (p == 0) {
+    gfx1->fillScreen(WHITE);
+  } else if (p == 1) {
+    const int c = 20;                                  // 16 x 12 squares on 320 x 240
+    for (int y = 0; y < H; y += c)
+      for (int x = 0; x < W; x += c)
+        if (((x / c) + (y / c)) % 2 == 0) gfx1->fillRect(x, y, c, c, WHITE);
+  } else if (p == 2) {
+    for (int y = 0; y < H; y += 8) gfx1->fillRect(0, y, W, 4, WHITE);   // 4 px on, 4 off
+  } else if (p == 3) {
+    for (int x = 0; x < W; x += 8) gfx1->fillRect(x, 0, 4, H, WHITE);
+  } else {
+    for (int i = 0; i < 4; i++) gfx1->drawRect(i, i, W - 2 * i, H - 2 * i, WHITE);
+    gfx1->fillRect(W / 2 - 2, 0, 4, H, WHITE);
+    gfx1->fillRect(0, H / 2 - 2, W, 4, WHITE);
+  }
+}
+
+void screenLcdTestIntro() {
+  uiFrame(ORANGE);
+  gfx2->setFont(&FreeSans8pt7b);
+  gfx2->setTextColor(WHITE);
+  gfx2->setTextSize(1);
+  gfx2->setCursor(8, 18);
+  gfx2->print("LCD test");
+  gfx2->setTextColor(0x879F);
+  gfx2->setCursor(8, 34);
+  gfx2->print(uvLedEnabled ? "Vat off, paper on LCD" : "Dry run on: no UV");
+  gfx2->setCursor(8, 48);
+  gfx2->print(uvLedEnabled ? "UV on - don't stare" : "Turn dry run off");
+  if (uvLedEnabled) {
+    uiButtons("Back", "Start", 0x879F);
+    screen = 233;
+  } else {
+    uiButtons("Back", "OK", 0x879F);    // nothing to light: both buttons lead back
+    screen = 2331;
+  }
+}
+
+void lcdTestStatus(int p) {
+  gfx2->fillRect(2, 20, 156, 34, BLACK);
+  gfx2->setFont(&FreeSans8pt7b);
+  gfx2->setTextSize(1);
+  gfx2->setTextColor(WHITE);
+  gfx2->setCursor(8, 36);
+  gfx2->print(String(p + 1) + "/" + String(LCD_TEST_PATTERNS) + " " + lcdTestPatternName(p));
+}
+
+// Blocking, like runExpTest(): the UV is on for the whole loop, and every exit
+// goes through the single LED-off below.
+void runLcdTest() {
+  gfx2->fillScreen(BLACK);
+  gfx2->fillRoundRect(0, 0, 160, 80, 5, ORANGE);
+  gfx2->fillRect(2, 20, 156, 34, BLACK);
+  gfx2->fillRoundRect(2, 56, 156, 22, 3, BLACK);
+  gfx2->setFont(&FreeSans8pt7b);
+  gfx2->setTextColor(WHITE);
+  gfx2->setTextSize(1);
+  gfx2->setCursor(6, 14);
+  gfx2->print("LCD test");
+  gfx2->fillRoundRect(6, 58, 72, 18, 2, ORANGE);
+  gfx2->setCursor(16, 71);
+  gfx2->print("Stop");
+  gfx2->fillRoundRect(82, 58, 72, 18, 2, 0x879F);
+  gfx2->setCursor(96, 71);
+  gfx2->print("Next");
+
+  int p = 0;
+  lcdTestDrawPattern(p);
+  lcdTestStatus(p);
+  while (digitalRead(buttonOK) == LOW) delay(10);    // the Start press must not skip pattern 1
+  delay(50);
+  digitalWrite(FAN, HIGH);
+  digitalWrite(LED, uvLedEnabled ? HIGH : LOW);
+  if (uvLedEnabled) uvLedArmSafetyOff(LCD_TEST_MAX_MS);   // LED off even if this loop hangs
+  unsigned long t0 = millis();
+  bool timedOut = false;
+  while (true) {
+    if (millis() - t0 >= LCD_TEST_MAX_MS) { timedOut = true; break; }
+    if (digitalRead(buttonBack) == LOW) break;
+    if (digitalRead(buttonOK) == LOW) {
+      p = (p + 1) % LCD_TEST_PATTERNS;
+      lcdTestDrawPattern(p);
+      lcdTestStatus(p);
+      while (digitalRead(buttonOK) == LOW && millis() - t0 < LCD_TEST_MAX_MS) delay(10);
+      delay(50);                                     // release bounce must not skip a pattern
+    }
+    delay(10);
+  }
+  digitalWrite(LED, LOW);
+  uvLedDisarmSafetyOff();
+  gfx1->fillScreen(BLACK);
+  digitalWrite(FAN, LOW);
+  if (uvLedEnabled) {                 // LED aging: test light counts too
+    totalUvLedSecs += (millis() - t0) / 1000UL;
+    saveUvLedTime();
+  }
+  while (digitalRead(buttonBack) == LOW) delay(10);  // the Stop press must not leave the menu too
+
+  uiFrame(ORANGE);
+  gfx2->setFont(&FreeSans8pt7b);
+  gfx2->setTextColor(WHITE);
+  gfx2->setTextSize(1);
+  gfx2->setCursor(8, 18);
+  gfx2->print(timedOut ? "LCD test: 2 min limit" : "LCD test done");
+  gfx2->setTextColor(0x879F);
+  gfx2->setCursor(8, 34);
+  gfx2->print("Gaps or stripes =");
+  gfx2->setCursor(8, 48);
+  gfx2->print("LCD or its cable");
+  uiButtons("Back", "OK", 0x879F);
+  screen = 2331;
 }
 
 void screenExpTestIntro(){

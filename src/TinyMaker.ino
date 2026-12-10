@@ -51,6 +51,7 @@
 #include <AccelStepper.h>        // Stepper motor control library
 #include <Arduino_GFX_Library.h> // Graphics library for driving displays
 #include "FreeSans8pt7b.h"       // Custom font
+#include "UiTextMirror.h"        // gfx2 remembers its text for /api/screen
 #include <PNGdec.h>              // PNG decoder library for reading print layers
 #include <SdFat.h>               // SD card file system library
 #include <esp_system.h>          // hardware random for boot-animation shuffle
@@ -1019,7 +1020,10 @@ Arduino_GFX *gfx1 = new Arduino_ST7789(bus, -1 /* RST */, 1 /* rotation */, true
 // Display 2: UI LCD (User Interface)
 // This screen shows the menu and status to the user
 Arduino_DataBus *bus2 = new Arduino_ESP32SPI(27 /* DC */, 4 /* CS */, 18 /* SCK */, 23 /* MOSI */, 19 /* MISO */, VSPI /* spi_num */);
-Arduino_GFX *gfx2 = new Arduino_ST7735(bus2, -1 /* RST */, 3 /* rotation */, true /* IPS */,80 /* width */, 160 /* height */, 26 /* col offset 1 */, 1 /* row offset 1 */, 26 /* col offset 2 */, 1 /* row offset 2 */);
+// MirroredST7735 = Arduino_ST7735 that also remembers the text on screen
+// (UiTextMirror.h, /api/screen). Drawing is unchanged.
+MirroredST7735 *gfx2Mirror = new MirroredST7735(bus2, -1 /* RST */, 3 /* rotation */, true /* IPS */,80 /* width */, 160 /* height */, 26 /* col offset 1 */, 1 /* row offset 1 */, 26 /* col offset 2 */, 1 /* row offset 2 */);
+Arduino_GFX *gfx2 = gfx2Mirror;
 
 // ===================================================================================
 // Global Variables
@@ -2026,13 +2030,7 @@ void setup() {
   Layer_Height = EEPROM.read(1) / 100.00;
   Base_Exposure = EEPROM.read(2);
   // Regular_Exposure is loaded below (0.17 0-3 migration: deciseconds at addr 12-13).
-  Base_Layer = EEPROM.read(4);
-  Transition_Layer = EEPROM.read(5);
-  Slow_Lift_Distance = EEPROM.read(6);
-  Fast_Lift_Distance = EEPROM.read(7);
-  Slow_Lift_Feedrate = EEPROM.read(8);
-  Fast_Lift_Feedrate = EEPROM.read(9);
-  Drop_Back_Feedrate = EEPROM.read(10);
+  // The motion bytes (addr 4-10) are loaded below with range guards.
 
   // First boot after a full flash leaves EEPROM uninitialized (every byte
   // reads 0xFF = 255), which produced Layer_Height 2.55 mm and absurd
@@ -2077,6 +2075,30 @@ void setup() {
     eepromWriteU16(EE_ADDR_REG_DS, 140);
     EEPROM.write(3, 14);   // keep the whole-second downgrade mirror in sync
     EEPROM.commit();
+  }
+
+  // Motion bytes (addr 4-10) were read raw too. The Layer_Height guard above
+  // only catches a fully wiped EEPROM; a partly damaged one can keep a sane
+  // layer height and still hold 0 here. A zero feedrate divides by zero in the
+  // print-time estimate and leaves the plate standing still; a zero lift
+  // distance never peels the layer. Same ranges as the dashboard form
+  // (handleApiConfigSave) and the backup restore; an out-of-range byte gets
+  // the factory default and is written back, like the exposures above.
+  {
+    bool fixed = false;
+    auto guard = [&](int addr, long lo, long hi, uint8_t def) -> uint8_t {
+      uint8_t v = EEPROM.read(addr);
+      if (v < lo || v > hi) { EEPROM.write(addr, def); fixed = true; return def; }
+      return v;
+    };
+    Base_Layer         = guard(4, 1, 8, 2);
+    Transition_Layer   = guard(5, 0, 10, 5);
+    Slow_Lift_Distance = guard(6, 1, 3, 1);
+    Fast_Lift_Distance = guard(7, 1, 3, 2);
+    Slow_Lift_Feedrate = guard(8, 20, 50, 40);
+    Fast_Lift_Feedrate = guard(9, 20, 50, 50);
+    Drop_Back_Feedrate = guard(10, 20, 50, 50);
+    if (fixed) EEPROM.commit();
   }
 
   // VAT capacity (added in 0.9.2 at EEPROM addr 11) - older installs have
@@ -2378,6 +2400,8 @@ void loop() {
       case 2321:                // exposure test result -> Skip (no pick)
       case 23211:               // exposure test canceled -> back to Advanced
       case 2322:                // best-bar picker -> Skip (keep current)
+      case 233:                 // LCD test intro -> back to Advanced
+      case 2331:                // LCD test done -> back to Advanced
         screenAdvancedOptions();
         break;
       case 431:                 // About -> System menu (About stays selected)
@@ -3568,6 +3592,12 @@ void loop() {
         break;
       case 232:                 // exposure test intro -> Start
         runExpTest();
+        break;
+      case 233:                 // LCD test intro -> Start
+        runLcdTest();
+        break;
+      case 2331:                // LCD test done -> back to Advanced
+        screenAdvancedOptions();
         break;
       case 2321:                // exposure test result -> Pick best bar
         expTestPickStart();
