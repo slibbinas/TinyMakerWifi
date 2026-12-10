@@ -127,6 +127,13 @@ bool rejectIfWebControlOff() {
 
 // No SD reads / model changes while a print is running. Same shape as above.
 Preferences netPrefs;
+// WIFI-multi state (see network_setup)
+#define WIFI_SAVED_MAX 3
+String wifiSavedSsid[WIFI_SAVED_MAX];
+String wifiSavedPass[WIFI_SAVED_MAX];
+uint32_t wifiSavedUsed[WIFI_SAVED_MAX];   // larger = used more recently; 0 = empty slot
+bool wifiApSticky = false;                // NVS: boot into Own WiFi
+String wifiApPass;
 WiFiClient mqttNet;
 PubSubClient mqttClient(mqttNet);
 // NOTE: no global 'UNZIP zip;' here! The UNZIP object is ~40 KB - declared
@@ -2714,6 +2721,89 @@ void handleApiLiveSlices() {
   server.sendContent("");   // terminate the chunked body
 }
 
+// GET /api/screen - what the printer's own UI screen says right now (plan item
+// API-screen). Text only, from the gfx2 mirror (UiTextMirror.h): the screen
+// number, whether the backlight is blanked, and every text run still visible,
+// top to bottom. Pictures and button colours are not included. Read-only, so
+// no web-control or CSRF gate, the same as /api/status.
+void handleApiScreen() {
+  MirroredST7735 *m = gfx2Mirror;
+  uint8_t order[UI_MIRROR_SEGS];
+  for (uint8_t i = 0; i < m->nseg; i++) order[i] = i;
+  for (uint8_t i = 1; i < m->nseg; i++) {            // insertion sort: top-down, then left-right
+    uint8_t k = order[i]; int j = i - 1;
+    while (j >= 0 && (m->seg[order[j]].top > m->seg[k].top ||
+           (m->seg[order[j]].top == m->seg[k].top && m->seg[order[j]].x > m->seg[k].x))) {
+      order[j + 1] = order[j]; j--;
+    }
+    order[j + 1] = k;
+  }
+  String out = "{\"screen\":";
+  out += String(screen);
+  out += ",\"blanked\":";
+  out += (uiBlanked || uiDimmedPrint) ? "true" : "false";
+  out += ",\"lines\":[";
+  bool first = true;
+  for (uint8_t i = 0; i < m->nseg; i++) {
+    const UiTextSeg &g = m->seg[order[i]];
+    // Fake-bold badges ("DR", "NEW") print every letter twice, 1 px apart:
+    // report that as one run, not "D","D","R","R".
+    bool dup = false;
+    for (uint8_t k = 0; k < i && !dup; k++) {
+      const UiTextSeg &h = m->seg[order[k]];
+      dup = h.y == g.y && abs(h.x - g.x) <= 1 && strcmp(h.txt, g.txt) == 0;
+    }
+    if (dup) continue;
+    if (!first) out += ",";
+    first = false;
+    char head[64];
+    snprintf(head, sizeof(head), "{\"x\":%d,\"y\":%d,\"color\":\"#%04X\",\"text\":\"",
+             g.x, g.y, g.color);
+    out += head;
+    out += jsonEscape(String(g.txt));
+    out += "\"}";
+  }
+  out += "]}";
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", out);
+}
+
+// GET /api/wifi - saved networks (SSIDs only, never passwords) and the mode.
+// POST /api/wifi/forget?slot=N - drop one (1-based, as the boot menu numbers them).
+// Forgetting the network in use keeps the link up; it is just not rejoined later.
+void handleApiWifiGet() {
+  String out = "{\"ownWifi\":";
+  out += wifiApActive() ? "true" : "false";
+  if (wifiApActive()) { out += ",\"ownWifiName\":\""; out += jsonEscape(wifiApSsid()); out += "\""; }
+  out += ",\"max\":";
+  out += String(WIFI_SAVED_MAX);
+  out += ",\"networks\":[";
+  bool first = true;
+  String cur = WiFi.status() == WL_CONNECTED ? WiFi.SSID() : String("");
+  for (int i = 0; i < WIFI_SAVED_MAX; i++) {
+    if (!wifiSavedSsid[i].length()) continue;
+    if (!first) out += ",";
+    first = false;
+    out += "{\"slot\":" + String(i + 1) + ",\"ssid\":\"" + jsonEscape(wifiSavedSsid[i]) +
+           "\",\"current\":" + (wifiSavedSsid[i] == cur ? "true" : "false") + "}";
+  }
+  out += "]}";
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", out);
+}
+
+void handleApiWifiForget() {
+  if (rejectIfWebControlOff()) return;
+  if (rejectIfBusy()) return;           // an NVS write stalls the flash cache mid-exposure
+  int slot = server.arg("slot").toInt();
+  if (slot < 1 || slot > WIFI_SAVED_MAX || !wifiSavedSsid[slot - 1].length()) {
+    sendApiError(404, "no saved network in that slot");
+    return;
+  }
+  wifiSavedForget(slot - 1);
+  handleApiWifiGet();
+}
+
 void handleApiStatus() {
   bool busy = printerBusy();
   bool connected = WiFi.status() == WL_CONNECTED;
@@ -5051,6 +5141,205 @@ String wifiReasonText() {
   return String(w) + " (" + String(r) + ")";
 }
 
+// ===================================================================================
+// Several WiFi networks + the printer's own WiFi point (1.1, plan item WIFI-multi,
+// also GitHub #71). The printer travels - shows, workshops, a phone hotspot - and
+// one stored network meant setting WiFi up again after every move.
+//
+// - Up to WIFI_SAVED_MAX networks are remembered in NVS: every network the printer
+//   joins (setup portal or boot) is added; when full, the least recently used goes.
+// - Boot with one saved network: joined directly, as before (no scan, no delay).
+//   With two or more: one scan (~2 s), then the most recently used one in range.
+// - Hold UP at power-on: a menu - Auto / each saved network / Own WiFi / New
+//   network. BACK or 30 s = Auto. Only this menu changes the mode.
+// - Own WiFi: the printer becomes an access point ("TinyMaker-XXXX", a random
+//   10-character password made once and kept), dashboard at 192.168.4.1. It stays on
+//   across reboots until Auto (or a network) is picked in the menu: at a camp site
+//   there is no router to fall back to, and a power cut must not lose the link.
+// - Reset WiFi (menu) and BACK at power-on forget every network and the AP choice.
+// Passwords never leave the printer: /api/wifi lists SSIDs only.
+// ===================================================================================
+// (WIFI_SAVED_MAX and the wifiSaved* / wifiAp* globals sit next to netPrefs at
+// the top of this file: /api/wifi, defined earlier, reads them too.)
+
+void wifiSavedLoad() {
+  netPrefs.begin("tinymaker", true);
+  for (int i = 0; i < WIFI_SAVED_MAX; i++) {
+    char k[8];
+    snprintf(k, sizeof(k), "w%ds", i); wifiSavedSsid[i] = netPrefs.getString(k, "");
+    snprintf(k, sizeof(k), "w%dp", i); wifiSavedPass[i] = netPrefs.getString(k, "");
+    snprintf(k, sizeof(k), "w%du", i); wifiSavedUsed[i] = netPrefs.getUInt(k, 0);
+    if (!wifiSavedSsid[i].length()) wifiSavedUsed[i] = 0;
+  }
+  wifiApSticky = netPrefs.getBool("wifiAp", false);
+  wifiApPass = netPrefs.getString("apPass", "");
+  netPrefs.end();
+}
+
+void wifiSavedStore(int i) {
+  char k[8];
+  netPrefs.begin("tinymaker", false);
+  snprintf(k, sizeof(k), "w%ds", i); netPrefs.putString(k, wifiSavedSsid[i]);
+  snprintf(k, sizeof(k), "w%dp", i); netPrefs.putString(k, wifiSavedPass[i]);
+  snprintf(k, sizeof(k), "w%du", i); netPrefs.putUInt(k, wifiSavedUsed[i]);
+  netPrefs.end();
+}
+
+int wifiSavedCount() {
+  int n = 0;
+  for (int i = 0; i < WIFI_SAVED_MAX; i++) if (wifiSavedSsid[i].length()) n++;
+  return n;
+}
+
+// Slot of the most recently used saved network, -1 if none.
+int wifiSavedLatest() {
+  int best = -1;
+  for (int i = 0; i < WIFI_SAVED_MAX; i++)
+    if (wifiSavedSsid[i].length() && (best < 0 || wifiSavedUsed[i] > wifiSavedUsed[best])) best = i;
+  return best;
+}
+
+// Joined a network: keep it (same SSID = same slot, password refreshed) and mark
+// it the most recent. Writes NVS only when something actually changed.
+void wifiSavedRemember(const String &ssid, const String &pass) {
+  if (!ssid.length()) return;
+  uint32_t top = 0;
+  for (int i = 0; i < WIFI_SAVED_MAX; i++) if (wifiSavedUsed[i] > top) top = wifiSavedUsed[i];
+  int slot = -1;
+  for (int i = 0; i < WIFI_SAVED_MAX; i++) if (wifiSavedSsid[i] == ssid) slot = i;
+  if (slot >= 0 && wifiSavedPass[slot] == pass && wifiSavedUsed[slot] == top) return;
+  if (slot < 0) for (int i = 0; i < WIFI_SAVED_MAX && slot < 0; i++) if (!wifiSavedSsid[i].length()) slot = i;
+  if (slot < 0) {                       // full: replace the least recently used
+    slot = 0;
+    for (int i = 1; i < WIFI_SAVED_MAX; i++) if (wifiSavedUsed[i] < wifiSavedUsed[slot]) slot = i;
+  }
+  wifiSavedSsid[slot] = ssid;
+  wifiSavedPass[slot] = pass;
+  wifiSavedUsed[slot] = top + 1;
+  wifiSavedStore(slot);
+}
+
+void wifiSavedForget(int i) {
+  if (i < 0 || i >= WIFI_SAVED_MAX) return;
+  wifiSavedSsid[i] = ""; wifiSavedPass[i] = ""; wifiSavedUsed[i] = 0;
+  wifiSavedStore(i);
+}
+
+void wifiApSetSticky(bool on) {
+  if (wifiApSticky == on) return;
+  wifiApSticky = on;
+  netPrefs.begin("tinymaker", false);
+  netPrefs.putBool("wifiAp", on);
+  netPrefs.end();
+}
+
+String wifiApSsid() {
+  uint8_t mac[6];
+  WiFi.macAddress(mac);
+  char b[20];
+  snprintf(b, sizeof(b), "TinyMaker-%02X%02X", mac[4], mac[5]);
+  return String(b);
+}
+
+// Several saved networks: scan once and pick the most recently used one in range.
+// -1 when none of them is around (the caller then tries the latest anyway - a
+// hidden SSID does not show up in a scan).
+int wifiPickInRange() {
+  int n = WiFi.scanNetworks();
+  int best = -1;
+  for (int k = 0; k < n; k++) {
+    String found = WiFi.SSID(k);
+    for (int i = 0; i < WIFI_SAVED_MAX; i++)
+      if (wifiSavedSsid[i].length() && wifiSavedSsid[i] == found &&
+          (best < 0 || wifiSavedUsed[i] > wifiSavedUsed[best])) best = i;
+  }
+  WiFi.scanDelete();
+  return best;
+}
+
+// Own WiFi: start the access point. The password is made once and kept, so a
+// phone that joined last time joins again. 10 characters from an alphabet
+// without look-alikes (no 0/O, 1/l/I) - it is typed from the printer screen.
+void wifiStartAp() {
+  if (wifiApPass.length() != 10) {
+    static const char abc[] = "abcdefghijkmnpqrstuvwxyz23456789";
+    char b[11];
+    for (int i = 0; i < 10; i++) b[i] = abc[esp_random() % 32];
+    b[10] = 0;
+    wifiApPass = b;
+    netPrefs.begin("tinymaker", false);
+    netPrefs.putString("apPass", wifiApPass);
+    netPrefs.end();
+  }
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(wifiApSsid().c_str(), wifiApPass.c_str());
+}
+
+bool wifiApActive() {
+  return (WiFi.getMode() & WIFI_MODE_AP) && wifiApSticky;
+}
+
+// The three lines a user needs to reach the dashboard in Own WiFi mode.
+void wifiApInfoDraw(int y) {
+  gfx2->setCursor(5, y);
+  gfx2->print(wifiApSsid());
+  gfx2->setCursor(5, y + 18);
+  gfx2->print("Pass: ");
+  gfx2->print(wifiApPass);
+  gfx2->setCursor(5, y + 36);
+  gfx2->print("Open ");
+  gfx2->print(WiFi.softAPIP());
+}
+
+// Boot menu (UP held at power-on). Returns -1 Auto, 0..WIFI_SAVED_MAX-1 a saved
+// network, 100 Own WiFi, 101 New network.
+int wifiBootMenu() {
+  int opt[WIFI_SAVED_MAX + 3];
+  int n = 0;
+  opt[n++] = -1;
+  for (int i = 0; i < WIFI_SAVED_MAX; i++) if (wifiSavedSsid[i].length()) opt[n++] = i;
+  opt[n++] = 100;
+  opt[n++] = 101;
+  int pos = wifiApSticky ? n - 2 : 0;   // open on the mode in use
+  while (digitalRead(buttonUp) == LOW) delay(10);
+  bool redraw = true;
+  unsigned long t0 = millis();
+  while (millis() - t0 < 30000UL) {
+    if (redraw) {
+      redraw = false;
+      uiWakeScreen();
+      gfx2->fillScreen(BLACK);
+      gfx2->setFont(&FreeSans8pt7b);
+      gfx2->setTextSize(1);
+      gfx2->setTextColor(ORANGE);
+      gfx2->setCursor(5, 15);
+      gfx2->print("WiFi at start");
+      gfx2->setTextColor(WHITE);
+      gfx2->setCursor(5, 42);
+      int o = opt[pos];
+      if (o == -1) gfx2->print("Auto");
+      else if (o == 100) gfx2->print("Own WiFi");
+      else if (o == 101) gfx2->print("New network");
+      else { gfx2->print(String(o + 1) + ": "); gfx2->print(wifiSavedSsid[o].substring(0, 14)); }
+      gfx2->setTextColor(0x879F);
+      gfx2->setCursor(5, 72);
+      gfx2->print("Up/Down  OK = use");
+    }
+    if (digitalRead(buttonUp) == LOW || digitalRead(buttonDown) == LOW) {
+      bool up = digitalRead(buttonUp) == LOW;
+      pos = up ? (pos + n - 1) % n : (pos + 1) % n;
+      redraw = true;
+      t0 = millis();
+      while (digitalRead(buttonUp) == LOW || digitalRead(buttonDown) == LOW) delay(10);
+    }
+    if (digitalRead(buttonBack) == LOW) { pos = 0; break; }
+    if (digitalRead(buttonOK) == LOW) break;
+    delay(10);
+  }
+  while (digitalRead(buttonOK) == LOW || digitalRead(buttonBack) == LOW) delay(10);
+  return opt[pos];
+}
+
 void network_setup() {
   // Idempotent (0-33): the boot now brings the network up BEFORE the resume
   // prompt, and the prompt exits still call finishRestorePromptBoot, which
@@ -5081,6 +5370,34 @@ void network_setup() {
   if (digitalRead(buttonBack) == LOW) {
     wifiEraseCredentials();
     forcePortal = true;
+  }
+
+  // WIFI-multi: saved networks + the AP choice. The first boot of this firmware
+  // takes over the one network the older firmware kept in esp_wifi; after that
+  // the list is the truth (a network forgotten in the dashboard stays forgotten).
+  wifiSavedLoad();
+  WiFi.mode(WIFI_STA);   // esp_wifi must be up to read its config
+  netPrefs.begin("tinymaker", true);
+  bool migrated = netPrefs.getBool("wlMig", false);
+  netPrefs.end();
+  if (!migrated) {
+    wifi_config_t old = {};
+    bool readOk = esp_wifi_get_config(WIFI_IF_STA, &old) == ESP_OK;
+    // sta.ssid is 32 bytes and NOT terminated when the SSID is 32 chars long
+    char ssid[33] = {0}, pass[65] = {0};
+    memcpy(ssid, old.sta.ssid, 32);
+    memcpy(pass, old.sta.password, 64);
+    if (readOk && !forcePortal && ssid[0]) wifiSavedRemember(String(ssid), String(pass));
+    netPrefs.begin("tinymaker", false);
+    netPrefs.putBool("wlMig", true);
+    netPrefs.end();
+  }
+
+  int wifiChoice = -1;                  // Auto
+  if (digitalRead(buttonUp) == LOW) {
+    wifiChoice = wifiBootMenu();
+    wifiApSetSticky(wifiChoice == 100);
+    if (wifiChoice == 101) forcePortal = true;
   }
 
   WiFiManager wm;
@@ -5123,22 +5440,48 @@ void network_setup() {
   // esp_wifi must be initialized before reading its config
   WiFi.mode(WIFI_STA);
 
-  // Reliable "do we have credentials?" check. getWiFiIsSaved() is NOT
-  // trustworthy right after a fresh full flash (uninitialized NVS can read
-  // back as "saved" -> printer tries to connect to nothing and never starts
-  // the AP; reported by a user on v0.5). Instead read the SSID straight from
-  // the esp_wifi config and treat empty SSID as "no credentials".
-  wifi_config_t conf;
-  esp_wifi_get_config(WIFI_IF_STA, &conf);
-  bool hasSSID = strlen((const char*)conf.sta.ssid) > 0;
-  bool saved = hasSSID && !forcePortal;
+  // "Do we have credentials?" = the saved list (WIFI-multi). The older check
+  // read the SSID straight from the esp_wifi config, because getWiFiIsSaved()
+  // is not trustworthy right after a fresh full flash (v0.5 user report); the
+  // list is filled from that same config once (wlMig above), so a fresh flash
+  // still means "no credentials" -> setup portal.
+  bool saved = wifiSavedCount() > 0 && !forcePortal;
+  bool apMode = wifiApSticky && !forcePortal;
 
-  if (saved) {
-    // Credentials stored in NVS: try to connect ourselves with a visible
-    // 15 s progress bar. NO config portal on failure - the printer may
-    // simply be away from its home network; boot into offline mode instead.
+  if (apMode) {
+    // Own WiFi: no router to join. Show what to join and where the dashboard is
+    // until a button is pressed (max 15 s) - WiFi Info shows it again later.
+    wifiStartAp();
+    uiWakeScreen();
+    gfx2->fillScreen(BLACK);
+    gfx2->setFont(&FreeSans8pt7b);
+    gfx2->setTextSize(1);
+    gfx2->setTextColor(ORANGE);
+    gfx2->setCursor(5, 15);
+    gfx2->print("Own WiFi - join:");
+    gfx2->setTextColor(WHITE);
+    wifiApInfoDraw(35);
+    unsigned long t0 = millis();
+    while (millis() - t0 < 15000UL &&
+           digitalRead(buttonOK) == HIGH && digitalRead(buttonBack) == HIGH &&
+           digitalRead(buttonUp) == HIGH && digitalRead(buttonDown) == HIGH) delay(20);
+    while (digitalRead(buttonOK) == LOW || digitalRead(buttonBack) == LOW ||
+           digitalRead(buttonUp) == LOW || digitalRead(buttonDown) == LOW) delay(10);
+  } else if (saved) {
+    // Saved networks: try to connect ourselves with a visible 15 s progress
+    // bar. NO config portal on failure - the printer may simply be away from
+    // its home network; boot into offline mode instead.
     WiFi.mode(WIFI_STA);
-    WiFi.begin();
+    int slot = wifiChoice;              // picked in the boot menu
+    if (slot < 0 || slot >= WIFI_SAVED_MAX || !wifiSavedSsid[slot].length()) {
+      slot = -1;
+      if (wifiSavedCount() > 1) {
+        netWifiBarsStart("WiFi: looking...");
+        slot = wifiPickInRange();
+      }
+      if (slot < 0) slot = wifiSavedLatest();
+    }
+    WiFi.begin(wifiSavedSsid[slot].c_str(), wifiSavedPass[slot].c_str());
     netWifiBarsStart("WiFi connecting...");
     const int steps = 60; // 60 x 250 ms = 15 s
     for (int i = 0; i < steps && WiFi.status() != WL_CONNECTED; i++) {
@@ -5217,7 +5560,8 @@ void network_setup() {
   // Only mDNS is deferred: MDNS.begin() needs an interface with an address.
   // The watchdog already re-announces it the moment the link returns.
   bool bootOnline = (WiFi.status() == WL_CONNECTED);
-  if (!bootOnline) {
+  if (bootOnline) wifiSavedRemember(WiFi.SSID(), WiFi.psk());   // portal or boot: keep it
+  if (!bootOnline && !apMode) {
     String why = wifiReasonText();     // #118: say WHY, not just that it failed
     netMessage("WiFi: offline mode", why.c_str());
     delay(why.length() ? 2500 : 1200); // a code needs longer than a blank line
@@ -5237,9 +5581,9 @@ void network_setup() {
   WiFi.setAutoReconnect(true);
   WiFi.persistent(true);
 
-  if (bootOnline) {
-    MDNS.begin("tinymaker");   // http://tinymaker.local
-    mdnsAnnounced = true;
+  if (bootOnline || apMode) {
+    MDNS.begin("tinymaker");   // http://tinymaker.local (on the AP too, best effort -
+    mdnsAnnounced = true;      // phones often skip mDNS there, so the screen shows the IP)
   }                            // offline boot: the network_loop watchdog
                                // announces it the moment the link returns
 
@@ -5252,6 +5596,9 @@ void network_setup() {
       "{\"api\":\"0.1\",\"server\":\"1.5.0\",\"text\":\"Prusa SLA (TinyMaker)\"}");
   });
   server.on("/api/status", HTTP_GET, handleApiStatus);
+  server.on("/api/screen", HTTP_GET, handleApiScreen);   // API-screen: UI text mirror
+  server.on("/api/wifi", HTTP_GET, handleApiWifiGet);     // WIFI-multi: saved networks
+  server.on("/api/wifi/forget", HTTP_POST, handleApiWifiForget);
   server.on("/api/files", HTTP_GET, handleApiFiles);
   server.on("/api/files/model", HTTP_GET, handleApiFileModel);
   // PWA: manifest + home-screen icon (bytes in PwaIcon.ino, declared below)
@@ -5533,7 +5880,7 @@ void network_loop() {
   // mDNS announcement, even if the link returns before this watchdog's first
   // tick (otherwise tinymaker.local would stay dead until the next drop).
   static bool wifiWasDown = !mdnsAnnounced;
-  if (millis() - wifiWatchTs > 15000) {
+  if (millis() - wifiWatchTs > 15000 && !wifiApActive()) {   // Own WiFi: nothing to rejoin
     wifiWatchTs = millis();
     if (WiFi.status() != WL_CONNECTED) {
       wifiWasDown = true;
@@ -5562,6 +5909,10 @@ void network_service_window(uint16_t durationMs) {
 
 // Redrawable middle part: signal + IP (called on open and every 2 s)
 void wifiInfoValues() {
+  // Own WiFi: the screen's job is to say what to join and where to go. The
+  // three lines take the whole screen (FW line included) - no live values, and
+  // the 2 s refresh must not wipe them.
+  if (wifiApActive()) return;
   gfx2->fillRect(0, 20, 160, 40, BLACK);
   gfx2->setFont(&FreeSans8pt7b);
   gfx2->setTextColor(WHITE);
@@ -5600,6 +5951,13 @@ void screenWifiInfo() {
   gfx2->setTextColor(ORANGE);   // orange title, matching About / Update
   gfx2->setTextSize(1);
   gfx2->setCursor(5, 15);
+  if (wifiApActive()) {
+    gfx2->print("Own WiFi - join:");
+    gfx2->setTextColor(WHITE);
+    wifiApInfoDraw(35);
+    screen = 312;
+    return;
+  }
   if (WiFi.status() == WL_CONNECTED) {
     gfx2->print("WiFi: ");
     gfx2->print(WiFi.SSID());
@@ -5641,6 +5999,10 @@ void wifiEraseCredentials() {
   WiFi.persistent(false);
   delay(100);
   esp_wifi_restore();           // second hammer: restore driver defaults in NVS
+  // WIFI-multi: "reset WiFi" means every saved network and the Own WiFi choice.
+  wifiSavedLoad();
+  for (int i = 0; i < WIFI_SAVED_MAX; i++) if (wifiSavedSsid[i].length()) wifiSavedForget(i);
+  wifiApSetSticky(false);
 }
 
 // Erase stored credentials and reboot -> captive portal on next boot

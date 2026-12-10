@@ -10,6 +10,25 @@
 static esp_timer_handle_t uvOffTimer = nullptr;
 static void uvOffTimerCb(void *) { digitalWrite(LED, LOW); }
 
+// The same one-shot hardware-timer backstop for UV uses outside turn_on_LED()
+// (LCD test): the LED goes off at ms even if the caller's loop never returns.
+void uvLedArmSafetyOff(uint32_t ms) {
+  if (!uvOffTimer) {
+    esp_timer_create_args_t targs = {};
+    targs.callback = uvOffTimerCb;
+    targs.name = "uvoff";
+    esp_timer_create(&targs, &uvOffTimer);
+  }
+  if (uvOffTimer) {
+    esp_timer_stop(uvOffTimer);
+    esp_timer_start_once(uvOffTimer, (uint64_t)ms * 1000ULL);
+  }
+}
+
+void uvLedDisarmSafetyOff() {
+  if (uvOffTimer) esp_timer_stop(uvOffTimer);
+}
+
 /**
  * @brief Turn On LED (Exposure)
  * Controls the UV LED exposure for the current layer.

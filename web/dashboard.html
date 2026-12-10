@@ -756,6 +756,11 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
          form (form_full), which is why it sits inside #configForm and not in the
          Update pane next to the module's version. -->
     <label class='check spanAll'><input name='slicer_on' id='cfgSlicerOn' type='checkbox' value='1'><span>STL slicer in the dashboard (slice a model in the browser and send it straight to the printer)</span></label>
+    <!-- 1.1 WIFI-multi: printerio isimenami tinklai. Ne formos laukai - rasomas tik
+         „Forget" per /api/wifi/forget, tad i form_full niekas nekeliauja. -->
+    <div class='subhead'>Saved WiFi networks</div>
+    <div class='spanAll' id='wifiSaved'><span class='hint'>-</span></div>
+    <div class='spanAll hint'>The printer remembers up to 3 networks and joins the one in range. To pick one yourself, or to make the printer its own WiFi (no router needed), hold UP while switching it on.</div>
     <div class='subhead'>Smart home - MQTT</div>
     <label class='check spanAll'><input name='mqtt_enabled' id='cfgMqttEnabled' type='checkbox' value='1'><span>Enable MQTT</span></label>
     <div id='mqttFields' class='spanAll hidden'>
@@ -6370,7 +6375,22 @@ const updateConnectView=c=>{
   else if($('connectHostedRoot'))$('connectHostedRoot').innerHTML=connectIsReady()?'<h2>TinyMaker Connect</h2><div class="hint">Connect UI is loaded from '+esc(connectBase())+'.</div>':'<h2>TinyMaker Connect</h2><div class="hint">Enable and register TinyMaker Connect in Settings before loading the hosted Connect app.</div>';
   setShareUI('modelShareButton',connectIsReady()&&!!selectedModel,!!selectedModelConnectPublicId);
 };
-const loadConfig=async()=>{
+// 1.1 WIFI-multi: saved networks (SSIDs only) with Forget.
+const loadWifiSaved=async()=>{
+  const box=$('wifiSaved');if(!box)return;
+  let w;try{w=await api('/api/wifi');}catch(e){box.innerHTML="<span class='hint'>Not available on this firmware.</span>";return;}
+  const rows=(w.networks||[]).map(n=>"<div style='display:flex;gap:8px;align-items:center;margin:4px 0'><span style='flex:1'>"+
+    n.slot+'. '+esc(n.ssid)+(n.current?" <span class='hint'>(connected)</span>":'')+
+    "</span><button type='button' class='secondary' data-wforget='"+n.slot+"' data-wname='"+esc(n.ssid)+"'>Forget</button></div>");
+  let html=rows.join('')||"<span class='hint'>None saved yet.</span>";
+  if(w.ownWifi)html="<div class='hint'>Running as its own WiFi: "+esc(w.ownWifiName||'')+"</div>"+html;
+  box.innerHTML=html;
+  box.querySelectorAll('[data-wforget]').forEach(b=>b.onclick=async()=>{
+    if(!await uiConfirm('Forget "'+b.dataset.wname+'"?\nThe printer will not join it again until it is set up from the printer again.',{ok:'Forget',danger:true}))return;
+    try{await api('/api/wifi/forget?slot='+b.dataset.wforget,{method:'POST'});}catch(e){}
+    loadWifiSaved();});
+};
+const loadConfig=async()=>{loadWifiSaved();
   if(!connectConfig)$('configHint').textContent='Loading settings...';
   try{
     const c=await api('/api/config');
