@@ -17,6 +17,7 @@ Modified and extended firmware for the open-source **TinyMaker** MSLA resin 3D p
 ## Features
 
 * **WiFi setup via captive portal** - no credentials in code, configured from your phone on first boot
+* **Several WiFi networks, and the printer's own WiFi** - up to 3 networks are remembered and the printer joins the one in range it used last; hold UP at power-on to pick one, add a new one, or make the printer a WiFi network itself (**Own WiFi**, no router needed). See [Several networks & Own WiFi](#several-networks--own-wifi)
 * **Direct upload from PrusaSlicer** ("Send to printer" button) - the printer emulates the Prusa SL1 network protocol
 * Automatic unpacking of uploaded `.sl1` / `.zip` files into the layer format the stock firmware expects (works with both PrusaSlicer and UVtools numbering). A model sliced for a different printer - layers wider than the 320 px screen - is refused with a *re-slice it for TinyMaker* message, on the printer and in the dashboard, instead of being started
 * New **System** menu on the printer: WiFi Info (SSID, signal, IP, reset), **Advanced** settings, **Statistics**, firmware Update, About
@@ -29,12 +30,13 @@ Modified and extended firmware for the open-source **TinyMaker** MSLA resin 3D p
 * **Boot update check** - shortly after WiFi connects at boot the printer checks for new firmware and offers *Install / Later* right on the screen (switchable) *(contributed by [@Briadark](https://github.com/Briadark))*
 * **Boot animations** - pick the animation the printer plays at power-on (System → Advanced, or staged in the dashboard and applied with *Save config*), preview it with **Show** right on the printer's screen, install new ones one-click from the **Default library** or the community site, or **Shuffle** a random one each boot *(base contributed by [@Tann2019](https://github.com/Tann2019))*
 * **Exposure calibration test** - cures an 8-bar test strip straight from the printer (System → Advanced), each bar a different exposure; no slicer or SD file needed
+* **LCD test** - shows 5 patterns (white, checkerboard, rows, columns, frame with a cross) on the masking screen, so a faulty screen or ribbon cable can be told from a faulty file (System → Advanced → Resin; vat off, white paper on the screen)
 * **Clean Resin Vat** (Maintenance) - full-screen UV exposure cures a thin skin over the vat so debris lifts out in one piece (stock TinyMaker feature, kept and counted into LED hours)
-* **Named resin profiles** - one resin, one recipe: layer height, both exposures, base and transition layers, all four lift settings, and the resin’s density with its weighing calibration. Switching resin is one press instead of ten fields. Four profiles are **built into the firmware** - two resins at both layer heights, `Fast fine` / `Fast draft` and `Slow fine` / `Slow draft` (so the list is never empty - no SD card, no network, after a factory reset). The two `Fast` profiles ship with a weighing calibration measured on this printer - a multiplier plus about 0.6 ml of film that stays on the plate each print - while the `Slow` pair starts uncalibrated until you weigh a print. A **library of ready-made profiles** can be installed from the picker; a “✓ tested by” badge means someone actually printed with that resin on this printer. Pick the resin from the dashboard’s main view, from Settings → Print, or at the machine under System → Advanced → Resin
+* **Named resin profiles** - one resin, one recipe: layer height, both exposures, base and transition layers, all four lift settings, the resin’s density with its weighing calibration, plus a **grey threshold** (anti-aliased edge pixels the resin does not cure are drawn black) and a **wait before exposure** (the UV stays off while a thick resin flows back). Switching resin is one press instead of ten fields. Four profiles are **built into the firmware** - two resins at both layer heights, `Fast fine` / `Fast draft` and `Slow fine` / `Slow draft` (so the list is never empty - no SD card, no network, after a factory reset). The two `Fast` profiles ship with a weighing calibration measured on this printer - a multiplier plus about 0.6 ml of film that stays on the plate each print - while the `Slow` pair starts uncalibrated until you weigh a print. A **library of ready-made profiles** can be installed from the picker; a “✓ tested by” badge means someone actually printed with that resin on this printer. Pick the resin from the dashboard’s main view, from Settings → Print, or at the machine under System → Advanced → Resin
 * **Resin usage estimate** - press UP on the print preview to estimate the resin a model needs - shown in ml AND in vat fills (e.g. `12.4 ml = 0.8 VAT`; vat size adjustable 10–40 ml in Settings, default 15). Live ml is shown while printing
 * **Resin level tracking** - the printer keeps an estimate of how much resin is left in the VAT, warns before starting a print with too little, and can optionally pause mid-print for a refill (see [Resin level & refills](#resin-profiles-level--refills))
 * **Model preview in the dashboard** - click any SD model: the browser rebuilds the shape from the sliced layers and draws it in the **Model preview** card as a smooth, GPU-rendered 3D model (three.js, cached on the SD card - falls back to the built-in renderer without it), with a compact info line (layers, height, time, resin) and a quick `~ml` resin estimate - click it to run the exact scan. The card's title names the model it is showing and is a link back to it in the SD list - including while printing, when the title reads *Printing 42% · Tooth*
-* **Slice in the browser** - the dashboard slices STL files itself, on by default: choose an STL (or drag it onto the slicer block), get supports and a raft, preview the result in 3D and 2D/UV, and send it to the SD card ready to print. The slicer module is fetched once, kept on the SD card (survives firmware updates, works offline afterwards) and every byte is verified against checksums the printer fetches over certificate-checked HTTPS
+* **Slice in the browser** - the dashboard slices STL files itself, on by default: choose an STL (or drag it onto the slicer block), get supports and a raft, stand the part on a face (**Place on face**) or at an exact angle (**Angle**, **Corner**), preview the result in 3D and 2D/UV - the layer slider cuts the part open to the solid area the printer cures - and send it to the SD card ready to print; a long slice can be stopped. The slicer module is fetched once, kept on the SD card (survives firmware updates, works offline afterwards) and every byte is verified against a file list the printer checks for our signature (the same keys as firmware updates)
 * **Safe model uploads** - uploads unpack into a temporary folder and replace the old model only after unpacking succeeds; a name conflict asks *Replace / Rename / Cancel* (PrusaSlicer re-uploads just replace) *(contributed by [@Briadark](https://github.com/Briadark))*
 * **3D print progress** - while printing, the dashboard shows the same 3D view filling up in real time: the printed part in color, the rest as a ghost outline. Zero load on the printer (the browser renders from prefetched layers)
 * **WiFi reset** - from the System menu, or by holding the BACK button while powering on
@@ -133,9 +135,27 @@ Note: the first boot after flashing may take a few seconds longer than usual, an
 
 WiFi status, signal strength and IP are always visible under **System → WiFi Info**.
 
+### Several networks & Own WiFi
+
+The printer remembers up to **3 networks** - every network it joins is kept - and at power-on
+joins the one in range it used most recently. Moving between home, a workshop and a phone
+hotspot needs no setup; when all 3 places are taken, a new network replaces the one unused for
+the longest time.
+
+**Hold UP while powering on** to choose yourself (UP/DOWN pick, OK uses it):
+
+* **Auto** - the printer picks as above (also what BACK or 30 s without a press gives).
+* **1, 2, 3** - join that saved network this time.
+* **Own WiFi** - no router needed: the printer becomes a WiFi network (`TinyMaker-XXXX`) and the
+  screen shows its name, password and the address to open (`192.168.4.1`); they are also under
+  System → WiFi Info. It stays on across restarts until **Auto** is picked.
+* **New network** - opens the `TinyMaker-Setup` portal to add one; the saved ones stay.
+
+The dashboard lists the saved networks under **Settings → Network**, with **Forget**.
+
 ### Resetting WiFi
 
-Two ways to erase the stored credentials (e.g. when moving the printer to another network):
+Two ways to erase every saved network (and the Own WiFi choice):
 
 * **From the menu:** System → WiFi Info → press OK → confirm. The printer erases the credentials, reboots and starts the `TinyMaker-Setup` portal again.
 * **Emergency reset:** hold the **BACK** button while powering the printer on. Use this if the printer keeps trying to connect to an old network and you can't reach the menu in time.
@@ -189,8 +209,13 @@ layer in 2D, and the numbers that matter underneath - size, triangles, layer cou
 and the resin estimate. **Send to printer** then puts it on the SD card, ready to print;
 **Discard** throws it away and costs nothing.
 
+Beyond the automatic placement: **Place on face** lights up every flat face the part can stand
+on - click one; **Angle** turns it by exactly the degrees you type for X, Y and Z, and **Corner**
+stands it on a corner (handy for test cubes). While slicing, the button turns into a red
+**Stop**.
+
 The slicer is a **module the printer keeps on its own SD card**: fetched once from our GitHub
-Pages, verified byte-for-byte against checksums, and used from the card afterwards - so it
+Pages, verified byte-for-byte against a signed file list, and used from the card afterwards - so it
 works with no internet and survives firmware updates. Everything is sliced at 0.05 mm, the
 same as every other model here.
 
@@ -259,6 +284,7 @@ short at every step, and each group row shows its own state at a glance (`WiFi O
 | Resume mode | **Balanced** checkpoints every 800 ms of plate movement, **Precise** every 400 ms |
 | Pause lift | How high the plate rises when you pause to look at the print: 20-40 mm in 5 mm steps |
 | Exposure test | Cures an 8-bar calibration strip around your Regular exposure - resin in the vat, no build plate |
+| LCD test | 5 patterns on the masking screen with the UV on - vat off, white paper on the screen. OK = next pattern, Back = stop, the UV switches off by itself after 2 min |
 | Dry run | Test prints without UV - motion and display only (the UV stays off *everywhere*, the vat-cleaning cycle included) |
 
 **Display**
@@ -366,7 +392,7 @@ Three ways to update:
 
 Every release carries our own signature. Before an update from the internet is installed, the printer checks that signature against a key built into its firmware and activates the download only if it matches byte for byte - so it no longer matters which certificate GitHub shows in your region or what the printer's clock says. If the check fails, nothing is installed and the printer says the update was refused. **Choose & flash…** (a file you pick) and USB flashing still work.
 
-Do not power off during an update - and don't worry too much either: the dual OTA partition keeps the previous firmware if the update fails.
+Do not power off during an update - and don't worry too much either: the dual OTA partition keeps the previous firmware if the update fails, and a new firmware counts as good only after it has run for a minute - if it crashes or loses power before that, the printer starts the previous one again.
 
 <img src="Images/mockups/firmware-update-page.png" width="400" alt="The dashboard Settings → Update pane: installed version vs the stable channel, version picker, firmware.bin upload and the Slicer module card">
 
