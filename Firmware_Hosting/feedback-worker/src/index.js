@@ -1107,8 +1107,9 @@ a{color:var(--accent)}svg{display:block;max-width:100%}
 <body><div class="wrap"><p class="tmcrumb"><a href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Printer fleet</p><div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div><h1><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg>Printer fleet</h1>
   <div class="sub">Anonymous install stats over time - daily snapshots of the public aggregate. <span id="asof"></span></div>
   <div class="cards" id="kpis"></div>
-  <div class="card"><h2>Versions</h2><div id="vertbl"><div class="msg">Loading...</div></div></div>
-  <div class="card"><h2>Printers over time</h2><div id="chart"><div class="msg">Loading...</div></div></div>
+  <div class="card"><h2>TinyMaker printers - versions</h2><div id="vertbl"><div class="msg">Loading...</div></div></div>
+  <div class="card" id="lasercard" style="display:none"><h2>TinyLaser engravers - versions</h2><div id="lasertbl"></div></div>
+  <div class="card"><h2>TinyMaker printers over time</h2><div id="chart"><div class="msg">Loading...</div></div></div>
   <div class="row" style="margin-bottom:8px">
     <button class="pri" id="snap">Snapshot now</button>
     <button id="reload">Reload</button>
@@ -1189,7 +1190,7 @@ function render(hist,live,rel){
   const rD=refAt(snaps,1),rW=refAt(snaps,7),rM=refAt(snaps,30);
   // KPIs
   $('kpis').innerHTML=
-    '<div class="kpi"><div class="n">'+cur.printers+'</div><div class="l">printers seen</div></div>'+
+    '<div class="kpi"><div class="n">'+cur.printers+'</div><div class="l">TinyMaker printers</div></div>'+
     '<div class="kpi"><div class="n">'+delta(cur.printers,rD&&rD.printers)+'</div><div class="l">day</div></div>'+
     '<div class="kpi"><div class="n">'+delta(cur.printers,rW&&rW.printers)+'</div><div class="l">week</div></div>'+
     '<div class="kpi"><div class="n">'+delta(cur.printers,rM&&rM.printers)+'</div><div class="l">month</div></div>'+
@@ -1198,6 +1199,16 @@ function render(hist,live,rel){
   // version table - sortable (default newest version first); drawn by drawVerTable()
   _vt={bv:cur.by_version||{},relMap:(rel&&rel.map)||{},rel:rel,rD:rD,rW:rW,rM:rM};
   drawVerTable();
+  // TinyLaser engravers (Hanboost T1), counted apart by the stats worker since 2026-12-11: their own small table,
+  // so their 0.1.x versions never mix with the printer rows above.
+  const lbv=cur.lasers_by_version||{},lv=Object.keys(lbv).sort((a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (y[i]||0)-(x[i]||0);return 0;});
+  if(typeof cur.lasers==='number'&&cur.lasers>0){
+    let h='<table><tr><th>Version</th><th>Engravers</th><th>Share</th></tr>';
+    for(const v of lv){const n=lbv[v],pc=Math.round(100*n/cur.lasers);
+      h+='<tr><td><a href="https://github.com/slibbinas/TinyLaser/releases/tag/v'+encodeURIComponent(v)+'" target="_blank" rel="noopener">'+esc(v)+'</a></td><td>'+n+'</td><td><div class="bar" style="width:120px"><span style="width:'+pc+'%"></span></div></td></tr>';}
+    $('lasertbl').innerHTML=h+'</table><div class="msg" style="margin-top:6px">'+cur.lasers+' engraver(s) on TinyLaser - not counted in the printers above.</div>';
+    $('lasercard').style.display='';
+  } else $('lasercard').style.display='none';
   // printers-over-time line
   if(snaps.length<2){ $('chart').innerHTML='<div class="msg">Chart needs at least two daily snapshots - it fills in over the coming days.</div>'; return; }
   const pts=snaps.slice().reverse(); // oldest first
