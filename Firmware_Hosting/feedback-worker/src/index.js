@@ -653,6 +653,9 @@ export default {
       const stamp = new Date().toISOString();
       const rec = {
         id,
+        // 2026-12-11: TinyLaser engravers (Hanboost T1 on TinyLaser firmware) report here too, marked
+        // "device":"tinylaser"; everything else is a TinyMaker printer, as before.
+        device: f.device === 'tinylaser' ? 'tinylaser' : 'tinymaker',
         version: str(f.version, 20),
         reason,
         layer: Math.max(0, Math.min(60000, Number(f.layer) || 0)),
@@ -681,7 +684,7 @@ export default {
       };
       await env.FEEDBACK.put('crash:' + stamp + ':' + id.slice(0, 8),
                              JSON.stringify(rec),
-                             { metadata: { reason: rec.reason, version: rec.version },
+                             { metadata: { reason: rec.reason, version: rec.version, device: rec.device },
                                expirationTtl: CRASH_TTL });
       return new Response(JSON.stringify({ ok: true }),
                          { headers: { 'Content-Type': 'application/json' } });
@@ -1048,7 +1051,9 @@ async function snapshotFleet(env, ms) {
     d = await r.json();
   } catch (e) { return fail(String(e && e.message || e)); }
   if (!d || typeof d.printers !== 'number' || !d.by_version || typeof d.by_version !== 'object') return fail('unexpected /stats shape');
-  await env.FEEDBACK.put('vh:' + date, JSON.stringify({ date, printers: d.printers, by_version: d.by_version }),
+  // lasers: TinyLaser engravers, counted apart by the stats worker since 2026-12-11 (absent before).
+  const extra = typeof d.lasers === 'number' ? { lasers: d.lasers, lasers_by_version: d.lasers_by_version || {} } : {};
+  await env.FEEDBACK.put('vh:' + date, JSON.stringify({ date, printers: d.printers, by_version: d.by_version, ...extra }),
                          { metadata: { p: d.printers } });
   // Keep ~400 daily snapshots (each tiny); drop the oldest beyond that.
   try {
@@ -1187,7 +1192,8 @@ function render(hist,live,rel){
     '<div class="kpi"><div class="n">'+cur.printers+'</div><div class="l">printers seen</div></div>'+
     '<div class="kpi"><div class="n">'+delta(cur.printers,rD&&rD.printers)+'</div><div class="l">day</div></div>'+
     '<div class="kpi"><div class="n">'+delta(cur.printers,rW&&rW.printers)+'</div><div class="l">week</div></div>'+
-    '<div class="kpi"><div class="n">'+delta(cur.printers,rM&&rM.printers)+'</div><div class="l">month</div></div>';
+    '<div class="kpi"><div class="n">'+delta(cur.printers,rM&&rM.printers)+'</div><div class="l">month</div></div>'+
+    (typeof cur.lasers==='number'?'<div class="kpi"><div class="n">'+cur.lasers+'</div><div class="l">TinyLaser engravers</div></div>':'');
   $('asof').textContent='As of '+(cur.date||'live')+(snaps.length?' | '+snaps.length+' daily snapshots':'');
   // version table - sortable (default newest version first); drawn by drawVerTable()
   _vt={bv:cur.by_version||{},relMap:(rel&&rel.map)||{},rel:rel,rD:rD,rW:rW,rM:rM};
@@ -1397,7 +1403,8 @@ const crashInboxPage = (recs, hb, builds = {}) => {
   const reasonOf = (r) => (earlier(r) ? 'crash (earlier)' : r.reason);
   // Running-version cell links to that version's GitHub release (what shipped in it),
   // opening in a new tab. Non-release/odd strings still link; GitHub just 404s.
-  const verLink = (v) => v ? `<a href="https://github.com/slibbinas/TinyMakerWifi/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" style="color:var(--mono)">${esc(v)}</a>` : '';
+  const laser = (r) => r.device === 'tinylaser';
+  const verLink = (v, r) => v ? `<a href="https://github.com/slibbinas/${r && laser(r) ? 'TinyLaser' : 'TinyMakerWifi'}/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" style="color:var(--mono)">${esc(v)}</a>` : '';
   const counts = {};
   for (const r of recs) counts[reasonOf(r)] = (counts[reasonOf(r)] || 0) + 1;
   const order = Object.entries(counts).sort((a, b) => b[1] - a[1]);
@@ -1409,6 +1416,11 @@ const crashInboxPage = (recs, hb, builds = {}) => {
     ? `<span class="pill act" data-r="all">All: <b>${recs.length}</b></span> `
       + order.map(([k, n], i) => `<span class="pill" data-r="${i}">${esc(k)}: <b>${n}</b></span>`).join(' ')
     : '<span class="sub">no reports</span>';
+  // Device filter: TinyMaker printers / TinyLaser engravers, shown once there is a laser report.
+  const nLaser = recs.filter(laser).length;
+  const devPills = nLaser
+    ? `<div style="margin-top:6px"><span class="pill dpill act" data-d="all">All devices</span> <span class="pill dpill" data-d="tinymaker">TinyMaker printers: <b>${recs.length - nLaser}</b></span> <span class="pill dpill" data-d="tinylaser">TinyLaser engravers: <b>${nLaser}</b></span></div>`
+    : '';
   // Weekly heartbeat health line: fresh (<=10d) green, stale red, none amber.
   let hbLine;
   if (hb) {
@@ -1445,14 +1457,15 @@ const crashInboxPage = (recs, hb, builds = {}) => {
       : '';
     // The crashed build when there is a coredump (it can be older than the
     // reporter), else the reporting build; both shas in the tooltip.
-    const b = buildOf(r.elf) || buildOf(r.run);
+    // builds.json lists TinyMaker releases only: a TinyLaser build is never "self-built".
+    const b = laser(r) ? '' : (buildOf(r.elf) || buildOf(r.run));
     const buildCell = b ? `<span title="${esc(`crashed: ${r.elf || '-'}\nreporting: ${r.run || '-'}`)}">${esc(b)}</span>` : '';
     const reasonCell = earlier(r)
       ? `<span title="${esc(`found in flash after an update; this boot: ${r.reason}`)}">crash (earlier)</span>`
       : esc(r.reason);
-    return `<tr data-r="${rIdx[reasonOf(r)]}"><td>${when(r.at)}</td><td>${reasonCell}</td><td>${verLink(r.version)}</td><td>${buildCell}</td>` +
+    return `<tr data-r="${rIdx[reasonOf(r)]}" data-d="${laser(r) ? 'tinylaser' : 'tinymaker'}"><td>${when(r.at)}</td><td>${reasonCell}</td><td>${verLink(r.version, r)}</td><td>${buildCell}</td>` +
       `<td>${r.layer ? esc(String(r.layer)) : ''}</td><td>${fmtUp(r.up)}</td>` +
-      `<td class="mono">${esc(String(r.id).slice(0, 8))}</td><td>${crashCell}</td></tr>`;
+      `<td class="mono">${laser(r) ? '<span title="TinyLaser engraver">TinyLaser</span> ' : ''}${esc(String(r.id).slice(0, 8))}</td><td>${crashCell}</td></tr>`;
   }).join('');
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>TinyMaker crash telemetry</title>
 <script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('tmTheme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})()</script>
@@ -1478,13 +1491,16 @@ h2.ch{font-size:15px;margin:26px 0 4px}.wrap>svg{display:block;max-width:100%;he
 .clegend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:12px;margin:0 0 8px}.clegend span{display:inline-flex;align-items:center;gap:5px}.clegend i{width:10px;height:10px;border-radius:2px;display:inline-block}.clegend .ckey{flex-basis:100%;font-style:italic}</style></head>
 <body><div class="wrap"><p class="tmcrumb"><a href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Crash telemetry</p><div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div><h1><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg>Crash telemetry</h1><div class="sub">${recs.length} report(s) &middot; anonymous (hashed device id + ESP reset reason). Newest first, 90-day retention.</div>
 ${hbLine}
-<div>${summary}</div>
+<div>${summary}</div>${devPills}
 <table><tr><th>When</th><th>Reason</th><th title="Firmware running when the report was sent">Running</th><th title="Build that crashed (from the coredump); without a coredump, the reporting build">Crashed on</th><th>Layer</th><th title="How long the printer had been running when it reset (firmware 1.0.4 and later)">Up</th><th>Device</th><th>Crash (pc)</th></tr>${rows}</table>
 ${crashCharts(recs, reasonOf)}</div>
 <script>
-(function(){var P=document.querySelectorAll('.pill[data-r]'),R=document.querySelectorAll('tr[data-r]');
-function sel(v){P.forEach(function(p){p.classList.toggle('act',p.dataset.r===v);});R.forEach(function(t){t.style.display=(v==='all'||t.dataset.r===v)?'':'none';});}
-P.forEach(function(p){p.addEventListener('click',function(){sel(p.classList.contains('act')&&p.dataset.r!=='all'?'all':p.dataset.r);});});})();
+(function(){var P=document.querySelectorAll('.pill[data-r]'),D=document.querySelectorAll('.pill[data-d]'),R=document.querySelectorAll('tr[data-r]'),rv='all',dv='all';
+function show(){R.forEach(function(t){t.style.display=(rv==='all'||t.dataset.r===rv)&&(dv==='all'||t.dataset.d===dv)?'':'none';});}
+function sel(v){rv=v;P.forEach(function(p){p.classList.toggle('act',p.dataset.r===v);});show();}
+function dsel(v){dv=v;D.forEach(function(p){p.classList.toggle('act',p.dataset.d===v);});show();}
+P.forEach(function(p){p.addEventListener('click',function(){sel(p.classList.contains('act')&&p.dataset.r!=='all'?'all':p.dataset.r);});});
+D.forEach(function(p){p.addEventListener('click',function(){dsel(p.classList.contains('act')&&p.dataset.d!=='all'?'all':p.dataset.d);});});})();
 (function(){var sw=document.querySelector('.themeSw');if(!sw)return;function mode(){var d=document.documentElement.getAttribute('data-theme');return d==='light'||d==='dark'?d:'system';}function mark(){var m=mode();sw.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===m));});}sw.addEventListener('click',function(e){var b=e.target.closest('button[data-m]');if(!b)return;var m=b.dataset.m;if(m==='system'){document.documentElement.removeAttribute('data-theme');try{localStorage.removeItem('tmTheme');}catch(_){}}else{document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('tmTheme',m);}catch(_){}}mark();});mark();})();
 </script>
 ${TM_NAV}${TM_CLOSE}</body></html>`;
