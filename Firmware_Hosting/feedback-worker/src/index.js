@@ -128,6 +128,8 @@ const metaOf = (rec) => ({
   tag: rec.tag || '',
   handled: !!rec.handled,
   ph: (rec.photos || []).length,
+  // 2026-12-11: notes from TinyLaser engravers (Hanboost T1) carry d:'l'; no d = a TinyMaker printer, as before.
+  ...(rec.device === 'tinylaser' ? { d: 'l' } : {}),
 });
 
 export default {
@@ -503,6 +505,8 @@ export default {
         // than off the open site. A signal for reading the note, never a gate:
         // the person whose printer will not boot is exactly who must get through.
         src: fields.fw ? 'printer' : 'site',
+        // The TinyLaser engraver's page links the same form with ?device=tinylaser.
+        device: fields.device === 'tinylaser' ? 'tinylaser' : 'tinymaker',
         photos: imgKeys,
         at: stamp,
         tok,
@@ -811,7 +815,9 @@ export default {
     };
 
     if (path === '/feedback/inbox' && keyOk) {
-      const index = await indexAll();
+      // Device ticks (as on /fleet and /crash/inbox): dev=pl both (default), p printers, l engravers.
+      const dev = /^(pl|p|l|)$/.test(url.searchParams.get('dev') ?? 'pl') ? (url.searchParams.get('dev') ?? 'pl') : 'pl';
+      const index = (await indexAll()).filter((e) => dev.includes(e.m.d === 'l' ? 'l' : 'p'));
       // Filtering happens on metadata, so a filtered page still reads only
       // the notes it shows.
       const f = url.searchParams.get('f') || 'open';
@@ -823,7 +829,7 @@ export default {
       const from = Math.max(0, parseInt(url.searchParams.get('from')) || 0);
       const notes = await hydrate(hits.slice(from, from + PAGE));
       return new Response(
-        inboxPage(notes, listKey, { index, hits: hits.length, from, f, fw }),
+        inboxPage(notes, listKey, { index, hits: hits.length, from, f, fw, dev }),
         { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
 
@@ -1439,7 +1445,7 @@ const crashInboxPage = (recs, hb, builds = {}) => {
   if (hb) {
     const days = (Date.now() - new Date(hb).getTime()) / 86400000;
     const fresh = days <= 10;
-    hbLine = `<div style="font-size:12px;margin:2px 0 12px;color:${fresh ? '#2fbf4f' : '#e24b4a'}">&#9679; Telemetry heartbeat: ${when(hb)}${fresh ? ' (weekly, healthy)' : ' &mdash; STALE, check the worker cron'}</div>`;
+    hbLine = `<div style="font-size:12px;margin:2px 0 12px;color:${fresh ? '#2fbf4f' : '#e24b4a'}">&#9679; Telemetry heartbeat: ${when(hb)}${fresh ? ' (weekly, healthy)' : ' - STALE, check the worker cron'}</div>`;
   } else {
     hbLine = `<div style="font-size:12px;margin:2px 0 12px;color:#e8a020">&#9679; Telemetry heartbeat: none yet (weekly cron)</div>`;
   }
@@ -1533,12 +1539,12 @@ const contactLink = (c) => {
 const TAGS = [['bug', 'Bug'], ['feature', 'Feature'], ['other', 'Other']];
 
 function inboxPage(notes, listKey, view) {
-  const { index, hits, from, f, fw } = view;
+  const { index, hits, from, f, fw, dev = 'pl' } = view;
   const all = index.map((e) => e.m);
   const open = all.filter((m) => !m.handled).length;
   const count = (t) => all.filter((m) => m.tag === t).length;
   const q = (over) => {
-    const p = new URLSearchParams({ key: listKey, f, ...(fw ? { fw } : {}), ...over });
+    const p = new URLSearchParams({ key: listKey, f, ...(fw ? { fw } : {}), ...(dev !== 'pl' ? { dev } : {}), ...over });
     if (!p.get('from') || p.get('from') === '0') p.delete('from');
     return '/feedback/inbox?' + p;
   };
@@ -1549,7 +1555,7 @@ function inboxPage(notes, listKey, view) {
   const statsRows = versions.map((v) => {
     const s = all.filter((m) => m.fw === v);
     return `<tr${fw === v ? ' class="on"' : ''}>
-      <td><a href="${esc(q({ fw: v, from: 0 }))}">${esc(v)}</a> <a href="https://github.com/slibbinas/TinyMakerWifi/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" title="What shipped in ${esc(v)} (GitHub release)" style="color:var(--muted);text-decoration:none">&#8599;</a></td>
+      <td><a href="${esc(q({ fw: v, from: 0 }))}">${esc(v)}</a> <a href="https://github.com/slibbinas/${dev === 'l' ? 'TinyLaser' : 'TinyMakerWifi'}/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" title="What shipped in ${esc(v)} (GitHub release)" style="color:var(--muted);text-decoration:none">&#8599;</a></td>
       <td>${s.length}</td>
       <td${s.filter((m) => m.tag === 'bug').length ? ' class="bug"' : ''}>${s.filter((m) => m.tag === 'bug').length}</td>
       <td>${s.filter((m) => m.tag === 'feature').length}</td>
@@ -1567,7 +1573,7 @@ function inboxPage(notes, listKey, view) {
       ${(n.photoUrls || []).length ? `<div class="shots">${n.photoUrls.map((u) =>
         `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="attached photo" loading="lazy"></a>`).join('')}</div>` : ''}
       <div class="verdict${n.verdict ? '' : ' blank'}">
-        <label>Verdict — what we agreed${n.tok ? ' <span class="vat" title="This note carries a ticket: its submitter reads this verdict through their status link">· visible to its submitter</span>' : ''}${n.verdictAt ? ` <span class="vat">${when(n.verdictAt)}</span>` : ''}</label>
+        <label>Verdict - what we agreed${n.tok ? ' <span class="vat" title="This note carries a ticket: its submitter reads this verdict through their status link">· visible to its submitter</span>' : ''}${n.verdictAt ? ` <span class="vat">${when(n.verdictAt)}</span>` : ''}</label>
         <textarea rows="2" placeholder="e.g. Real bug, fixed in 0.15.1 · Duplicate of the resin estimate note · Backlog #31, after 1.0.0">${esc(n.verdict)}</textarea>
         <button class="save" disabled>Save</button>
       </div>
@@ -1575,7 +1581,8 @@ function inboxPage(notes, listKey, view) {
         ${n.num ? `<a class="num" href="#n${esc(n.num)}" title="Link to this case">#${esc(n.num)}</a>` : ''}
         <time>${when(n.at)}</time>
         ${n.fw ? `<span class="pill">${esc(n.fw)}${n.build ? ` <em>${esc(n.build)}</em>` : ''}</span>` : ''}
-        ${n.src === 'printer' ? '<span class="pill src" title="Sent from a printer dashboard, not the open site">🖨 from a printer</span>' : ''}
+        ${n.device === 'tinylaser' ? '<span class="pill src" title="Sent from a TinyLaser engraver (Hanboost T1)">🔦 TinyLaser</span>'
+          : n.src === 'printer' ? '<span class="pill src" title="Sent from a printer dashboard, not the open site">🖨 from a printer</span>' : ''}
         ${n.src === 'slicer' ? '<span class="pill src" title="Marked on the model in the dashboard preview - coordinates and the exact build are in the note">⌖ slicer markers</span>' : ''}
         ${contactLink(n.contact)}
         <span class="tags">${TAGS.map(([v, label]) =>
@@ -1588,7 +1595,7 @@ function inboxPage(notes, listKey, view) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Feedback inbox — TinyMakerWifi</title>
+<title>Feedback inbox - TinyMakerWifi</title>
 <script>(function(){try{var q=new URLSearchParams(location.search).get('theme');
   var t=(q==='light'||q==='dark')?q:localStorage.getItem('tmTheme');
   if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})()</script>
@@ -1668,6 +1675,7 @@ h1 .mark{width:24px;height:24px;flex:none}
 .empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:40px 20px;text-align:center;color:var(--muted)}
 .empty .big{font-size:2rem;margin-bottom:6px}
 footer{color:var(--muted);font-size:.76rem;text-align:center}
+.devsel{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:.85rem}.devsel label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 footer a{color:#84bcf8;text-decoration:none}
 </style></head><body><div class="wrap">
 <div class="tmtop"><p class="tmcrumb"><a href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Feedback inbox</p>
@@ -1679,6 +1687,8 @@ footer a{color:#84bcf8;text-decoration:none}
 <header>
   <h1><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg><b>TinyMakerWifi</b> feedback</h1>
 </header>
+<div class="devsel"><label><input type="checkbox" data-dv="p"${dev.includes('p') ? ' checked' : ''}> TinyMaker printers</label><label><input type="checkbox" data-dv="l"${dev.includes('l') ? ' checked' : ''}> TinyLaser engravers</label></div>
+<script>document.querySelectorAll('input[data-dv]').forEach(function(b){b.addEventListener('change',function(){var on='';document.querySelectorAll('input[data-dv]').forEach(function(x){if(x.checked)on+=x.dataset.dv;});var u=new URL(location.href);u.searchParams.delete('from');if(on==='pl')u.searchParams.delete('dev');else u.searchParams.set('dev',on);location.href=u;});});</script>
 ${all.length ? `<div class="filters">
   <a class="${f === 'open' ? 'on' : ''}" href="${esc(q({ f: 'open', from: 0 }))}">New (${open})</a>
   ${TAGS.map(([v, label]) => `<a class="${f === v ? 'on' : ''}" href="${esc(q({ f: v, from: 0 }))}">${label} (${count(v)})</a>`).join('')}
@@ -1686,7 +1696,7 @@ ${all.length ? `<div class="filters">
   ${fw ? `<a class="fwOff" href="${esc('/feedback/inbox?key=' + encodeURIComponent(listKey) + '&f=' + esc(f))}">${esc(fw)} ✕</a>` : ''}
 </div>` : ''}
 ${versions.length ? `<details class="stats"${versions.length > 1 ? ' open' : ''}>
-  <summary>Per release${fw ? ` — filtering by ${esc(fw)}` : ''}</summary>
+  <summary>Per release${fw ? ` - filtering by ${esc(fw)}` : ''}</summary>
   <div class="scroll"><table>
     <thead><tr><th>Release</th><th>Notes</th><th>Bugs</th><th>Features</th><th>Photos</th><th>Open</th></tr></thead>
     <tbody>${statsRows}</tbody>
@@ -1694,11 +1704,11 @@ ${versions.length ? `<details class="stats"${versions.length > 1 ? ' open' : ''}
   ${noFw ? `<p class="hint">${noFw} note${noFw === 1 ? '' : 's'} without a version (sent straight from the site).</p>` : ''}
 </details>` : ''}
 ${notes.length ? cards : all.length
-  ? `<div class="empty"><div class="big">✅</div>Nothing here — try another filter.</div>`
+  ? `<div class="empty"><div class="big">✅</div>Nothing here - try another filter.</div>`
   : `<div class="empty"><div class="big">📭</div>Nothing yet. The form is at <a href="/feedback/">tinymakerwifi.com/feedback</a>.</div>`}
 ${hits > PAGE ? `<div class="pager">
   ${from > 0 ? `<a href="${esc(q({ from: Math.max(0, from - PAGE) }))}">← Newer</a>` : '<span></span>'}
-  <span class="range">${from + 1}–${Math.min(from + PAGE, hits)} of ${hits}</span>
+  <span class="range">${from + 1}-${Math.min(from + PAGE, hits)} of ${hits}</span>
   ${from + PAGE < hits ? `<a href="${esc(q({ from: from + PAGE }))}">Older →</a>` : '<span></span>'}
 </div>` : ''}
 <footer>Private page · <a href="/feedback/csv?key=${encodeURIComponent(listKey)}">download CSV</a> · <a href="/feedback/list?key=${encodeURIComponent(listKey)}">raw JSON</a></footer>
