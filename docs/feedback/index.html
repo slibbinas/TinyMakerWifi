@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TinyMakerWifi — feedback</title>
+<title>TinyMakerWifi - feedback</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TinyMakerWifi">
-<meta property="og:title" content="TinyMakerWifi — feedback">
-<meta property="og:description" content="Tell us what works, what doesn't and what's missing in the TinyMakerWifi firmware — 30 seconds, no account, photos welcome.">
+<meta property="og:title" content="TinyMakerWifi - feedback">
+<meta property="og:description" content="Tell us what works, what doesn't and what's missing in the TinyMakerWifi firmware - 30 seconds, no account, photos welcome.">
 <meta property="og:url" content="https://tinymakerwifi.com/feedback/">
 <meta property="og:image" content="https://tinymakerwifi.com/og-card.png?v=0162">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="TinyMakerWifi — WiFi firmware for the palm-sized TinyMaker resin printer">
+<meta property="og:image:alt" content="TinyMakerWifi - WiFi firmware for the palm-sized TinyMaker resin printer">
 <meta name="twitter:card" content="summary_large_image">
 <script>(function(){try{var q=new URLSearchParams(location.search).get('theme');
   if(q==='light'||q==='dark')localStorage.setItem('tmTheme',q);
@@ -53,12 +53,12 @@ button:hover{background:#c95f06}
 button:disabled{opacity:.6;cursor:default}
 /* Turnstile widget breathing room. NOTE: never write the placeholder token
    (hyphen-comment turnstile) in this file except at its one real spot in the
-   body — the worker replaces the FIRST match, so a copy here in the head would
+   body - the worker replaces the FIRST match, so a copy here in the head would
    swallow the injection into a dead CSS comment and the widget never renders
    (that bug cost an afternoon on 2026-07-18). */
 /* 400px is the settled width: wide enough to sit under the Send button without
    looking narrow, but below the ~410px point where Turnstile's own banner
-   starts clipping at some zoom levels. width (not max-width) is deliberate —
+   starts clipping at some zoom levels. width (not max-width) is deliberate -
    max-width alone collapses the block to 0 before the iframe loads. */
 .cf-turnstile{width:400px;max-width:100%;margin:18px auto 0}
 .fw{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--muted)}
@@ -100,32 +100,32 @@ function tmWireToggle(){var sw=document.querySelector('.themeSw');if(!sw)return;
     else{document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('tmTheme',m);}catch(_){}}
     mark();});
   mark();}
-/* Mygtukas gyvena kortelėje, kuri DOM'e yra ŽEMIAU šio skripto — laukiam parse. */
+/* Mygtukas gyvena kortelėje, kuri DOM'e yra ŽEMIAU šio skripto - laukiam parse. */
 if(document.readyState!=='loading')tmWireToggle();
 else document.addEventListener('DOMContentLoaded',tmWireToggle);
 </script>
 <div class="card">
   <div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div>
-  <p class="tmcrumb"><a href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Feedback</p>
+  <p class="tmcrumb"><a id="homeLink" href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Feedback</p>
   <div class="brand">
-    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg>
-    <span>TinyMakerWifi</span>
+    <svg id="brandMark" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg>
+    <span id="brandName">TinyMakerWifi</span>
   </div>
   <div id="ticket"></div>
   <form id="f">
     <h1>Tell us how it's going</h1>
-    <p>What works, what doesn't, what's missing — anything helps. It goes straight to the people building the firmware. No account, ~30 seconds. <span id="fwLine" class="fw"></span></p>
-    <p>Testing a beta? <a href="/tests?lang=en">Walk the test checklist</a> first — its report pastes right in here.</p>
+    <p>What works, what doesn't, what's missing - anything helps. It goes straight to the people building the firmware. No account, ~30 seconds. <span id="fwLine" class="fw"></span></p>
+    <p id="testsLine">Testing a beta? <a href="/tests?lang=en">Walk the test checklist</a> first - its report pastes right in here.</p>
     <label for="msg">Your feedback</label>
     <textarea id="msg" required maxlength="4000" placeholder="e.g. The exposure test saved me an evening... / Upload fails when..."></textarea>
-    <label for="pics">Photos (optional, up to 3) — a failed print says more than a paragraph</label>
+    <label for="pics">Photos (optional, up to 3) - <span id="picWhat">a failed print</span> says more than a paragraph</label>
     <input id="pics" type="file" accept="image/*" multiple>
     <div id="thumbs"></div>
-    <label for="contact">Contact (optional — only if you'd like a reply)</label>
+    <label for="contact">Contact (optional - only if you'd like a reply)</label>
     <input id="contact" maxlength="120" placeholder="email / GitHub / Facebook name">
     <!--turnstile--><!-- the worker swaps this in when a site key is set -->
     <button id="send" type="submit">Send feedback</button>
-    <p id="alt">Sending failed — the collector may be down. Meanwhile: <a href="https://github.com/slibbinas/TinyMakerWifi/issues">GitHub Issues</a> or the <a href="https://www.facebook.com/groups/1486879621729571">Facebook group</a>.</p>
+    <p id="alt">Sending failed - the collector may be down. Meanwhile: <a id="altIssues" href="https://github.com/slibbinas/TinyMakerWifi/issues">GitHub Issues</a> or the <a id="altGroup" href="https://www.facebook.com/groups/1486879621729571">Facebook group</a>.</p>
   </form>
   <div id="done">
     <div class="big">🙌</div>
@@ -145,6 +145,20 @@ else document.addEventListener('DOMContentLoaded',tmWireToggle);
   var q=new URLSearchParams(location.search);
   var fw=(q.get('fw')||'').slice(0,20),build=(q.get('build')||'').slice(0,20);
   if(fw)document.getElementById('fwLine').textContent='Firmware '+fw+(build?' ('+build+')':'')+' - attached automatically.';
+  // TinyLaser (Hanboost T1 engraver firmware) links this same form with ?device=tinylaser: its own name and
+  // links, no TinyMaker test checklist or handled list, and the note is marked as an engraver's.
+  var laser=q.get('device')==='tinylaser';
+  if(laser){
+    document.title='TinyLaser - feedback';
+    document.getElementById('brandName').textContent='TinyLaser';
+    var hl=document.getElementById('homeLink');hl.textContent='TinyLaser';hl.href='https://github.com/slibbinas/TinyLaser';
+    document.getElementById('testsLine').style.display='none';
+    document.getElementById('msg').placeholder='e.g. Framing found the spot in one go... / The photo came out too dark on birch when...';
+    document.getElementById('altIssues').href='https://github.com/slibbinas/TinyLaser/issues';
+    var ag=document.getElementById('altGroup');ag.href='https://www.facebook.com/groups/hanboost';ag.textContent='Hanboost group';
+    document.getElementById('picWhat').textContent='a failed job';
+    var bm=document.getElementById('brandMark');bm.setAttribute('viewBox','0 0 32 32');bm.innerHTML='<path d="M12.2 7.9a5.6 5.6 0 0 1 7.6 0" fill="none" stroke="#4da3ff" stroke-width="1.8" stroke-linecap="round"/><rect x="10.8" y="10.3" width="10.4" height="4" rx="1" fill="#a3561c"/><rect x="14.9" y="14" width="2.2" height="2" fill="#a3561c"/><path d="M16 16v8" stroke="#3c78ff" stroke-width="2.4" stroke-linecap="round" opacity=".45"/><path d="M16 16v8" stroke="#7db2ff" stroke-width="1.2" stroke-linecap="round"/><path d="M7 24.3h18" stroke="#e8720c" stroke-width="1.9" stroke-linecap="round"/><circle cx="16" cy="24.3" r="1.4" fill="#ffd9b0"/>';
+  }
   // Same origin normally; absolute fallback keeps the page working if opened
   // straight off gh-pages (same rule as the submit fetch below).
   var API=location.hostname==='tinymakerwifi.com'?'':'https://tinymakerwifi.com';
@@ -172,7 +186,7 @@ else document.addEventListener('DOMContentLoaded',tmWireToggle);
 
   // 0-7 recently handled: proof the box is read. Empty or failed fetch just
   // leaves the section hidden - the form must never wait on it.
-  fetch(API+'/feedback/recent')
+  if(!laser)fetch(API+'/feedback/recent')
     .then(function(r){return r.ok?r.json():null;})
     .then(function(list){
       if(!list||!list.length)return;
@@ -256,6 +270,7 @@ else document.addEventListener('DOMContentLoaded',tmWireToggle);
     fd.append('message',document.getElementById('msg').value.slice(0,4000));
     fd.append('contact',document.getElementById('contact').value.slice(0,120));
     fd.append('fw',fw);fd.append('build',build);
+    if(laser)fd.append('device','tinylaser');
     fd.append('ua',navigator.userAgent.slice(0,120));
     // Present only when the worker injected the widget; the token rides along
     // so the collector can tell a person from a script.
@@ -272,17 +287,17 @@ else document.addEventListener('DOMContentLoaded',tmWireToggle);
     }).then(function(d){
       if(d&&d.id){
         var c=document.getElementById('caseNo');
-        c.innerHTML='Your reference: <b>#'+d.id+'</b><br>Quote it if you follow up — in the group, by mail, anywhere.';
+        c.innerHTML='Your reference: <b>#'+d.id+'</b><br>Quote it if you follow up - in the group, by mail, anywhere.';
         // 0-7: the status link is the only copy of the token - the server
         // never shows it again. d.id and d.token both come from our own
         // worker, but build the link safely anyway.
         if(d.token&&/^[0-9a-f-]{36}$/.test(d.token)){
           var a=document.createElement('a');
-          a.href='https://tinymakerwifi.com/feedback/?t='+encodeURIComponent(d.token);
+          a.href='https://tinymakerwifi.com/feedback/?t='+encodeURIComponent(d.token)+(laser?'&device=tinylaser':'');
           a.textContent='Check its status any time with this link';
           var p=document.createElement('p');p.className='case';
           p.appendChild(a);
-          p.appendChild(document.createTextNode(' — bookmark it; it also shows our verdict once the note is handled.'));
+          p.appendChild(document.createTextNode(' - bookmark it; it also shows our verdict once the note is handled.'));
           c.parentNode.insertBefore(p,c.nextSibling);
         }
       }
