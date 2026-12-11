@@ -828,8 +828,9 @@ export default {
       const hits = index.filter((e) => match(e.m));
       const from = Math.max(0, parseInt(url.searchParams.get('from')) || 0);
       const notes = await hydrate(hits.slice(from, from + PAGE));
+      const laserRel = dev === 'l' ? await laserReleases() : null;
       return new Response(
-        inboxPage(notes, listKey, { index, hits: hits.length, from, f, fw, dev }),
+        inboxPage(notes, listKey, { index, hits: hits.length, from, f, fw, dev, laserRel }),
         { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
 
@@ -918,7 +919,7 @@ export default {
         const b = await fetch(GHPAGES + '/builds.json', { cf: { cacheTtl: 300 } });
         if (b.ok) builds = await b.json();
       } catch (e) { /* page still renders, just without the Build column filled */ }
-      return new Response(crashInboxPage(recs, hb, builds),
+      return new Response(crashInboxPage(recs, hb, builds, await laserReleases()),
                          { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
 
@@ -986,6 +987,7 @@ export default {
           }
         }
       } catch (e) { /* page falls back to no dates/pills */ }
+      out.laser = [...((await laserReleases()) || [])];
       try {
         const br = await fetch(GHPAGES + '/builds.json', { cf: { cacheTtl: 3600 } });
         if (br.ok) out.real = [...new Set(Object.values(await br.json()))];
@@ -1043,6 +1045,17 @@ export default {
 // so running on both the weekly and daily cron is harmless. Best-effort: a
 // failed fetch skips today rather than storing a hole - but it leaves the reason
 // in fleet:lasterr (and the log). The silent version lost nine days unnoticed.
+// Versions that have a TinyLaser GitHub release. An engraver can run a test build (never released) or a
+// withdrawn version, and their release link would be a 404 - those are shown as "not released" instead.
+// Cached an hour by Cloudflare; null when GitHub cannot be reached (then no laser version is linked).
+async function laserReleases() {
+  try {
+    const r = await fetch('https://api.github.com/repos/slibbinas/TinyLaser/releases?per_page=100',
+      { headers: { 'User-Agent': 'tinymaker-fleet', 'Accept': 'application/vnd.github+json' }, cf: { cacheTtl: 3600 } });
+    if (!r.ok) return null;
+    return new Set((await r.json()).map((x) => String(x.tag_name || '').replace(/^v/, '')).filter(Boolean));
+  } catch (e) { return null; }
+}
 const STATS_URL = 'https://tinymaker-stats.slibbinas.workers.dev/stats';
 async function snapshotFleet(env, ms) {
   const date = new Date(ms).toISOString().slice(0, 10);
@@ -1213,7 +1226,8 @@ function render(hist,live,rel){
   if(typeof cur.lasers==='number'&&cur.lasers>0){
     let h='<table><tr><th>Version</th><th>Engravers</th><th>Share</th></tr>';
     for(const v of lv){const n=lbv[v],pc=Math.round(100*n/cur.lasers);
-      h+='<tr><td><a href="https://github.com/slibbinas/TinyLaser/releases/tag/v'+encodeURIComponent(v)+'" target="_blank" rel="noopener">'+esc(v)+'</a></td><td>'+n+'</td><td><div class="bar" style="width:120px"><span style="width:'+pc+'%"></span></div></td></tr>';}
+      const lrel=(rel&&rel.laser)||[];
+      h+='<tr><td>'+(lrel.includes(v)?'<a href="https://github.com/slibbinas/TinyLaser/releases/tag/v'+encodeURIComponent(v)+'" target="_blank" rel="noopener">'+esc(v)+'</a>':esc(v)+' <span class="msg">not released</span>')+'</td><td>'+n+'</td><td><div class="bar" style="width:120px"><span style="width:'+pc+'%"></span></div></td></tr>';}
     $('lasertbl').innerHTML=h+'</table><div class="msg" style="margin-top:6px">'+cur.lasers+' engraver(s) on TinyLaser - not counted in the printers above.</div>';
     $('lasercard').style.display='';
   } else $('lasercard').style.display='none';
@@ -1404,7 +1418,7 @@ const fmtUp = (s) => s == null || !(s >= 0) ? ''
   : s < 120 ? `${s} s` : s < 7200 ? `${Math.round(s / 60)} min`
   : s < 172800 ? `${(s / 3600).toFixed(1)} h` : `${Math.round(s / 86400)} d`;
 
-const crashInboxPage = (recs, hb, builds = {}) => {
+const crashInboxPage = (recs, hb, builds = {}, laserRel = null) => {
   // Which build: the 16-hex elf sha prefix looked up in builds.json (every release
   // since the sha is in the image). No match = not a release; all zeros = unknown.
   const buildOf = (s) => {
@@ -1425,7 +1439,9 @@ const crashInboxPage = (recs, hb, builds = {}) => {
   // Running-version cell links to that version's GitHub release (what shipped in it),
   // opening in a new tab. Non-release/odd strings still link; GitHub just 404s.
   const laser = (r) => r.device === 'tinylaser';
-  const verLink = (v, r) => v ? `<a href="https://github.com/slibbinas/${r && laser(r) ? 'TinyLaser' : 'TinyMakerWifi'}/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" style="color:var(--mono)">${esc(v)}</a>` : '';
+  const verLink = (v, r) => !v ? '' : r && laser(r) && !(laserRel && laserRel.has(v))
+    ? `${esc(v)} <span style="color:var(--muted)" title="No GitHub release: a test build or a withdrawn version">not released</span>`
+    : `<a href="https://github.com/slibbinas/${r && laser(r) ? 'TinyLaser' : 'TinyMakerWifi'}/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" style="color:var(--mono)">${esc(v)}</a>`;
   const counts = {};
   for (const r of recs) counts[reasonOf(r)] = (counts[reasonOf(r)] || 0) + 1;
   const order = Object.entries(counts).sort((a, b) => b[1] - a[1]);
@@ -1539,7 +1555,7 @@ const contactLink = (c) => {
 const TAGS = [['bug', 'Bug'], ['feature', 'Feature'], ['other', 'Other']];
 
 function inboxPage(notes, listKey, view) {
-  const { index, hits, from, f, fw, dev = 'pl' } = view;
+  const { index, hits, from, f, fw, dev = 'pl', laserRel = null } = view;
   const all = index.map((e) => e.m);
   const open = all.filter((m) => !m.handled).length;
   const count = (t) => all.filter((m) => m.tag === t).length;
@@ -1555,7 +1571,7 @@ function inboxPage(notes, listKey, view) {
   const statsRows = versions.map((v) => {
     const s = all.filter((m) => m.fw === v);
     return `<tr${fw === v ? ' class="on"' : ''}>
-      <td><a href="${esc(q({ fw: v, from: 0 }))}">${esc(v)}</a> <a href="https://github.com/slibbinas/${dev === 'l' ? 'TinyLaser' : 'TinyMakerWifi'}/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" title="What shipped in ${esc(v)} (GitHub release)" style="color:var(--muted);text-decoration:none">&#8599;</a></td>
+      <td><a href="${esc(q({ fw: v, from: 0 }))}">${esc(v)}</a> ${dev === 'l' && !(laserRel && laserRel.has(v)) ? '<span style="color:var(--muted)" title="No GitHub release: a test build or a withdrawn version">not released</span>' : `<a href="https://github.com/slibbinas/${dev === 'l' ? 'TinyLaser' : 'TinyMakerWifi'}/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" title="What shipped in ${esc(v)} (GitHub release)" style="color:var(--muted);text-decoration:none">&#8599;</a>`}</td>
       <td>${s.length}</td>
       <td${s.filter((m) => m.tag === 'bug').length ? ' class="bug"' : ''}>${s.filter((m) => m.tag === 'bug').length}</td>
       <td>${s.filter((m) => m.tag === 'feature').length}</td>
