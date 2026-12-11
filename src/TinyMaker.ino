@@ -323,6 +323,21 @@ bool slicerModuleOn = true;
 uint16_t printsOkCount = 0;
 bool thanksSeen = false;       // the ask was shown on this printer (any browser)
 
+// SD-last: the last real print (dry runs do not count) and how it ended, so the
+// SD list can mark it. Survives reboots (NVS). A print still "running" at boot
+// was cut by a power loss or a crash.
+enum LastPrintResult : uint8_t {
+  LP_NONE = 0, LP_RUNNING = 1, LP_DONE = 2, LP_STOPPED = 3, LP_POWER = 4,
+  LP_RESIN = 5, LP_ERROR = 6
+};
+String   lastPrintName = "";
+uint8_t  lastPrintResult = LP_NONE;
+uint32_t lastPrintEpoch = 0;   // when it ended (or started, while running); 0 = no clock
+// How the current print is ending - reset at each start. homing_canceled cannot
+// tell a failed homing from a Stop pressed during homing, so the failure has its own.
+bool homingFailed = false;
+bool stoppedInRefillWait = false;   // set by publishStopEstimate (stop from state 10)
+
 String resinProfileName = "";
 // Bumped whenever a profile is applied, written or deleted, so the LCD menu
 // knows when its cached label went stale (0.17 0-16).
@@ -465,6 +480,33 @@ void countSuccessfulPrint() {
   sysPrefs.end();
 }
 
+uint32_t telemetryEpochNow();
+
+// SD-last: record the last print. A name is passed only when a print starts;
+// the exit and the boot check change just the result.
+void saveLastPrint(const char *name, uint8_t result) {
+  if (name) lastPrintName = String(name);
+  lastPrintResult = result;
+  lastPrintEpoch = telemetryEpochNow();
+  sysPrefs.begin("tinymaker", false);
+  if (name) sysPrefs.putString("lastPrName", lastPrintName);
+  sysPrefs.putUChar("lastPrRes", lastPrintResult);
+  sysPrefs.putULong("lastPrAt", lastPrintEpoch);
+  sysPrefs.end();
+}
+
+const char *lastPrintResultName(uint8_t r) {
+  switch (r) {
+    case LP_RUNNING: return "printing";
+    case LP_DONE:    return "finished";
+    case LP_STOPPED: return "stopped";
+    case LP_POWER:   return "power";
+    case LP_RESIN:   return "resin";
+    case LP_ERROR:   return "error";
+    default:         return "";
+  }
+}
+
 // K8: the dashboard showed the thank-you once - never again, in any browser.
 // Returns true only for the call that actually set the mark, so when a phone and a
 // PC poll at the same moment, only one of them shows the ask.
@@ -505,6 +547,12 @@ void loadDeviceConfig() {
   statsPingEnabled = sysPrefs.getBool("statsPing", true);
   printsOkCount = sysPrefs.getUShort("printsOk", 0);     // 1.0.0 K8
   thanksSeen = sysPrefs.getBool("thanksSeen", false);
+  lastPrintName = sysPrefs.getString("lastPrName", "");
+  lastPrintResult = sysPrefs.getUChar("lastPrRes", LP_NONE);
+  lastPrintEpoch = sysPrefs.getULong("lastPrAt", 0);
+  // Still "running" at boot = the power (or the firmware) died mid-print. RAM only:
+  // the next boot reaches the same answer, and a resumed print overwrites it.
+  if (lastPrintResult == LP_RUNNING) lastPrintResult = LP_POWER;
   prevRegularExposure = sysPrefs.getUShort("prevRegDs", 0);   // 0.17 0-3: deciseconds (new key; old UChar prevRegExp abandoned)
   prevBaseExposure = sysPrefs.getUChar("prevBaseS", 0);       // sveikos sekundes
   bootAnimName = sysPrefs.getString("bootAnimName", "");
@@ -2737,6 +2785,8 @@ void loop() {
         savePrintActiveFlag(true);  // 0-30: armed until the single print exit
         uvLedSessionMs = 0;
         homing_canceled = false;
+        homingFailed = false;
+        stoppedInRefillWait = false;
         print_paused = false;
         print_canceled = false;
         webResumePrint = false;
@@ -2833,6 +2883,9 @@ void loop() {
             Transition_Exposure = resumeTransitionExposureSeed(resumeLayer);
           }
         }
+        // SD-last: here, after the resume guards - only a print that really starts
+        // is recorded, under its real folder name. A dry run cures nothing.
+        if (uvLedEnabled) saveLastPrint(foldersel_long, LP_RUNNING);
         #if ENABLE_NETWORK
         // P-live stack BEFORE homing (V 08-14). Homing "can take minutes" (see the
         // loop below), and until this ran a browser that joins in that window had
@@ -2895,6 +2948,7 @@ void loop() {
           if (current_position < -106799){
             stepper.disableOutputs();
             homing_canceled = true;
+            homingFailed = true;   // SD-last: no endstop - not a Stop
             gfx2->fillScreen(BLACK);   // the 150x70 box left a ring of the old
                                        // screen peeking at the edges (user
                                        // finding: "text sticking out")
@@ -3435,6 +3489,14 @@ void loop() {
         // K8: only a print that really came out counts - see k8RanToEnd above.
         if (k8RanToEnd) countSuccessfulPrint();
         savePrintActiveFlag(false);  // 0-30: clean exit - no crash record
+        // SD-last: same rule as K8 - a Stop during the final lift still counts as
+        // finished. A Stop pressed while the print waited for a refill reads as
+        // "ran out of resin"; a Stop during homing is a plain stop.
+        if (uvLedEnabled) {
+          saveLastPrint(nullptr, k8RanToEnd ? LP_DONE
+                                 : homingFailed ? LP_ERROR
+                                 : stoppedInRefillWait ? LP_RESIN : LP_STOPPED);
+        }
         saveVatRemaining();
         saveLastPrintRaw();          // R-cal: this print is the calibration reference
         resumeClear();     // the checkpoint only outlives an unfinished print

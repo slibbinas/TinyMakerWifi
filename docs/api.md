@@ -65,6 +65,7 @@ Key `/api/status` fields (additive; ignore unknowns):
 | `sdReady`, `sdText` | SD card state (`Locked` while printing) |
 | `lifetimePrintSecs/Time`, `uvLedSecs/Time` | lifetime counters |
 | `printsOk`, `thanksSeen` | how many prints ran to the end with the UV on, and whether the one-time thank-you note has already been shown on this printer (K8, 0.17.5). A dry run, an early Stop or a failed homing does not count |
+| `lastPrint{name,result,at}` | the last real print (dry runs do not count) and how it ended: `result` = `printing`, `finished`, `stopped`, `power` (still running at boot - power cut or crash), `resin` (stopped while waiting for a refill), `error` (homing found no endstop). `at` = epoch seconds of the end (start while `printing`), `0` when the printer had no clock; `null` when none on record (SD-last) |
 | `bootReason`, `lastCrash{reason,layer,epoch}` | reset-reason telemetry (0-30); `lastCrash` null when none recorded |
 | `model`, `currentLayer`, `totalLayers`, `layerText` | running print identity/progress |
 | `previewCached` | the active model's preview PNG is held in RAM and fetchable mid-print (0-19) |
@@ -72,7 +73,7 @@ Key `/api/status` fields (additive; ignore unknowns):
 | `vatRemainingMl`, `vatText`, `vatLow` | resin-in-VAT estimate + low flag |
 | `vatGrams` | the same estimate in grams, using the configured resin density (R-cal, 0.17). `vatText` deliberately stays ml-only so older clients render unchanged |
 | `webControl`, `askRefill` | runtime toggles |
-| `sdJob`, `sdJobName`, `sdJobDone`, `sdJobTotal` | what the SD job is doing right now - `import` (unpacking an upload) or `delete` - the model it concerns, and how far it is (`0/0` = this job has no count). Lets every open dashboard show "Unpacking X 60/826" instead of the presser knowing and the observers guessing (1-32, SD-prog, 0.17) |
+| `sdJob`, `sdJobName`, `sdJobDone`, `sdJobTotal` | what the SD job is doing right now - `import` (unpacking an upload), `delete` (the printer's own menu delete) or `empty` (emptying the trash, `sdJobName` "trash") - the model it concerns, and how far it is (`0/0` = this job has no count). Lets every open dashboard show "Unpacking X 60/826" instead of the presser knowing and the observers guessing (1-32, SD-prog, 0.17) |
 | `slicerOn` | the browser slicer module is switched on (SL-mod, 0.17). Also in `/api/config`; polled here so a second dashboard notices the switch within one poll |
 | `liveN`, `liveCaptured` | the live 3D stack (P-live, 0.17): how many silhouette slots the running print has, and how many are captured so far - both `0` when idle. A client with no local slices fetches `/api/live/slices?since=<captured>` whenever `liveCaptured` grows |
 | `resumePending` | `null`, or an object naming the interrupted `model` while the boot resume prompt is on the printer's screen (0-33) - the only window in which `/api/resume/*` is accepted |
@@ -85,12 +86,14 @@ Key `/api/status` fields (additive; ignore unknowns):
 |---|---|---|
 | `/api/files/model/slices` | GET/POST | `name=<model>` - the packed 36-slice silhouette set the dashboard's 3D view needs, cached next to the model (~21 KB; re-fetching the 36 layer PNGs would take ~37 s). GET hands it back, POST stores what the browser computed. Idle-only, like every SD read |
 | `/api/live/slices` | GET | `since=<k>` - the live 3D stack (P-live, 0.17): 1-bit silhouettes of the layers exposed so far, slots `[since, captured)`. RAM-only, so it answers **mid-print** - the one model endpoint that does; a full fetch also carries the not-yet-printed slots, which the browser draws as a ghost |
-| `/api/files` | GET | SD inventory (models + archives) with sizes and free space |
+| `/api/files` | GET | SD inventory (models + archives) with sizes and free space. Also `hiddenCount` + `hidden[{name,dir,reason}]` (first 8): what the list leaves out and why - `no-layer1` (folder without `1.png`), `not-model` (other file), `printer` (the printer's own: `.tm_*`, `resin/`, `lib/`, `bootanim/`, `links.json`, the resume and backup files), `system` (`System Volume Information`, dot-names from Windows/macOS), `list-full` (past the 64 rows), `bad-name`. And `trashCount`, `trashBytes`, `trash[{id,name,dir,bytes}]` (first 8; folder size from `model.json`, foreign folders count 0). Sent chunked (SD-hidden, SD-trash) |
 | `/api/files/model` | GET | one model's details; `name=`, optional `estimate=1` for the resin estimate |
 | `/api/files/model/metadata` | POST | update model metadata (`model.json`) |
 | `/api/files/model/preview` | GET/POST | fetch / store the cached preview PNG; `name=`, `type=05|1`. While printing, the **active** model's preview is served from a RAM snapshot taken at print start (`type` ignored); other names, or a snapshot that did not fit in heap, answer `409` (0-19) |
 | `/api/files/layer` | GET | a single layer PNG (browser-side slicing/preview). `source=1` (what the dashboard always sends) makes `i` the file number; without it `i` is a PRINT layer and 0.10 mm maps it to every other file |
-| `/api/files/delete` | POST | delete an SD item; `name=` |
+| `/api/files/delete` | POST | move an SD item to the trash; `name=`. Models, archives and the `hidden` entries with reason `no-layer1` / `not-model`; the printer's own files answer `400`. One rename (`/.tm_trash_<k>_<name>`), so it is instant and answers `{"deleted":true,"trash":true}`; on a full card a folder rename can fail (SdFat needs a free cluster), and the folder is then deleted for good as a deferred `sdJob` `delete`: `{"queued":true,"trash":false}` (SD-trash; before: a deferred `sdJob` `delete`) |
+| `/api/trash/restore` | POST | `id=<trash id>` - put it back under its own name; `409` when that name is on the card again |
+| `/api/trash/empty` | POST | delete the trash for good. Queued like an import: answers `{"queued":true}` (or `false` when empty) and runs as `sdJob` `empty` (`state` "Emptying trash"), `sdJobDone`/`sdJobTotal` count the files of the item being deleted |
 | `/upload` | POST | multipart model upload (`.sl1`/`.zip`); fields: `file`, `action=replace|rename` on a 409 name conflict, `source`, optional Connect credits fields |
 | `/api/files/local` | POST | the same upload path with the OctoPrint shape - PrusaSlicer "Send to printer" |
 

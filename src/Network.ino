@@ -875,6 +875,7 @@ void handleUpdateFinish() {
 
 String printerStateText() {
   if (sdJobKind == "delete") return "Deleting model";
+  if (sdJobKind == "empty") return "Emptying trash";
   // „Unpacking", ne „Importing" (V sprendimas, SD-prog p.3): importas gali reiksti bet ka,
   // o ispakavimas pasako, kas is tikruju vyksta - ir sutampa su printerio ekranu, kuris
   // visa laika rase „Unpacking layers".
@@ -1152,6 +1153,62 @@ bool rootEntryManaged(const String &name, bool isDir) {
   return lower.endsWith(".sl1") || lower.endsWith(".zip");
 }
 
+// ---- SD-trash: delete = move to a trash entry in the root ------------------------
+// Deleting a model used to remove its hundreds of layer files one by one - long
+// enough to need a progress bar. Now it is one rename into "/.tm_trash_<k>_<name>"
+// (instant), which also makes it undoable. The list already ignores everything
+// that starts with ".tm_", so the trash needs no folder of its own. <k> (1..99)
+// keeps two deletes of the same name apart. Emptying the trash is the real,
+// long delete - an SD job (sdJobRun), started from the dashboard.
+#define SD_TRASH_PREFIX ".tm_trash_"
+
+bool sdTrashEntryName(const String &name) {
+  return name.startsWith(SD_TRASH_PREFIX) && name.length() <= 120 &&
+         name.indexOf('/') < 0 && name.indexOf('\\') < 0;
+}
+
+// "" when the entry name carries no original name.
+String sdTrashOriginal(const String &entry) {
+  int us = entry.indexOf('_', strlen(SD_TRASH_PREFIX));
+  return us < 0 ? String("") : entry.substring(us + 1);
+}
+
+bool sdMoveToTrash(const String &name) {
+  for (int k = 1; k < 100; k++) {
+    String target = String("/" SD_TRASH_PREFIX) + String(k) + "_" + name;
+    if (SD.exists(target.c_str())) continue;
+    return SD.rename(("/" + name).c_str(), target.c_str());
+  }
+  return false;
+}
+
+// ---- SD-hidden: why a root entry is not in the model list -------------------------
+// Things the printer itself keeps in the root. Never offered for deletion.
+bool printerOwnedRootEntry(const String &name) {
+  if (name.startsWith(".tm_")) return true;
+  static const char *const owned[] = {
+    "resin", "lib", "bootanim", "links.json", "tinymaker-resume.txt", "tinymaker-backup.json"
+  };
+  for (const char *o : owned) if (name.equalsIgnoreCase(o)) return true;
+  return false;
+}
+
+// "" = listed as a model/archive. "trash" has its own list and is not "hidden".
+// "no-layer1" and "not-model" are foreign - the dashboard may move them to the trash.
+const char *rootEntryHiddenReason(const String &name, bool isDir) {
+  if (sdTrashEntryName(name)) return "trash";
+  if (rootEntryManaged(name, isDir)) return "";
+  if (printerOwnedRootEntry(name)) return "printer";
+  // Windows/macOS keep these on any card they touch and recreate them - not offered.
+  if (name.equalsIgnoreCase("System Volume Information") || name.startsWith(".")) return "system";
+  if (!safeRootName(name)) return "bad-name";   // cannot be addressed by the API
+  return isDir ? "no-layer1" : "not-model";
+}
+
+bool hiddenReasonDeletable(const char *why) {
+  return !strcmp(why, "no-layer1") || !strcmp(why, "not-model");
+}
+
 bool validPrintableModel(const String &name) {
   if (!safeRootName(name)) return false;
   File entry = SD.open(("/" + name).c_str());
@@ -1202,26 +1259,74 @@ void handleApiFiles() {
   bool first = true;
   int shown = 0;
   int skipped = 0;
+  // SD-hidden / SD-trash: what is left out, and why, goes out in two short side
+  // lists. They are diagnostics, not a second model list - capped, and given their
+  // own small buffers so they can never push the model rows over the reservation.
+  String hiddenOut, trashOut;
+  hiddenOut.reserve(1600);
+  trashOut.reserve(2400);
+  int hiddenListed = 0, trashCount = 0, trashListed = 0;
+  uint64_t trashBytes = 0;
   while (true) {
     File entry = dir.openNextFile();
     if (!entry) break;
 
-    char rawName[101];
+    // Trash entries are up to 120 chars (prefix + a 100-char name); a shorter
+    // buffer would cut the name a restore needs.
+    char rawName[128];
     entry.getName(rawName, sizeof(rawName));
     String name = String(rawName);
     bool isDir = entry.isDirectory();
     uint64_t bytes = isDir ? 0 : (uint64_t)entry.size();
     entry.close();
 
-    if (!rootEntryManaged(name, isDir)) {
-      skipped++;
+    const char *why = rootEntryHiddenReason(name, isDir);
+    if (!strcmp(why, "trash")) {
+      trashCount++;
+      String orig = sdTrashOriginal(name);
+      if (isDir && trashListed < 8) {
+        // Folder size rides on model.json, as in the model rows; foreign folders
+        // have none and count as 0. Read only for the listed entries - a 4 KB read
+        // per trash folder, with the 15 KB list held, is not worth an exact total:
+        // past 8 the total is a lower bound.
+        String meta;
+        double fb = 0;
+        if (readModelMetadataJson(name, meta) && readJsonNumberField(meta, "folder_bytes", fb))
+          bytes = (uint64_t)fb;
+      }
+      trashBytes += bytes;
+      if (trashListed < 8 && orig.length() > 0) {
+        if (trashListed) trashOut += ",";
+        trashOut += "{\"id\":\"";
+        trashOut += jsonEscape(name);
+        trashOut += "\",\"name\":\"";
+        trashOut += jsonEscape(orig);
+        trashOut += "\",\"dir\":";
+        trashOut += isDir ? "true" : "false";
+        trashOut += ",\"bytes\":\"";
+        trashOut += uint64Json(bytes);
+        trashOut += "\"}";
+        trashListed++;
+      }
       continue;
     }
     // Long model names (up to 100 chars) make a row far bigger than the
     // ~210 B average, so cap on the buffer too - a String that outgrows
     // its reservation fails its append SILENTLY on a fragmented heap.
-    if (shown >= 64 || out.length() > 14000) {
+    if (why[0] == 0 && (shown >= 64 || out.length() > 14000)) why = "list-full";
+    if (why[0] != 0) {
       skipped++;
+      if (hiddenListed < 8) {
+        if (hiddenListed) hiddenOut += ",";
+        hiddenOut += "{\"name\":\"";
+        hiddenOut += jsonEscape(name);
+        hiddenOut += "\",\"dir\":";
+        hiddenOut += isDir ? "true" : "false";
+        hiddenOut += ",\"reason\":\"";
+        hiddenOut += why;
+        hiddenOut += "\"}";
+        hiddenListed++;
+      }
       continue;
     }
 
@@ -1289,8 +1394,25 @@ void handleApiFiles() {
 
   out += "],\"hiddenCount\":";
   out += String(skipped);
-  out += "}";
-  server.send(200, "application/json", out);
+  out += ",\"hidden\":[";
+  // Sent in chunks: appending the side lists to `out` would outgrow its 15 KB
+  // reservation, and a failed append is silent (see the reserve above).
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "application/json", "");
+  server.sendContent(out);
+  out = String();   // free the big buffer before the tail is built
+  // An EMPTY chunk is the end-of-body marker in WebServer (core 2.0.14): sending
+  // an empty list would cut the JSON right there (auditor find, 12-10).
+  if (hiddenOut.length()) server.sendContent(hiddenOut);
+  String mid = "],\"trashCount\":";
+  mid += String(trashCount);
+  mid += ",\"trashBytes\":\"";
+  mid += uint64Json(trashBytes);
+  mid += "\",\"trash\":[";
+  server.sendContent(mid);
+  if (trashOut.length()) server.sendContent(trashOut);
+  server.sendContent("]}");
+  server.sendContent("");   // end of the chunked body
 }
 
 void handleApiFileModel() {
@@ -1442,32 +1564,109 @@ bool deleteSdItem(const String &requestedName, String &error) {
     return false;
   }
   bool isDir = entry.isDirectory();
+  // SdFat also opens a file by its 8.3 short name (TINYMA~1.TXT), which would slip
+  // a printer file past the name checks below - they must see the real name.
+  char realName[128];
+  bool named = entry.getName(realName, sizeof(realName));
   entry.close();
+  if (!named || !name.equalsIgnoreCase(realName)) {
+    error = "sd item not found";
+    return false;
+  }
 
-  if (!rootEntryManaged(name, isDir)) {
+  // Models and archives, plus foreign entries from the "hidden" list (SD-hidden /
+  // #105). The printer's own files are never offered.
+  const char *why = rootEntryHiddenReason(name, isDir);
+  if (why[0] != 0 && !hiddenReasonDeletable(why)) {
     error = "unsupported sd item";
     return false;
   }
 
-  bool ok;
-  if (isDir) {
-    // Deferred (1-32): a folder delete takes tens of seconds and used to run
-    // right here, inside the handler - freezing every other browser (the
-    // single-threaded server can't answer anyone mid-handler). Queue it for
-    // the idle loop instead (sdJobRun): the handler answers now, the
-    // dashboards follow the job via /api/status sdJob fields.
-    sdJobName = name;
-    sdJobKind = "delete";   // set last - this flips printerBusy() on
-    return true;
-  } else {
-    ok = SD.remove(path.c_str());   // archives are single files - near-instant
-  }
-  if (!ok) {
+  // SD-trash: one rename, so it no longer needs a deferred job - the real
+  // delete happens when the trash is emptied.
+  if (sdMoveToTrash(name)) return true;
+  // SdFat renames a folder by creating the new entry first, which needs a free
+  // cluster - on a full card, exactly when people delete to make room, it fails.
+  // Then delete for good, as before the trash: a file at once, a folder as the
+  // deferred job (it takes tens of seconds; see sdJobRun).
+  if (!isDir) {
+    if (SD.remove(path.c_str())) { error = "no-trash"; return true; }   // see the handler
     error = "delete failed";
     return false;
   }
-
+  sdJobName = name;
+  sdJobKind = "delete";   // set last - this flips printerBusy() on
   return true;
+}
+
+// POST /api/trash/restore?id=<trash entry> - puts a deleted item back under its
+// own name. Refused when that name is taken again (a new upload of the same model).
+void handleApiTrashRestore() {
+  if (rejectIfWebControlOff()) return;
+  if (rejectIfResumePending()) return;   // the SD stays as the resume prompt left it
+  if (rejectIfBusy()) return;
+  if (!sdCardReady()) {
+    sendApiError(503, "sd card unavailable");
+    return;
+  }
+  String id = server.arg("id");
+  String orig = sdTrashOriginal(id);
+  if (!sdTrashEntryName(id) || !safeRootName(orig) || !SD.exists(("/" + id).c_str())) {
+    sendApiError(404, "not in the trash");
+    return;
+  }
+  if (SD.exists(("/" + orig).c_str())) {
+    sendApiError(409, "an item with this name is on the card");
+    return;
+  }
+  if (!SD.rename(("/" + id).c_str(), ("/" + orig).c_str())) {
+    sendApiError(500, "restore failed");
+    return;
+  }
+  sdRev++;
+  sendApiOk("\"restored\":true");
+}
+
+// The skip-th trash entry in the root (false = no more). Skip lets the empty job
+// step over an entry it could not delete instead of retrying it forever.
+bool sdTrashNth(int skip, String &name, bool &isDir) {
+  File dir = SD.open("/");
+  if (!dir) return false;
+  bool found = false;
+  while (!found) {
+    File entry = dir.openNextFile();
+    if (!entry) break;
+    char n[128];
+    entry.getName(n, sizeof(n));
+    isDir = entry.isDirectory();
+    entry.close();
+    name = String(n);
+    if (sdTrashEntryName(name) && skip-- == 0) found = true;
+  }
+  dir.close();
+  return found;
+}
+
+// POST /api/trash/empty - the real, long delete. Queued for the idle loop like
+// the old folder delete (sdJobRun), so this handler answers at once and every
+// dashboard follows the job through the /api/status sdJob fields.
+void handleApiTrashEmpty() {
+  if (rejectIfWebControlOff()) return;
+  if (rejectIfResumePending()) return;   // its progress screen would cover the prompt
+  if (rejectIfBusy()) return;
+  if (!sdCardReady()) {
+    sendApiError(503, "sd card unavailable");
+    return;
+  }
+  String first;
+  bool firstIsDir = false;
+  if (!sdTrashNth(0, first, firstIsDir)) {
+    sendApiOk("\"queued\":false");
+    return;
+  }
+  sdJobName = "trash";
+  sdJobKind = "empty";   // set last - this flips printerBusy() on
+  sendApiOk("\"queued\":true");
 }
 
 // GET /api/files/layer?name=X&i=N - one sliced-layer PNG straight from SD.
@@ -1536,12 +1735,13 @@ void handleApiFileDelete() {
   }
 
   if (sdJobKind == "delete") {
-    // Folder queued for the idle loop - the dashboard tracks it via status.
-    sendApiOk("\"queued\":true");
+    // Full card: no trash, a permanent delete queued for the idle loop.
+    sendApiOk("\"queued\":true,\"trash\":false");
     return;
   }
-  sdRev++;  // 0-28 (single-file path completed synchronously above)
-  sendApiOk("\"deleted\":true");
+  sdRev++;  // 0-28: every dashboard refreshes its list
+  // A file deleted for good (full card) must not be announced as restorable.
+  sendApiOk(error == "no-trash" ? "\"deleted\":true,\"trash\":false" : "\"deleted\":true,\"trash\":true");
 }
 
 bool queueModelPrint(const String &requestedName, String &error) {
@@ -2816,10 +3016,11 @@ void handleApiStatus() {
   // lacks it as a truncated/garbled body. Status and the boot-anim list were
   // the two JSON answers built without it.
   String out = "{\"ok\":true,";
-  out.reserve(2368);   // 153 appends, polled mid-print; a failed one is silent
+  out.reserve(2560);   // 153 appends, polled mid-print; a failed one is silent
                        // Ismatuota 08-18: blogiausias realus atsakymas (100 simboliu
                        // modelio vardas) ~1,8 KB, tad su atsarga - vienas augimas
                        // reikstu realloc'a kas apklausa, o heap fragmentuojasi.
+                       // SD-last prideda dar viena modelio varda (iki ~160 B).
                        // Perteklius atlaisvinamas iskart po issiuntimo.
   out += "\"firmwareVersion\":\"";
 #ifdef FIRMWARE_VERSION
@@ -2962,6 +3163,19 @@ void handleApiStatus() {
   out += String(totalPrintSecs);
   out += ",\"printsOk\":";           // 1.0.0 K8: finished real prints
   out += String(printsOkCount);
+  // SD-last: which model printed last and how it ended (null = none on record).
+  out += ",\"lastPrint\":";
+  if (lastPrintResult != LP_NONE && lastPrintName.length() > 0) {
+    out += "{\"name\":\"";
+    out += jsonEscape(lastPrintName);
+    out += "\",\"result\":\"";
+    out += lastPrintResultName(lastPrintResult);
+    out += "\",\"at\":";
+    out += lastPrintEpoch;
+    out += "}";
+  } else {
+    out += "null";
+  }
   out += ",\"thanksSeen\":";
   out += thanksSeen ? "true" : "false";
   out += ",\"lifetimePrintTime\":\"";
@@ -5620,6 +5834,8 @@ void network_setup() {
   server.on("/api/files/layer", HTTP_GET, handleApiFileLayer);
   server.on("/api/live/slices", HTTP_GET, handleApiLiveSlices);   // P-live 3D stack
   server.on("/api/files/delete", HTTP_POST, handleApiFileDelete);
+  server.on("/api/trash/restore", HTTP_POST, handleApiTrashRestore);
+  server.on("/api/trash/empty", HTTP_POST, handleApiTrashEmpty);
   server.on("/api/config", HTTP_GET, handleApiConfigGet);
   server.on("/api/config", HTTP_POST, handleApiConfigSave);
   server.on("/api/config/defaults", HTTP_POST, handleApiConfigDefaults);
@@ -5800,10 +6016,28 @@ void sdJobRun() {
   uiWakeScreen();   // web-started work must be visible on the printer
   sdJobRunning = true;
   sdJobDone = sdJobTotal = 0;   // SD-prog: a fresh job starts with no count yet
-  if (sdJobKind == "delete") {
+  if (sdJobKind == "empty") {
+    // SD-trash: the real delete, one trash entry at a time. The root is scanned
+    // afresh for each - removing entries while walking it would skip some. The
+    // bar counts the files of the entry being deleted - the same screen the
+    // printer-menu delete shows (without it the LCD looks frozen).
+    // An entry that will not go (a read-only file, a tree deeper than sdDeleteTree
+    // goes) is stepped over, not retried: it must not keep the rest in the trash.
+    String name;
+    bool isDir = false;
+    int removed = 0, failed = 0;
+    while (removed + failed < 200 && sdTrashNth(failed, name, isDir)) {
+      String path = "/" + name;
+      netProgressStart("Emptying trash:", sdTrashOriginal(name).c_str());
+      bool ok = isDir ? deleteModelFolder(path.c_str(), true) : SD.remove(path.c_str());
+      if (ok) removed++; else failed++;
+      sdJobService();
+    }
+    if (removed || failed) sdRev++;  // 0-28 (a half-deleted entry changed too)
+    DBG("SD job empty trash: %d removed, %d left\n", removed, failed);
+  } else if (sdJobKind == "delete") {
+    // Full-card fallback of /api/files/delete (see deleteSdItem).
     String path = "/" + sdJobName;
-    // Same screen the printer-menu delete shows - without it the LCD looked
-    // frozen to anyone at the printer (delete blocks the UI by design).
     netProgressStart("Deleting:", sdJobName.c_str());
     bool ok = deleteModelFolder(path.c_str(), true);
     if (ok) sdRev++;  // 0-28
