@@ -98,6 +98,10 @@ Upload answers only after the on-printer unpack finishes (minutes for big
 models); a name conflict returns `409` with a `conflict` body and the client
 retries with `action`.
 
+A layer PNG may be cached for a day by its URL. A model can be replaced under the
+same name, so add something that changes with the upload - the dashboard sends
+`&v=<importSeq>` from `/api/files`.
+
 ## Print control
 
 | Endpoint | Method | Purpose |
