@@ -1173,13 +1173,35 @@ String sdTrashOriginal(const String &entry) {
   return us < 0 ? String("") : entry.substring(us + 1);
 }
 
-bool sdMoveToTrash(const String &name) {
-  for (int k = 1; k < 100; k++) {
-    String target = String("/" SD_TRASH_PREFIX) + String(k) + "_" + name;
-    if (SD.exists(target.c_str())) continue;
-    return SD.rename(("/" + name).c_str(), target.c_str());
+// Rename within the root. SdFat makes the new entry first and, for a folder, then
+// asks for a free cluster; when that fails it leaves the new entry behind as an
+// empty file - a trash item that "restores" to nothing, or a file that blocks the
+// name for good. That leftover is removed here. `full` = the card has no free
+// cluster and nothing else went wrong: the only failure after which deleting for
+// good is safe. After a later one (a card error) both names may point at the same
+// data, so the caller must not touch either.
+bool sdRootRename(const String &from, const String &to, bool &full) {
+  full = false;
+  if (SD.rename(("/" + from).c_str(), ("/" + to).c_str())) return true;
+  File left = SD.open(("/" + to).c_str());
+  if (left) {
+    bool leftover = !left.isDirectory() && left.size() == 0;
+    left.close();
+    if (!leftover || !SD.remove(("/" + to).c_str())) return false;
   }
+  uint64_t total = 0, freeB = 0;
+  full = sdCardUsage(total, freeB) && freeB == 0;
   return false;
+}
+
+bool sdMoveToTrash(const String &name, bool &full) {
+  full = false;
+  for (int k = 1; k < 100; k++) {
+    String target = String(SD_TRASH_PREFIX) + String(k) + "_" + name;
+    if (SD.exists(("/" + target).c_str())) continue;
+    return sdRootRename(name, target, full);
+  }
+  return false;   // 99 copies of one name: empty the trash first
 }
 
 // ---- SD-hidden: why a root entry is not in the model list -------------------------
@@ -1584,11 +1606,26 @@ bool deleteSdItem(const String &requestedName, String &error) {
 
   // SD-trash: one rename, so it no longer needs a deferred job - the real
   // delete happens when the trash is emptied.
-  if (sdMoveToTrash(name)) return true;
-  // SdFat renames a folder by creating the new entry first, which needs a free
-  // cluster - on a full card, exactly when people delete to make room, it fails.
-  // Then delete for good, as before the trash: a file at once, a folder as the
-  // deferred job (it takes tens of seconds; see sdJobRun).
+  bool full = false;
+  if (sdMoveToTrash(name, full)) {
+    // The printer may be standing on this model's screens with Start under OK, and
+    // Start does not look at the card again: it would "print" missing layers, a
+    // full run of black masks. The old delete job ended on the idle screen too.
+    if (screen == 11 || screen == 111 || (screen >= 113 && screen <= 116)) {
+      startFromResin = false;
+      resinWarnAccepted = false;
+      refillAsked = false;
+      restoreIdleScreen();
+    }
+    return true;
+  }
+  if (!full) {
+    error = "delete failed";
+    return false;
+  }
+  // No room for the rename - exactly when people delete to make room. Then delete
+  // for good, as before the trash: a file at once, a folder as the deferred job
+  // (it takes tens of seconds; see sdJobRun).
   if (!isDir) {
     if (SD.remove(path.c_str())) { error = "no-trash"; return true; }   // see the handler
     error = "delete failed";
@@ -1619,8 +1656,9 @@ void handleApiTrashRestore() {
     sendApiError(409, "an item with this name is on the card");
     return;
   }
-  if (!SD.rename(("/" + id).c_str(), ("/" + orig).c_str())) {
-    sendApiError(500, "restore failed");
+  bool full = false;
+  if (!sdRootRename(id, orig, full)) {
+    sendApiError(500, full ? "the card is full - free some space first" : "restore failed");
     return;
   }
   sdRev++;
@@ -6050,7 +6088,7 @@ void sdJobRun() {
     String path = "/" + sdJobName;
     netProgressStart("Deleting:", sdJobName.c_str());
     bool ok = deleteModelFolder(path.c_str(), true);
-    if (ok) sdRev++;  // 0-28
+    sdRev++;  // 0-28 - a half-deleted folder changed the card too
     DBG("SD job delete %s: %s\n", sdJobName.c_str(), ok ? "ok" : "FAILED");
   } else if (sdJobKind == "import") {
     ModelImportResult result;

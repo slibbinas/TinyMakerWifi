@@ -1444,9 +1444,10 @@ const updateSdUsage=d=>{
 const HIDDEN_WHY={'no-layer1':'folder without layer 1.png - not a printable model','not-model':'not a model file',
   'printer':"the printer's own file",'system':'kept by Windows or macOS','list-full':'a model past the 64 the list can show','bad-name':'a name the printer cannot handle'};
 const sdExtraToggle=k=>{sdExtraOpen=sdExtraOpen===k?'':k;sdExtraRender();};
+let sdExtraLocked=false;   // su kokiu uzraktu nupiestas (zr. syncActionLocks)
 const sdExtraRender=()=>{
   if(!sdExtraOpen){show('sdExtra',false);return;}
-  const locked=uiBusy()||(statusData&&statusData.webControl===false);
+  const locked=sdExtraLocked=uiBusy()||!!(statusData&&statusData.webControl===false);
   const dis=locked?' disabled':'';
   let h='';
   if(sdExtraOpen==='hidden'){
@@ -6373,8 +6374,12 @@ const renderSdJob=s=>{
       // one-shot closure - the job just finished
       if(sdJobLast==='empty'){
         sdJobQuietUntil=0;
-        msg('Trash emptied');
-        loadFiles();
+        /* Printeris praneša tik kad darbas baigtas. Kas liko, sako sarasas: kai kuriu svetimu
+           failu jis istrinti negali (tik skaitomi, vardai su lietuviskomis raidemis). */
+        filesTrashN=-1;
+        loadFiles().then(()=>{
+          if(filesTrashN>0)msg(filesTrashN+' item'+(filesTrashN===1?'':'s')+' could not be deleted - remove with a card reader',true);
+          else msg('Trash emptied');});
       }else if(sdJobLast==='delete'){
         sdJobQuietUntil=0;   // darbas baigtas - tyla nebereikalinga
         msg('Deleted '+shortName(sdJobLastName));
@@ -6780,6 +6785,7 @@ const syncActionLocks=()=>{
   if(window.slicerStep)slicerStep();
   const s=statusData; if(!s)return;
   const wc=s.webControl!==false, busy=uiBusy();
+  if(sdExtraOpen&&sdExtraLocked!==(busy||!wc))sdExtraRender();   // Restore, Delete, Empty trash
   printFoldUI(!!(s.busy&&!(s.sdJob||'')));
   const set=(id,off)=>{const e=$(id);if(e)e.disabled=off;};
   const noResin=s.resinSet===false;   // 08-17: be dervos printeris atmeta su 409

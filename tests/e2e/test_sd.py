@@ -202,8 +202,28 @@ def test_siuksliadezes_istustinimas(namai):
     p.answer('Empty trash')
     p.wait(1500)
     p.shot('Tuštinama')
-    p.until("filesTrashN===0", timeout=30000)
+    p.until("document.getElementById('statusMsg').textContent.includes('Trash emptied')", timeout=30000)
+    assert p.js("filesTrashN") == 0
     assert name not in rows(p)
+
+
+@pytest.mark.stendas('empties the trash on the SD card')
+def test_siuksliadezeje_liko(namai):
+    """Ko printeris neįstengia ištrinti, lieka šiukšliadėžėje, ir pultas tai pasako, o ne „Trash emptied“."""
+    p = namai
+    name = rows(p)[0]
+    p.js("window.DEMO_STUCK=1")          # EXCEPTION: a file SdFat cannot delete cannot be clicked into being
+    p.hover(ROW % name)
+    p.click(ROW % name + ' button.delete')
+    p.question()
+    p.answer('Delete')
+    p.until("filesTrashN===1", timeout=10000)
+    p.click('#sdCountsText a:last-child')
+    p.click('#sdExtra .sdxEmpty')
+    p.question()
+    p.answer('Empty trash')
+    p.until("document.getElementById('statusMsg').textContent.includes('1 item could not be deleted')", timeout=30000)
+    assert 'Trash: 1' in p.text('sdCountsText')
 
 
 def test_paslepti_irasai(namai):

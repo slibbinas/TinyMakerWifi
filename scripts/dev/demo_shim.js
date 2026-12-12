@@ -175,7 +175,10 @@ var DEL_COUNT_MS=4000, DEL_TAIL_MS=1500;
 function delStatus(s){
   if(!del)return;
   var el=Date.now()-del.startMs;
-  if(el>DEL_COUNT_MS+DEL_TAIL_MS){TRASH={};del=null;STATUS.sdRev++;return;}
+  if(el>DEL_COUNT_MS+DEL_TAIL_MS){
+    // DEMO_STUCK: an item the printer cannot delete (read-only, a name SdFat cannot spell)
+    if(!window.DEMO_STUCK)TRASH={};
+    del=null;STATUS.sdRev++;return;}
   s.sdJob='empty';s.sdJobName='trash';s.sdJobTotal=del.total;
   s.sdJobDone=Math.min(del.total,Math.floor(del.total*el/DEL_COUNT_MS));
   s.sdText='Busy';}
