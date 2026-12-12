@@ -20,6 +20,46 @@ def test_sarasas_rodo_modelius(namai):
     assert set(names) <= set(p.js("filesItems.map(i=>i.name)"))
 
 
+@pytest.mark.stendas('writes a model to the SD card')
+def test_tas_pats_vardas_kitas_modelis(namai, modeliai, tmp_path):
+    """Tuo pačiu vardu įkėlus kitą modelį peržiūra rodo tik naująjį: sluoksnių prašoma
+    nauju adresu (kitaip naršyklė paduotų senus), o pulto atmintyje senų pjūvių nelieka."""
+    p = namai
+    from modeliai import sl1
+    # The same number of layers, another shape: the 3D mesh used to be kept by name
+    # and layer count alone, so only an equal count catches the old one being drawn.
+    antras = sl1(tmp_path / 'bandymas.sl1', spindulys=20)
+    # EXCEPTION: which URLs the browser is asked for cannot be read off the screen.
+    p.js("""(()=>{window.__layers=[];const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+      Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,get:d.get,set(v){
+        if(String(v).startsWith('/api/files/layer'))__layers.push(String(v));d.set.call(this,v);}});return 0})()""")
+    versijos, plociai = [], []
+    for failas in (modeliai['sl1'], antras):
+        p.js("__layers.length=0")
+        # EXCEPTION: the OS file dialog cannot be driven (see test_ikelimas).
+        p.page.set_input_files('#uploadFile', str(failas))
+        p.until("document.getElementById('uploadHint').textContent.includes('complete')&&!uploadBusy", timeout=40000)
+        if not versijos:            # the second time the open preview must reload by itself
+            p.until("filesItems.some(i=>i.name==='bandymas')")
+            p.click(ROW % 'bandymas')
+        p.until("slicesCache.name==='bandymas'&&slicesCache.slices.length===20"
+                "&&slicesCache.ver===modelStamp('bandymas')&&!previewLoadingName", timeout=90000)
+        v = set(p.js("__layers.filter(u=>u.includes('name=bandymas')).map(u=>(u.match(/[?&]v=([^&]+)/)||[])[1]||'')"))
+        assert len(v) == 1 and '' not in v, v
+        versijos.append(v.pop())
+        # EXCEPTION: the width of the drawn mesh, in cells - a picture would not say whose it is.
+        plociai.append(p.js("(()=>{const v=smMesh().verts;let a=1e9,b=-1e9;"
+                            "for(let i=0;i<v.length;i+=3){a=Math.min(a,v[i]);b=Math.max(b,v[i]);}return b-a})()"))
+    p.shot('Antras modelis tuo pačiu vardu')
+    assert versijos[0] != versijos[1]
+    assert plociai[1] < 0.7 * plociai[0], plociai
+    # The same upload keeps its address after the list is read again, so the
+    # browser cache still saves the printer from sending the layers twice.
+    p.js("loadFiles()")
+    p.wait(800)
+    assert p.js("modelStamp('bandymas')") == versijos[1]
+
+
 def test_vietos_juosta(namai):
     """Po sąrašu rodoma kortelės užimtumo eilutė ir juosta."""
     p = namai

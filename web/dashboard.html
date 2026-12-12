@@ -1632,7 +1632,7 @@ const rowIcon=name=>{
    sarasas butu likes visai be piktogramu (auditas 08-16). Piesiam i maza drobe - pjuviai
    atmintyje, tad tai pigu - ir tik jei piktogramos dar nera. */
 const rowIconNeeded=name=>!(!name||rowIcon(name))&&
-  !(!slicesCache.slices.length||slicesCache.name!==name||slicesCache.mode==='live');
+  !(!slicesCache.slices.length||!slicesMine(name)||slicesCache.mode==='live');
 const ensureRowIcon=name=>{
   if(!rowIconNeeded(name))return;
   try{
@@ -2773,6 +2773,8 @@ const applyStatus=s=>{
     // 3D print progress: reuses slices prefetched before the start (or by an
     // earlier Preview 3D) - zero printer traffic while printing. A page
     // refresh restores them from localStorage.
+    if(busyPrint&&s.model&&slicesCache.ver&&slicesCache.name===s.model&&slicesCache.ver!==modelStamp(s.model))
+      slicesCache={name:'',mode:'',slices:[],gw:80,gh:60,modelH:0,layers:0};
     if(busyPrint&&s.model&&(slicesCache.name!==s.model||!slicesCache.slices.length))restoreSlicesFromStorage(s.model);
     // P-live: a new print restarts the printer's stack from 0 - drop a stale
     // live cache so the kickoff below refetches from scratch.
@@ -3453,7 +3455,7 @@ const renderFiles=()=>{
                    /* Not from a printing printer: every row asked, got "busy", and each ask was served
                       from inside the print loop (V 09-10). The busy -> idle refresh brings them back. */
                    :((icoMissing.has(it.name)||(statusData&&statusData.busy))?FICO_MODEL
-                     :'<img class="fico ficoImg" draggable="false" alt="" data-ico="'+esc(it.name)+'" onerror="icoFallback(this)" src="/api/files/model/preview?name='+enc(it.name)+'&type=ico">')):FICO_ZIP)+
+                     :'<img class="fico ficoImg" draggable="false" alt="" data-ico="'+esc(it.name)+'" onerror="icoFallback(this)" src="/api/files/model/preview?name='+enc(it.name)+'&type=ico&v='+modelStamp(it.name)+'">')):FICO_ZIP)+
       '<div class="ftext"><div class="nm"><strong title="'+esc(it.name)+'">'+esc(it.name)+'</strong></div>'+
       /* Datos eilute - VISADA, net tuscia: senas modelis be laiko ir dydzio kitaip gautu ~9 px
          zemesne eilute, o `sdFitRows` zingsni ima is dvieju virsutiniu eiluciu. */
@@ -3529,7 +3531,40 @@ const renderFiles=()=>{
 // reloaded mid-print used to show an empty card (nothing cached in a fresh tab,
 // and no SD reads allowed), which read as "the models are gone" (user finding).
 const FILES_LS='tmFilesCache';
-const saveFilesCache=()=>{try{localStorage.setItem(FILES_LS,JSON.stringify({items:filesItems,hidden:filesHidden}));}catch(e){}};
+/* Vardas nera modelis: istrynus ir ikelus kita faila TUO PACIU vardu, narsykle toliau
+   naudojo senuosius. Sluoksnius ji laiko para pagal adresa (vardas + numeris), tad i
+   perziura pakliudavo dalis senu, dalis nauju - dvieju modeliu misinys (atsiliepimas
+   nr. 27). `importSeq` - printerio ikelimo skaitliukas: naujas ikelimas = naujas adresas,
+   o to paties modelio sluoksniai lieka kese. Tas pats numeris keliauja ir su pjuviais
+   (`slicesCache.ver`), ir i is ju sulipdyto 3D rakta. Be jo (ranka i kortele ikopijuotas
+   modelis) keso uztenka iki puslapio perkrovimo. */
+const PAGE_STAMP=Date.now().toString(36);
+const modelStamp=name=>{
+  let l=filesItems;   // puslapiui kylant saraso dar nera - imam praeita, loadFiles patikrins
+  if(!l.length)try{l=(JSON.parse(localStorage.getItem(FILES_LS)||'null')||{}).items||[];}catch(e){}
+  const it=l.find(i=>i.name===name);
+  return it&&it.importSeq?String(it.importSeq):PAGE_STAMP;
+};
+// Ar atmintyje - butent sio modelio pjuviai. Vien vardo tikrinti negalima (zr. auksciau).
+const slicesMine=name=>slicesCache.name===name&&(!slicesCache.ver||slicesCache.ver===modelStamp(name));
+const forgetReplaced=()=>{
+  try{
+    // Piktogramos ir F5 kopija - localStorage, bendra visiems langams: lyginam su praeitu sarasu.
+    const old=(JSON.parse(localStorage.getItem(FILES_LS)||'null')||{}).items||[];
+    const now={}; filesItems.forEach(i=>{now[i.name]=i.importSeq||0;});
+    old.forEach(i=>{
+      if(i.type!=='model'||now[i.name]===(i.importSeq||0))return;
+      icoDrop(i.name); localStorage.removeItem(ICO_UP+i.name); icoMissing.delete(i.name);
+      if((JSON.parse(localStorage.getItem('tmSlices')||'null')||{}).name===i.name)localStorage.removeItem('tmSlices');
+    });
+  }catch(e){}
+  // Atverta perziura - kiekvieno lango sava: pakeistas modelis kaip tik ekrane, perkraunam.
+  const n=dashPreviewName;
+  if(!n||!dashPreviewVer||modelStamp(n)===dashPreviewVer||!filesItems.some(i=>i.name===n))return;
+  // Numeri pazymi pats dashPreview: jei jis dabar negales krauti, bandys kitas saraso nuskaitymas.
+  setTimeout(()=>{if(dashPreviewName===n&&!window.slicerOwnsPreview)dashPreview(enc(n),{scroll:false,silent:true});},400);
+};
+const saveFilesCache=()=>{forgetReplaced();try{localStorage.setItem(FILES_LS,JSON.stringify({items:filesItems,hidden:filesHidden}));}catch(e){}};
 const restoreFilesCache=()=>{
   try{const c=JSON.parse(localStorage.getItem(FILES_LS)||'null');
     if(c&&c.items&&c.items.length){filesItems=c.items;filesHidden=c.hidden||0;return true;}
@@ -3723,7 +3758,7 @@ const cacheIsDetail=()=>slicesCache.gw>=DET_GW;
    nesutapus kesas atmetamas (V radinys 2026-08-29, testas T-101).
    'live' paliekamas tycia: juo piesia spausdinimo progresas (temos perjungimas, lango
    didinimas), ir ji uzdraudus spaudinio vaizdas dingtu vidury darbo. */
-const slicesFit=name=>slicesCache.name===name&&slicesCache.slices.length>2&&
+const slicesFit=name=>slicesMine(name)&&slicesCache.slices.length>2&&
                       cacheIsDetail()===VIEW_DETAIL&&
                       (slicesCache.mode==='current'||slicesCache.mode==='live');
 const showDetailToggle=()=>{
@@ -3864,7 +3899,7 @@ let coarseCache={key:'',gw:0,gh:0,slices:[],modelH:0,layers:0};
 const coarseSlices=()=>{
   const sc=slicesCache;
   if(!cacheIsDetail())return sc;
-  const N=sc.slices.length, key=sc.name+':'+sc.gw+'x'+sc.gh+':'+N;
+  const N=sc.slices.length, key=sc.name+':'+(sc.ver||'')+':'+sc.gw+'x'+sc.gh+':'+N;
   if(coarseCache.key===key)return coarseCache;
   const fx=Math.max(1,Math.round(sc.gw/80)), fz=Math.max(1,Math.round(N/36));
   const GW=Math.max(1,Math.round(sc.gw/fx)), GH=Math.max(1,Math.round(sc.gh/fx)), out=[];
@@ -4201,7 +4236,7 @@ function* smSurfaceNetsGen(fld,iso){
   return {verts:new Float32Array(vs),quads:new Int32Array(qs)};
 }
 function* smMeshGen(){
-  const key=slicesCache.name+':'+(slicesCache.mode||'')+':'+slicesCache.slices.length+
+  const key=slicesCache.name+':'+(slicesCache.ver||'')+':'+(slicesCache.mode||'')+':'+slicesCache.slices.length+
             ':'+slicesCache.gw+'x'+slicesCache.gh+(VIEW_RAW?':raw':'');
   if(SM.key!==key){
     /* Pusiau ir pusiau: laukas ir pavirsius kainuoja panasiai, tad procentai auga
@@ -4598,7 +4633,7 @@ const saveSlicesToPrinter=async name=>{
        Iki 09-06 sitas kelias detaliame rezime buvo mires, tad tai nekainavo nieko; dabar
        be sios eilutes i kortele galetu nukeliauti SVETIMO modelio siluetai, ir zmogus
        vidury spaudinio matytu ne savo vaiduokli (auditas 09-06). */
-    if(slicesCache.name!==name)return;
+    if(!slicesMine(name))return;
     /* Detalaus keso i kortele nesiunciam (08-13): gimtos raiskos failas yra iki ~2,25 MB
        (240 pjuviu po 320x240; senas komentaras sake 675 KB - tiek butu prie 72 pjuviu,
        bet `DET_N_MAX` yra 240). Printeris atiduoda ~110 KB/s, tad toks kesas butu letesnis
@@ -4663,7 +4698,7 @@ const loadSlicesFromPrinter=async(name,onProg)=>{
     if(!o||!o.slices.length)return false;
     // Failas turi atitikti pasirinkima - kitaip rodytume ne ta tanki.
     if((o.gw>=DET_GW)!==VIEW_DETAIL)return false;
-    slicesCache={name:name,mode:'current',slices:o.slices,gw:o.gw,gh:o.gh,
+    slicesCache={name:name,ver:modelStamp(name),mode:'current',slices:o.slices,gw:o.gw,gh:o.gh,
                  modelH:o.modelH,layers:o.layers};
     return true;
   }catch(e){return false;}
@@ -4677,15 +4712,16 @@ const saveSlicesToStorage=()=>{
        viduryje prarastum progreso vaizda. Progresui detalumo nereikia. */
     if(cacheIsDetail())return;
     const data=slicesCache.slices.map(s=>{let b='';for(let i=0;i<s.length;i++)b+=String.fromCharCode(s[i]);return btoa(b);});
-    localStorage.setItem('tmSlices',JSON.stringify({name:slicesCache.name,mode:slicesCache.mode,gw:slicesCache.gw,gh:slicesCache.gh,modelH:slicesCache.modelH,layers:slicesCache.layers,data:data}));
+    localStorage.setItem('tmSlices',JSON.stringify({name:slicesCache.name,ver:slicesCache.ver===PAGE_STAMP?'':slicesCache.ver,mode:slicesCache.mode,gw:slicesCache.gw,gh:slicesCache.gh,modelH:slicesCache.modelH,layers:slicesCache.layers,data:data}));
   }catch(e){}
 };
 const restoreSlicesFromStorage=name=>{
   try{
     const o=JSON.parse(localStorage.getItem('tmSlices')||'null');
     if(!o||o.name!==name||!o.data||!o.data.length)return false;
+    if(o.ver&&o.ver!==modelStamp(name))return false;   // tas pats vardas, kitas ikelimas
     const slices=o.data.map(b64=>{const b=atob(b64);const s=new Uint8Array(b.length);for(let i=0;i<b.length;i++)s[i]=b.charCodeAt(i);return s;});
-    slicesCache={name:o.name,mode:o.mode||'',slices:slices,gw:o.gw,gh:o.gh,modelH:o.modelH,layers:o.layers};
+    slicesCache={name:o.name,ver:o.ver||modelStamp(name),mode:o.mode||'',slices:slices,gw:o.gw,gh:o.gh,modelH:o.modelH,layers:o.layers};
     return true;
   }catch(e){return false;}
 };
@@ -4714,7 +4750,7 @@ const fetchLiveSlices=async(model,since)=>{
     const cells=d.gw*d.gh;
     if(since===0||slicesCache.name!==model||slicesCache.mode!=='live'||slicesCache.slices.length!==d.n){
       const slices=[];for(let k=0;k<d.n;k++)slices.push(new Uint8Array(cells));
-      slicesCache={name:model,mode:'live',slices:slices,gw:d.gw,gh:d.gh,modelH:d.modelH,layers:d.layers};
+      slicesCache={name:model,ver:modelStamp(model),mode:'live',slices:slices,gw:d.gw,gh:d.gh,modelH:d.modelH,layers:d.layers};
       liveHave=0;
     }
     for(let j=0;j<d.slices.length;j++){
@@ -4735,7 +4771,7 @@ const fetchSlices=async(name,layers,modelH,btn,mode)=>{
 const fetchSlicesInner=async(name,layers,modelH,btn,mode)=>{
   // Only one slice run at a time: a second run (another model opened, Start
   // pressed) supersedes this one - two loops in parallel starve the printer.
-  const mySeq=++fetchSlicesSeq;
+  const mySeq=++fetchSlicesSeq, ver=modelStamp(name);
   mode=mode||'current';
   const DET=VIEW_DETAIL;
   /* Detaliam vaizdui imam VISUS modelio sluoksnius, kiek ju telpa. Riba butina:
@@ -4757,7 +4793,7 @@ const fetchSlicesInner=async(name,layers,modelH,btn,mode)=>{
   for(let k=0;k<N;k++){
     if(mySeq!==fetchSlicesSeq)throw new Error('preview superseded');
     const li=N>1?1+Math.round(k*(layers-1)/(N-1))*srcStep:1;
-    let url='/api/files/layer?name='+enc(name)+'&i='+li;
+    let url='/api/files/layer?name='+enc(name)+'&i='+li+'&v='+ver;
     // source=1 = the files as sliced, no printer-side re-mapping: the picture is
     // the model, not the printer's plan for it.
     url+='&source=1';
@@ -4821,7 +4857,9 @@ const fetchSlicesInner=async(name,layers,modelH,btn,mode)=>{
   // plate area x model height. Coarse (36 samples, 80x60 grid) but instant -
   // the exact printer-side scan stays behind Calculate ml.
   const mlEst=N?(whiteSum/N)*40.8*30.6*modelH/1000:0;
-  slicesCache={name:name,mode:mode,slices:slices,gw:gw,gh:gh,modelH:modelH,layers:layers,mlEst:mlEst};
+  // Modelis pakeistas, kol krovem: pjuviu misinio nei rodom, nei irasom i kortele.
+  if(ver!==modelStamp(name))throw new Error('preview superseded');
+  slicesCache={name:name,ver:ver,mode:mode,slices:slices,gw:gw,gh:gh,modelH:modelH,layers:layers,mlEst:mlEst};
   saveSlicesToStorage();
 };
 /* Nutruktas krovimas: pats vaizdas tampa mygtuku. Ieskoti „Preview" sarase,
@@ -4935,7 +4973,7 @@ const buildIso=async cv=>{
 // Shared voxel-preview pipeline: slices (with painted % progress) -> quick
 // resin estimate -> isometric render -> SD cache. Returns the quick estimate.
 const renderVoxelPreview=async(cv,name,layers,modelH)=>{
-  if(slicesCache.name!==name||slicesCache.mode!=='current'||!slicesCache.slices.length){
+  if(!slicesMine(name)||slicesCache.mode!=='current'||!slicesCache.slices.length){
     paintPreviewProgress(cv,'Loading preview...',0);
     await fetchSlices(name,layers,modelH,{set textContent(v){
       const m=/\((\d+)%\)/.exec(v), p=m?+m[1]:0;
@@ -4971,7 +5009,7 @@ const renderVoxelPreview=async(cv,name,layers,modelH)=>{
      labiausiai uzimtas. SD tvarkykles perziura (`modelPreview`) savo `busy`
      patikros neturi, tad su jau atmintyje gulinciais pjuviais cia buvo
      vienintelis kelias, kuriuo toks siuntinys isvis islekdavo. */
-  if(!cacheIsDetail()&&slicesCache.name===name&&!(statusData&&statusData.busy))try{
+  if(!cacheIsDetail()&&slicesMine(name)&&!(statusData&&statusData.busy))try{
     await uploadFixedThumb(name,statusData&&Number(statusData.layerHeight)>0.06?'1':'05');
   }catch(e){}  // cache write is best effort
   return slicesCache.mlEst;
@@ -5039,7 +5077,9 @@ window.pickModel=n=>{
 // Single door for the previewed-model name: the SD list marks that row, so the
 // two must never drift apart. Re-renders only on a real change - the status
 // poll writes this every 2s while printing.
+let dashPreviewVer='';   // kurio ikelimo vaizdas rodomas (zr. modelStamp)
 const setDashPreviewName=n=>{if(n)sdIsimintas='';   // modelis vel rodomas - isiminti nebereikia
+  dashPreviewVer=n?modelStamp(n):'';
   if(dashPreviewName===n)return;dashPreviewName=n;
   /* Kito modelio pasirinkimas nutraukia buvusi krovima, tad ir jo zyme cia pat nukrenta -
      kitaip suktukas persoktu ant naujos eilutes (dashPreview zyme uzsideda is naujo). */
@@ -5767,7 +5807,7 @@ const refreshModelThumb=async(name,cv)=>{
      sekundes, o per ta laika galima atidaryti kita modeli - tada senojo kelio pabaiga
      irasydavo NAUJO modelio piesini SENO vardu (V 08-13: „Skeletus" miniatiuroje buvo
      „scull"). Kesas ir yra tas, is ko piesta, tad juo ir tikrinam. */
-  if(slicesCache.name!==name)return;
+  if(!slicesMine(name))return;
   try{await uploadFixedThumb(name,statusData&&Number(statusData.layerHeight)>0.06?'1':'05');}
   catch(e){}                               // patogumas, ne būtinybė - tyli klaida
 };
@@ -5924,9 +5964,9 @@ const startPrint=async(nameEnc,force)=>{const name=decodeURIComponent(nameEnc||e
      kiekvienam langeliui, ir 16 kartu tankesniame tinklelyje jie susilieja i vientisa
      mase (V 08-14). Jei atmintyje guli detalus rinkinys - imam grubu, toki, koki sis
      vaizdas gaudavo visada. */
-  if(!force||!(slicesCache.name===name&&slicesCache.slices.length&&!cacheIsDetail())){
+  if(!force||!(slicesMine(name)&&slicesCache.slices.length&&!cacheIsDetail())){
     try{
-      if(slicesCache.name!==name||!slicesCache.slices.length){
+      if(!slicesMine(name)||!slicesCache.slices.length){
         const d=await api('/api/files/model?name='+enc(name));
         const layers=Number(d.sourceLayers)||Number(d.layers)||0;
         /* Eiga rodoma TIK pacioje dezeje: ji cia pat, didele ir su juostele, o snackas
