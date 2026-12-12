@@ -81,6 +81,20 @@ def test_discard(supjaustyta):
 
 
 @pytest.mark.stendas('Send would save a model on the real printer SD card')
+def test_send_nepavyko_ispakuoti(supjaustyta):
+    """Printeris failo neišpakavo: nerašoma „is on the printer“, o modelis lieka sliceryje ir Send galima kartoti."""
+    p = supjaustyta
+    p.type_into('#slicerName', 'sugadintas')
+    p.click('#slicerSend')
+    p.until("$('slicerProg').textContent.includes('could not unpack')", timeout=30000)
+    p.wait(2500)
+    p.shot('Printeris neišpakavo')
+    assert 'is on the printer' not in p.text('statusMsg')
+    assert p.js("!!slicerOut")
+    assert p.visible('#slicerSend')
+
+
+@pytest.mark.stendas('Send would save a model on the real printer SD card')
 def test_send_i_printeri(supjaustyta):
     """Send to printer: įvestu vardu modelis nusiunčiamas (netikram printeriui) ir pranešama „Saved as“."""
     p = supjaustyta
