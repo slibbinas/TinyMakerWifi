@@ -20,6 +20,48 @@ def test_sarasas_rodo_modelius(namai):
     assert set(names) <= set(p.js("filesItems.map(i=>i.name)"))
 
 
+@pytest.mark.stendas('writes a model to the SD card')
+def test_tas_pats_vardas_kitas_modelis(namai, modeliai, tmp_path):
+    """Tuo pačiu vardu įkėlus kitą modelį peržiūra rodo tik naująjį: sluoksnių prašoma
+    nauju adresu (kitaip naršyklė paduotų senus), o pulto atmintyje senų pjūvių nelieka."""
+    p = namai
+    from modeliai import sl1
+    # The same number of layers, another shape: the 3D mesh used to be kept by name
+    # and layer count alone, so only an equal count catches the old one being drawn.
+    antras = sl1(tmp_path / 'bandymas.sl1', spindulys=20)
+    # EXCEPTION: which URLs the browser is asked for cannot be read off the screen.
+    p.js("""(()=>{window.__layers=[];const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+      Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,get:d.get,set(v){
+        if(String(v).startsWith('/api/files/layer'))__layers.push(String(v));d.set.call(this,v);}});return 0})()""")
+    versijos, plociai = [], []
+    for failas in (modeliai['sl1'], antras):
+        p.js("__layers.length=0")
+        # EXCEPTION: the OS file dialog cannot be driven (see test_ikelimas).
+        p.page.set_input_files('#uploadFile', str(failas))
+        # The upload number in the list says it landed. Not the "Upload complete" line: the
+        # next status poll overwrites it, and a busy page can miss it altogether (CI 12-12).
+        p.until("!uploadBusy&&filesItems.some(i=>i.name==='bandymas'&&i.importSeq&&String(i.importSeq)!==%r)"
+                % (versijos[-1] if versijos else ''), timeout=90000)
+        if not versijos:            # the second time the open preview must reload by itself
+            p.click(ROW % 'bandymas')
+        p.until("slicesCache.name==='bandymas'&&slicesCache.slices.length===20"
+                "&&slicesCache.ver===modelStamp('bandymas')&&!previewLoadingName", timeout=90000)
+        v = set(p.js("__layers.filter(u=>u.includes('name=bandymas')).map(u=>(u.match(/[?&]v=([^&]+)/)||[])[1]||'')"))
+        assert len(v) == 1 and '' not in v, v
+        versijos.append(v.pop())
+        # EXCEPTION: the width of the drawn mesh, in cells - a picture would not say whose it is.
+        plociai.append(p.js("(()=>{const v=smMesh().verts;let a=1e9,b=-1e9;"
+                            "for(let i=0;i<v.length;i+=3){a=Math.min(a,v[i]);b=Math.max(b,v[i]);}return b-a})()"))
+    p.shot('Antras modelis tuo pačiu vardu')
+    assert versijos[0] != versijos[1]
+    assert plociai[1] < 0.7 * plociai[0], plociai
+    # The same upload keeps its address after the list is read again, so the
+    # browser cache still saves the printer from sending the layers twice.
+    p.js("loadFiles()")
+    p.wait(800)
+    assert p.js("modelStamp('bandymas')") == versijos[1]
+
+
 def test_vietos_juosta(namai):
     """Po sąrašu rodoma kortelės užimtumo eilutė ir juosta."""
     p = namai
@@ -128,6 +170,22 @@ def test_trynimas_i_siuksliadeze(namai):
     assert name not in trash(p)
 
 
+@pytest.mark.stendas('deletes a model from the SD card')
+def test_trynimas_pilna_kortele(namai):
+    """Pilna kortelė: į šiukšliadėžę perkelti nepavyksta, modelis trinamas visam laikui, ir pabaiga
+    paskelbiama net tada, kai darbas baigėsi greičiau, nei pultas jį pamatė."""
+    p = namai
+    name = rows(p)[0]
+    p.js("window.DEMO_CARD_FULL=1")      # EXCEPTION: a full card cannot be clicked into being
+    p.hover(ROW % name)
+    p.click(ROW % name + ' button.delete')
+    p.question()
+    p.answer('Delete')
+    p.until("document.getElementById('statusMsg').textContent.includes('Deleted '+shortName(%r))" % name, timeout=15000)
+    p.until("!filesItems.some(i=>i.name===%r)" % name, timeout=10000)
+    assert name not in trash(p)
+
+
 @pytest.mark.stendas('empties the trash on the SD card')
 def test_siuksliadezes_istustinimas(namai):
     """Empty trash: klausia, rodo eigą, o baigus šiukšliadėžė tuščia."""
@@ -156,6 +214,34 @@ def test_paslepti_irasai(namai):
     p.shot('Paslėpti įrašai')
     assert p.js("document.querySelectorAll('#sdExtra .sdxRow').length") == 4
     assert p.js("document.querySelectorAll('#sdExtra .sdxRow button.delete').length") == 2
+
+
+@pytest.mark.stendas('writes a model to the SD card')
+@pytest.mark.parametrize('vardas', ['sugadintas', 'sugadintas-ilgai'])
+def test_nepavykes_importas(namai, tmp_path, vardas):
+    """Printeriui nepavykus išpakuoti failo rašoma „Import failed“, ne „Unpacked“ ir ne amžinas „Uploading“ -
+    ir kai darbas baigiasi iškart, ir kai pultas spėja jį pamatyti."""
+    p = namai
+    blogas = tmp_path / (vardas + '.zip')
+    blogas.write_bytes(b'not a zip ' * 300)
+    for _ in range(2):      # a second failure of the same file must be announced too
+        p.page.set_input_files('#uploadFile', str(blogas))      # EXCEPTION: see test_ikelimas
+        p.until("document.getElementById('statusMsg').textContent.includes('Uploading')")
+        if 'ilgai' in vardas:
+            p.until("document.getElementById('statusMsg').textContent.includes('Unpacking')")
+        p.until("document.getElementById('statusMsg').textContent.includes('Import failed: sugadintas')", timeout=20000)
+        p.shot('Nepavykęs importas')
+    assert vardas not in rows(p)
+    assert not p.js("uiBusy()")
+
+
+@pytest.mark.stendas('writes a model to the SD card')
+def test_labai_greitas_importas(namai, tmp_path):
+    """Išpakavimas baigėsi greičiau, nei pultas spėjo jį pamatyti: vis tiek rašoma „Unpacked“, „Uploading“ nekabo."""
+    from modeliai import sl1
+    p = namai
+    p.page.set_input_files('#uploadFile', str(sl1(tmp_path / 'greitas.sl1', layers=5)))      # EXCEPTION: see test_ikelimas
+    p.until("document.getElementById('statusMsg').textContent.includes('Unpacked greitas')", timeout=20000)
 
 
 @pytest.mark.stendas('writes a model to the SD card')

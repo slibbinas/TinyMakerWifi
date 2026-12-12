@@ -128,6 +128,7 @@ function fmtDur(s){s=Math.max(0,Math.round(s));var h=Math.floor(s/3600),m=Math.f
   if(h)return h+'h '+(m<10?'0':'')+m+'m';return m+'m '+(s%60<10?'0':'')+(s%60)+'s';}
 function estTime(secs){var h=Math.floor(secs/3600),m=Math.round(secs%3600/60);return h?h+'h '+(m<10?'0':'')+m+'m':m+'m';}
 function jresp(obj,code){return new Response(JSON.stringify(obj),{status:code||200,headers:{'Content-Type':'application/json'}});}
+var IMPORT_SEQ={};
 function modelMeta(name){var m=MODELS[name];if(!m)return null;
   var src=REAL[name]?REAL[name].length:(m[4]==='demo'?DEMO_SRC:m[0]*2);   // real layer counts
   return {ok:true,name:name,sourceLayers:src,layers:src,printLayers:m[0],
@@ -137,7 +138,8 @@ function filesPayload(){
   // estimatedSecs: 0.17 EST-model - the per-model time the SD list shows.
   var items=Object.keys(MODELS).map(function(n){
     return {name:n,type:'model',printable:true,sizeBytes:'0',estimatedSecs:MODELS[n][2],
-      folderBytes:String(MODELS[n][0]*46000)};});   // ~46 KB per layer, as measured
+      folderBytes:String(MODELS[n][0]*46000),   // ~46 KB per layer, as measured
+      importSeq:IMPORT_SEQ[n]||0};});           // uploads only: the same name sent again gets a new number
   return {ok:true,sdReady:true,usageKnown:true,totalBytes:'248512512',
     freeBytes:'218304512',usedBytes:'30208000',usagePct:12,items:items,hiddenCount:4,
     // SD-hidden: what the list leaves out and why, as the firmware reports it.
@@ -317,6 +319,9 @@ function route(path,opt){
   if(path.indexOf('/api/files/delete')===0){
     var dn=q(path,'name');
     if(!MODELS[dn])return jresp({ok:false,error:'sd item not found'},404);
+    // Full card: no room for the rename, so the printer deletes for good as a queued job -
+    // here one that ends before the dashboard's next poll.
+    if(window.DEMO_CARD_FULL){delete MODELS[dn];STATUS.sdRev++;return jresp({ok:true,queued:true,trash:false});}
     TRASH['.tm_trash_'+(++trashSeq)+'_'+dn]={name:dn,m:MODELS[dn]};delete MODELS[dn];STATUS.sdRev++;
     return jresp({ok:true,deleted:true,trash:true});}
   if(path.indexOf('/api/trash/restore')===0){
@@ -483,6 +488,16 @@ window.XMLHttpRequest=function(){
           // answered it with "model not found".
           var sent=(data&&data.get&&data.get('file')&&data.get('file').name)||'';
           sent=sent.replace(/\.(zip|sl1)$/i,'').replace(/[^A-Za-z0-9_-]/g,'');
+          // A file the printer cannot unpack: the upload itself is accepted, and the
+          // failure only shows in the status (importFail) - as on the real printer.
+          // "sugadintas-ilgai" is seen unpacking for a while first, the other fails at once.
+          if(/^sugadintas/.test(sent)){
+            var fail=function(){delete STATUS.sdJob;delete STATUS.sdJobName;STATUS.busy=false;
+              STATUS.importFail={n:((STATUS.importFail||{}).n||0)+1,name:sent};};
+            if(/ilgai/.test(sent)){STATUS.sdJob='import';STATUS.sdJobName=sent;STATUS.busy=true;setTimeout(fail,5000);}
+            else fail();
+            self._status=201;self._responseText=JSON.stringify({ok:true,queued:true,name:sent});
+            if(self.onload)self.onload({});return;}
           var ml=parseFloat(data&&data.get&&data.get('resin_ml'))||0;
           uploadedSeq++;
           var name=sent||('MyUpload'+(uploadedSeq>1?uploadedSeq:''));
@@ -492,9 +507,10 @@ window.XMLHttpRequest=function(){
             var src=urls?urls.length:480,pl=Math.ceil(src/2);
             if(urls)REAL[name]=urls;else delete REAL[name];
             MODELS[name]=[pl,+(src*0.05).toFixed(2),Math.round(pl*23),ml||6.5,'none'];
+            IMPORT_SEQ[name]=uploadedSeq;
             STATUS.sdRev++;
             self._status=200;
-            self._responseText=JSON.stringify({ok:true,name:name,layers:src,printLayers:pl,sourceLayers:src,heightMm:MODELS[name][1]});
+            self._responseText=JSON.stringify({ok:true,queued:/^greitas/.test(name),name:name,layers:src,printLayers:pl,sourceLayers:src,heightMm:MODELS[name][1]});
             if(self.onload)self.onload({});
           });
         },2000);}

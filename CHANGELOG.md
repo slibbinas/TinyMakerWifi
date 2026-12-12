@@ -13,6 +13,21 @@ the upstream TinyMaker3D firmware is `1.0.2`. Format follows
 Credits: features are by **Viktoras Šidlauskas ([@slibbinas](https://github.com/slibbinas))**
 unless noted. Community contributors are tagged inline.
 
+## [1.1.1] - 2026-12-12
+
+Three fixes around uploading models. Nothing else changes.
+
+- **A model file that will not open no longer restarts the printer.** If the printer could not
+  open an uploaded file on the SD card, it crashed and rebooted. The import now ends with an
+  error. Found in the anonymous crash reports.
+- **A failed import is now shown in the dashboard.** Only the printer's own screen said so; the
+  dashboard said "Unpacked", or kept "Uploading" on screen forever. It now says "Import failed"
+  with the file name. If the model came from the built-in slicer, it stays there and **Send** can
+  be pressed again. For clients: `importFail` in `/api/status`, see [docs/api.md](docs/api.md).
+- **The preview no longer mixes two models.** After deleting a model and uploading a different one
+  under the same name, the 3D preview could show layers of both. Only the picture was wrong, never
+  the file or the print. Reported in feedback, with a screenshot.
+
 ## [1.1.0] - 2026-12-10
 
 - **Several WiFi networks, and the printer's own WiFi.** The printer remembers up to 3 networks

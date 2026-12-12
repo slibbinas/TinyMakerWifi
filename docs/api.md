@@ -73,6 +73,7 @@ Key `/api/status` fields (additive; ignore unknowns):
 | `vatRemainingMl`, `vatText`, `vatLow` | resin-in-VAT estimate + low flag |
 | `vatGrams` | the same estimate in grams, using the configured resin density (R-cal, 0.17). `vatText` deliberately stays ml-only so older clients render unchanged |
 | `webControl`, `askRefill` | runtime toggles |
+| `importFail` | the last import that failed since boot: `{"n":<counter>,"name":"<model>"}`, `null` when none. `/upload` answers `queued` before the unpack starts, so this is the only place a client learns that it failed: remember `n` before the upload, a higher one means this import (1.1.1) |
 | `sdJob`, `sdJobName`, `sdJobDone`, `sdJobTotal` | what the SD job is doing right now - `import` (unpacking an upload), `delete` (the printer's own menu delete) or `empty` (emptying the trash, `sdJobName` "trash") - the model it concerns, and how far it is (`0/0` = this job has no count). Lets every open dashboard show "Unpacking X 60/826" instead of the presser knowing and the observers guessing (1-32, SD-prog, 0.17) |
 | `slicerOn` | the browser slicer module is switched on (SL-mod, 0.17). Also in `/api/config`; polled here so a second dashboard notices the switch within one poll |
 | `liveN`, `liveCaptured` | the live 3D stack (P-live, 0.17): how many silhouette slots the running print has, and how many are captured so far - both `0` when idle. A client with no local slices fetches `/api/live/slices?since=<captured>` whenever `liveCaptured` grows |
@@ -100,6 +101,10 @@ Key `/api/status` fields (additive; ignore unknowns):
 Upload answers only after the on-printer unpack finishes (minutes for big
 models); a name conflict returns `409` with a `conflict` body and the client
 retries with `action`.
+
+A layer PNG may be cached for a day by its URL. A model can be replaced under the
+same name, so add something that changes with the upload - the dashboard sends
+`&v=<importSeq>` from `/api/files`.
 
 ## Print control
 

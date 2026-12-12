@@ -128,6 +128,8 @@ const metaOf = (rec) => ({
   tag: rec.tag || '',
   handled: !!rec.handled,
   ph: (rec.photos || []).length,
+  // 2026-12-11: notes from TinyLaser engravers (Hanboost T1) carry d:'l'; no d = a TinyMaker printer, as before.
+  ...(rec.device === 'tinylaser' ? { d: 'l' } : {}),
 });
 
 export default {
@@ -503,6 +505,8 @@ export default {
         // than off the open site. A signal for reading the note, never a gate:
         // the person whose printer will not boot is exactly who must get through.
         src: fields.fw ? 'printer' : 'site',
+        // The TinyLaser engraver's page links the same form with ?device=tinylaser.
+        device: fields.device === 'tinylaser' ? 'tinylaser' : 'tinymaker',
         photos: imgKeys,
         at: stamp,
         tok,
@@ -653,6 +657,9 @@ export default {
       const stamp = new Date().toISOString();
       const rec = {
         id,
+        // 2026-12-11: TinyLaser engravers (Hanboost T1 on TinyLaser firmware) report here too, marked
+        // "device":"tinylaser"; everything else is a TinyMaker printer, as before.
+        device: f.device === 'tinylaser' ? 'tinylaser' : 'tinymaker',
         version: str(f.version, 20),
         reason,
         layer: Math.max(0, Math.min(60000, Number(f.layer) || 0)),
@@ -681,7 +688,7 @@ export default {
       };
       await env.FEEDBACK.put('crash:' + stamp + ':' + id.slice(0, 8),
                              JSON.stringify(rec),
-                             { metadata: { reason: rec.reason, version: rec.version },
+                             { metadata: { reason: rec.reason, version: rec.version, device: rec.device },
                                expirationTtl: CRASH_TTL });
       return new Response(JSON.stringify({ ok: true }),
                          { headers: { 'Content-Type': 'application/json' } });
@@ -808,7 +815,9 @@ export default {
     };
 
     if (path === '/feedback/inbox' && keyOk) {
-      const index = await indexAll();
+      // Device ticks (as on /fleet and /crash/inbox): dev=pl both (default), p printers, l engravers.
+      const dev = /^(pl|p|l|)$/.test(url.searchParams.get('dev') ?? 'pl') ? (url.searchParams.get('dev') ?? 'pl') : 'pl';
+      const index = (await indexAll()).filter((e) => dev.includes(e.m.d === 'l' ? 'l' : 'p'));
       // Filtering happens on metadata, so a filtered page still reads only
       // the notes it shows.
       const f = url.searchParams.get('f') || 'open';
@@ -819,8 +828,9 @@ export default {
       const hits = index.filter((e) => match(e.m));
       const from = Math.max(0, parseInt(url.searchParams.get('from')) || 0);
       const notes = await hydrate(hits.slice(from, from + PAGE));
+      const laserRel = dev === 'l' ? await laserReleases() : null;
       return new Response(
-        inboxPage(notes, listKey, { index, hits: hits.length, from, f, fw }),
+        inboxPage(notes, listKey, { index, hits: hits.length, from, f, fw, dev, laserRel }),
         { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
 
@@ -909,7 +919,7 @@ export default {
         const b = await fetch(GHPAGES + '/builds.json', { cf: { cacheTtl: 300 } });
         if (b.ok) builds = await b.json();
       } catch (e) { /* page still renders, just without the Build column filled */ }
-      return new Response(crashInboxPage(recs, hb, builds),
+      return new Response(crashInboxPage(recs, hb, builds, await laserReleases()),
                          { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
 
@@ -977,6 +987,7 @@ export default {
           }
         }
       } catch (e) { /* page falls back to no dates/pills */ }
+      out.laser = [...((await laserReleases()) || [])];
       try {
         const br = await fetch(GHPAGES + '/builds.json', { cf: { cacheTtl: 3600 } });
         if (br.ok) out.real = [...new Set(Object.values(await br.json()))];
@@ -1034,6 +1045,17 @@ export default {
 // so running on both the weekly and daily cron is harmless. Best-effort: a
 // failed fetch skips today rather than storing a hole - but it leaves the reason
 // in fleet:lasterr (and the log). The silent version lost nine days unnoticed.
+// Versions that have a TinyLaser GitHub release. An engraver can run a test build (never released) or a
+// withdrawn version, and their release link would be a 404 - those are shown as "not released" instead.
+// Cached an hour by Cloudflare; null when GitHub cannot be reached (then no laser version is linked).
+async function laserReleases() {
+  try {
+    const r = await fetch('https://api.github.com/repos/slibbinas/TinyLaser/releases?per_page=100',
+      { headers: { 'User-Agent': 'tinymaker-fleet', 'Accept': 'application/vnd.github+json' }, cf: { cacheTtl: 3600 } });
+    if (!r.ok) return null;
+    return new Set((await r.json()).map((x) => String(x.tag_name || '').replace(/^v/, '')).filter(Boolean));
+  } catch (e) { return null; }
+}
 const STATS_URL = 'https://tinymaker-stats.slibbinas.workers.dev/stats';
 async function snapshotFleet(env, ms) {
   const date = new Date(ms).toISOString().slice(0, 10);
@@ -1048,7 +1070,9 @@ async function snapshotFleet(env, ms) {
     d = await r.json();
   } catch (e) { return fail(String(e && e.message || e)); }
   if (!d || typeof d.printers !== 'number' || !d.by_version || typeof d.by_version !== 'object') return fail('unexpected /stats shape');
-  await env.FEEDBACK.put('vh:' + date, JSON.stringify({ date, printers: d.printers, by_version: d.by_version }),
+  // lasers: TinyLaser engravers, counted apart by the stats worker since 2026-12-11 (absent before).
+  const extra = typeof d.lasers === 'number' ? { lasers: d.lasers, lasers_by_version: d.lasers_by_version || {} } : {};
+  await env.FEEDBACK.put('vh:' + date, JSON.stringify({ date, printers: d.printers, by_version: d.by_version, ...extra }),
                          { metadata: { p: d.printers } });
   // Keep ~400 daily snapshots (each tiny); drop the oldest beyond that.
   try {
@@ -1098,12 +1122,15 @@ button{border:1px solid var(--line);background:var(--bg);color:var(--text);borde
 a{color:var(--accent)}svg{display:block;max-width:100%}
 .fchart{height:auto}.fchart .pt{cursor:default}.fchart .pt:hover .dot{r:6}
 .foot{color:var(--muted);font-size:12px;margin-top:20px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.devsel{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 12px;font-size:13px}.devsel label{display:inline-flex;align-items:center;cursor:pointer;user-select:none;border:1px solid var(--line);border-radius:12px;padding:3px 11px;background:var(--pill,transparent);color:var(--text);font-size:12.5px}.devsel input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.devsel label:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.devsel label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}.devoff{display:none!important}
 </style></head>
 <body><div class="wrap"><p class="tmcrumb"><a href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Printer fleet</p><div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div><h1><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg>Printer fleet</h1>
   <div class="sub">Anonymous install stats over time - daily snapshots of the public aggregate. <span id="asof"></span></div>
+  <div class="devsel"><label><input type="checkbox" data-dv="p" checked> TinyMaker printers</label><label><input type="checkbox" data-dv="l" checked> TinyLaser engravers</label></div>
   <div class="cards" id="kpis"></div>
-  <div class="card"><h2>Versions</h2><div id="vertbl"><div class="msg">Loading...</div></div></div>
-  <div class="card"><h2>Printers over time</h2><div id="chart"><div class="msg">Loading...</div></div></div>
+  <div class="card" data-dev="p"><h2>TinyMaker printers - versions</h2><div id="vertbl"><div class="msg">Loading...</div></div></div>
+  <div class="card" id="lasercard" data-dev="l" style="display:none"><h2>TinyLaser engravers - versions</h2><div id="lasertbl"></div></div>
+  <div class="card" data-dev="p"><h2>TinyMaker printers over time</h2><div id="chart"><div class="msg">Loading...</div></div></div>
   <div class="row" style="margin-bottom:8px">
     <button class="pri" id="snap">Snapshot now</button>
     <button id="reload">Reload</button>
@@ -1184,14 +1211,27 @@ function render(hist,live,rel){
   const rD=refAt(snaps,1),rW=refAt(snaps,7),rM=refAt(snaps,30);
   // KPIs
   $('kpis').innerHTML=
-    '<div class="kpi"><div class="n">'+cur.printers+'</div><div class="l">printers seen</div></div>'+
-    '<div class="kpi"><div class="n">'+delta(cur.printers,rD&&rD.printers)+'</div><div class="l">day</div></div>'+
-    '<div class="kpi"><div class="n">'+delta(cur.printers,rW&&rW.printers)+'</div><div class="l">week</div></div>'+
-    '<div class="kpi"><div class="n">'+delta(cur.printers,rM&&rM.printers)+'</div><div class="l">month</div></div>';
+    '<div class="kpi" data-dev="p"><div class="n">'+cur.printers+'</div><div class="l">TinyMaker printers</div></div>'+
+    '<div class="kpi" data-dev="p"><div class="n">'+delta(cur.printers,rD&&rD.printers)+'</div><div class="l">day</div></div>'+
+    '<div class="kpi" data-dev="p"><div class="n">'+delta(cur.printers,rW&&rW.printers)+'</div><div class="l">week</div></div>'+
+    '<div class="kpi" data-dev="p"><div class="n">'+delta(cur.printers,rM&&rM.printers)+'</div><div class="l">month</div></div>'+
+    (typeof cur.lasers==='number'?'<div class="kpi" data-dev="l"><div class="n">'+cur.lasers+'</div><div class="l">TinyLaser engravers</div></div>':'');
   $('asof').textContent='As of '+(cur.date||'live')+(snaps.length?' | '+snaps.length+' daily snapshots':'');
   // version table - sortable (default newest version first); drawn by drawVerTable()
   _vt={bv:cur.by_version||{},relMap:(rel&&rel.map)||{},rel:rel,rD:rD,rW:rW,rM:rM};
   drawVerTable();
+  // TinyLaser engravers (Hanboost T1), counted apart by the stats worker since 2026-12-11: their own small table,
+  // so their 0.1.x versions never mix with the printer rows above.
+  const lbv=cur.lasers_by_version||{},lv=Object.keys(lbv).sort((a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (y[i]||0)-(x[i]||0);return 0;});
+  if(typeof cur.lasers==='number'&&cur.lasers>0){
+    let h='<table><tr><th>Version</th><th>Engravers</th><th>Share</th></tr>';
+    for(const v of lv){const n=lbv[v],pc=Math.round(100*n/cur.lasers);
+      const lrel=(rel&&rel.laser)||[];
+      h+='<tr><td>'+(lrel.includes(v)?'<a href="https://github.com/slibbinas/TinyLaser/releases/tag/v'+encodeURIComponent(v)+'" target="_blank" rel="noopener">'+esc(v)+'</a>':esc(v)+' <span class="msg">not released</span>')+'</td><td>'+n+'</td><td><div class="bar" style="width:120px"><span style="width:'+pc+'%"></span></div></td></tr>';}
+    $('lasertbl').innerHTML=h+'</table><div class="msg" style="margin-top:6px">'+cur.lasers+' engraver(s) on TinyLaser - not counted in the printers above.</div>';
+    $('lasercard').style.display='';
+  } else $('lasercard').style.display='none';
+  if(window.devApply)window.devApply();   // the KPIs were just redrawn: hide the unticked device again
   // printers-over-time line
   if(snaps.length<2){ $('chart').innerHTML='<div class="msg">Chart needs at least two daily snapshots - it fills in over the coming days.</div>'; return; }
   const pts=snaps.slice().reverse(); // oldest first
@@ -1253,6 +1293,7 @@ async function load(){
 $('reload').onclick=load;
 $('snap').onclick=async()=>{ $('snapmsg').textContent='Snapshotting...'; try{ const r=await api('/fleet/snap'); $('snapmsg').textContent=r&&r.ok?'Snapshot saved.':'Failed.'; load(); }catch(e){ $('snapmsg').textContent='Failed: '+(e.message||e); } };
 (function(){var sw=document.querySelector('.themeSw');if(sw){function mode(){var d=document.documentElement.getAttribute('data-theme');return d==='light'||d==='dark'?d:'system';}function mark(){var m=mode();sw.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===m));});}sw.addEventListener('click',function(e){var b=e.target.closest('button[data-m]');if(!b)return;var m=b.dataset.m;if(m==='system'){document.documentElement.removeAttribute('data-theme');try{localStorage.removeItem('tmTheme');}catch(_){}}else{document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('tmTheme',m);}catch(_){}}mark();});mark();}var cl=document.getElementById('crashlink');if(cl)cl.href='/crash/inbox?key='+encodeURIComponent(KEY);})();
+(function(){var B=document.querySelectorAll('input[data-dv]');if(!B.length)return;var s;try{s=localStorage.getItem('tmDev');}catch(e){}if(s!=null)B.forEach(function(b){b.checked=s.indexOf(b.dataset.dv)>=0;});function apply(){var on='';B.forEach(function(b){if(b.checked)on+=b.dataset.dv;});try{localStorage.setItem('tmDev',on);}catch(e){}document.querySelectorAll('[data-dev]').forEach(function(e){e.classList.toggle('devoff',on.indexOf(e.dataset.dev)<0);});document.querySelectorAll('[data-cv]').forEach(function(e){e.classList.toggle('devoff',e.dataset.cv!==(on==='pl'?'all':on));});if(window.devChanged)window.devChanged(on);}B.forEach(function(b){b.addEventListener('change',apply);});window.devApply=apply;apply();})();
 load();
 </script>${TM_NAV}${TM_CLOSE}</body></html>`;
 
@@ -1377,7 +1418,7 @@ const fmtUp = (s) => s == null || !(s >= 0) ? ''
   : s < 120 ? `${s} s` : s < 7200 ? `${Math.round(s / 60)} min`
   : s < 172800 ? `${(s / 3600).toFixed(1)} h` : `${Math.round(s / 86400)} d`;
 
-const crashInboxPage = (recs, hb, builds = {}) => {
+const crashInboxPage = (recs, hb, builds = {}, laserRel = null) => {
   // Which build: the 16-hex elf sha prefix looked up in builds.json (every release
   // since the sha is in the image). No match = not a release; all zeros = unknown.
   const buildOf = (s) => {
@@ -1397,7 +1438,10 @@ const crashInboxPage = (recs, hb, builds = {}) => {
   const reasonOf = (r) => (earlier(r) ? 'crash (earlier)' : r.reason);
   // Running-version cell links to that version's GitHub release (what shipped in it),
   // opening in a new tab. Non-release/odd strings still link; GitHub just 404s.
-  const verLink = (v) => v ? `<a href="https://github.com/slibbinas/TinyMakerWifi/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" style="color:var(--mono)">${esc(v)}</a>` : '';
+  const laser = (r) => r.device === 'tinylaser';
+  const verLink = (v, r) => !v ? '' : r && laser(r) && !(laserRel && laserRel.has(v))
+    ? `${esc(v)} <span style="color:var(--muted)" title="No GitHub release: a test build or a withdrawn version">not released</span>`
+    : `<a href="https://github.com/slibbinas/${r && laser(r) ? 'TinyLaser' : 'TinyMakerWifi'}/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" style="color:var(--mono)">${esc(v)}</a>`;
   const counts = {};
   for (const r of recs) counts[reasonOf(r)] = (counts[reasonOf(r)] || 0) + 1;
   const order = Object.entries(counts).sort((a, b) => b[1] - a[1]);
@@ -1409,12 +1453,15 @@ const crashInboxPage = (recs, hb, builds = {}) => {
     ? `<span class="pill act" data-r="all">All: <b>${recs.length}</b></span> `
       + order.map(([k, n], i) => `<span class="pill" data-r="${i}">${esc(k)}: <b>${n}</b></span>`).join(' ')
     : '<span class="sub">no reports</span>';
+  // Device filter: TinyMaker printers / TinyLaser engravers - two ticks, both on by default (same as /fleet).
+  const nLaser = recs.filter(laser).length;
+  const devBar = `<div class="devsel"><label><input type="checkbox" data-dv="p" checked> TinyMaker printers (${recs.length - nLaser})</label><label><input type="checkbox" data-dv="l" checked> TinyLaser engravers (${nLaser})</label></div>`;
   // Weekly heartbeat health line: fresh (<=10d) green, stale red, none amber.
   let hbLine;
   if (hb) {
     const days = (Date.now() - new Date(hb).getTime()) / 86400000;
     const fresh = days <= 10;
-    hbLine = `<div style="font-size:12px;margin:2px 0 12px;color:${fresh ? '#2fbf4f' : '#e24b4a'}">&#9679; Telemetry heartbeat: ${when(hb)}${fresh ? ' (weekly, healthy)' : ' &mdash; STALE, check the worker cron'}</div>`;
+    hbLine = `<div style="font-size:12px;margin:2px 0 12px;color:${fresh ? '#2fbf4f' : '#e24b4a'}">&#9679; Telemetry heartbeat: ${when(hb)}${fresh ? ' (weekly, healthy)' : ' - STALE, check the worker cron'}</div>`;
   } else {
     hbLine = `<div style="font-size:12px;margin:2px 0 12px;color:#e8a020">&#9679; Telemetry heartbeat: none yet (weekly cron)</div>`;
   }
@@ -1445,14 +1492,15 @@ const crashInboxPage = (recs, hb, builds = {}) => {
       : '';
     // The crashed build when there is a coredump (it can be older than the
     // reporter), else the reporting build; both shas in the tooltip.
-    const b = buildOf(r.elf) || buildOf(r.run);
+    // builds.json lists TinyMaker releases only: a TinyLaser build is never "self-built".
+    const b = laser(r) ? '' : (buildOf(r.elf) || buildOf(r.run));
     const buildCell = b ? `<span title="${esc(`crashed: ${r.elf || '-'}\nreporting: ${r.run || '-'}`)}">${esc(b)}</span>` : '';
     const reasonCell = earlier(r)
       ? `<span title="${esc(`found in flash after an update; this boot: ${r.reason}`)}">crash (earlier)</span>`
       : esc(r.reason);
-    return `<tr data-r="${rIdx[reasonOf(r)]}"><td>${when(r.at)}</td><td>${reasonCell}</td><td>${verLink(r.version)}</td><td>${buildCell}</td>` +
+    return `<tr data-r="${rIdx[reasonOf(r)]}" data-d="${laser(r) ? 'tinylaser' : 'tinymaker'}"><td>${when(r.at)}</td><td>${reasonCell}</td><td>${verLink(r.version, r)}</td><td>${buildCell}</td>` +
       `<td>${r.layer ? esc(String(r.layer)) : ''}</td><td>${fmtUp(r.up)}</td>` +
-      `<td class="mono">${esc(String(r.id).slice(0, 8))}</td><td>${crashCell}</td></tr>`;
+      `<td class="mono">${laser(r) ? '<span title="TinyLaser engraver">TinyLaser</span> ' : ''}${esc(String(r.id).slice(0, 8))}</td><td>${crashCell}</td></tr>`;
   }).join('');
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>TinyMaker crash telemetry</title>
 <script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('tmTheme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})()</script>
@@ -1475,16 +1523,21 @@ th{color:var(--muted);font-weight:600;font-size:12px}.mono{font-family:ui-monosp
 .themeSw button:hover{color:var(--text)}
 .themeSw button[aria-pressed=true]{color:var(--accent)}
 h2.ch{font-size:15px;margin:26px 0 4px}.wrap>svg{display:block;max-width:100%;height:auto}
-.clegend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:12px;margin:0 0 8px}.clegend span{display:inline-flex;align-items:center;gap:5px}.clegend i{width:10px;height:10px;border-radius:2px;display:inline-block}.clegend .ckey{flex-basis:100%;font-style:italic}</style></head>
+.clegend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:12px;margin:0 0 8px}.clegend span{display:inline-flex;align-items:center;gap:5px}.clegend i{width:10px;height:10px;border-radius:2px;display:inline-block}.clegend .ckey{flex-basis:100%;font-style:italic}.devsel{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 12px;font-size:13px}.devsel label{display:inline-flex;align-items:center;cursor:pointer;user-select:none;border:1px solid var(--line);border-radius:12px;padding:3px 11px;background:var(--pill,transparent);color:var(--text);font-size:12.5px}.devsel input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.devsel label:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.devsel label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}.devoff{display:none!important}</style></head>
 <body><div class="wrap"><p class="tmcrumb"><a href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Crash telemetry</p><div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div><h1><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg>Crash telemetry</h1><div class="sub">${recs.length} report(s) &middot; anonymous (hashed device id + ESP reset reason). Newest first, 90-day retention.</div>
 ${hbLine}
+${devBar}
 <div>${summary}</div>
 <table><tr><th>When</th><th>Reason</th><th title="Firmware running when the report was sent">Running</th><th title="Build that crashed (from the coredump); without a coredump, the reporting build">Crashed on</th><th>Layer</th><th title="How long the printer had been running when it reset (firmware 1.0.4 and later)">Up</th><th>Device</th><th>Crash (pc)</th></tr>${rows}</table>
-${crashCharts(recs, reasonOf)}</div>
+<div data-cv="all">${crashCharts(recs, reasonOf)}</div><div data-cv="p">${crashCharts(recs.filter((r) => !laser(r)), reasonOf)}</div><div data-cv="l">${crashCharts(recs.filter(laser), reasonOf)}</div></div>
 <script>
-(function(){var P=document.querySelectorAll('.pill[data-r]'),R=document.querySelectorAll('tr[data-r]');
-function sel(v){P.forEach(function(p){p.classList.toggle('act',p.dataset.r===v);});R.forEach(function(t){t.style.display=(v==='all'||t.dataset.r===v)?'':'none';});}
-P.forEach(function(p){p.addEventListener('click',function(){sel(p.classList.contains('act')&&p.dataset.r!=='all'?'all':p.dataset.r);});});})();
+(function(){var P=document.querySelectorAll('.pill[data-r]'),R=document.querySelectorAll('tr[data-r]'),rv='all',dv='pl';
+function show(){var n={},all=0;R.forEach(function(t){var d=dv.indexOf(t.dataset.d==='tinylaser'?'l':'p')>=0;if(d){all++;n[t.dataset.r]=(n[t.dataset.r]||0)+1;}t.style.display=d&&(rv==='all'||t.dataset.r===rv)?'':'none';});
+P.forEach(function(p){var b=p.querySelector('b');if(b)b.textContent=p.dataset.r==='all'?all:(n[p.dataset.r]||0);});}
+function sel(v){rv=v;P.forEach(function(p){p.classList.toggle('act',p.dataset.r===v);});show();}
+P.forEach(function(p){p.addEventListener('click',function(){sel(p.classList.contains('act')&&p.dataset.r!=='all'?'all':p.dataset.r);});});
+window.devChanged=function(on){dv=on;show();};})();
+(function(){var B=document.querySelectorAll('input[data-dv]');if(!B.length)return;var s;try{s=localStorage.getItem('tmDev');}catch(e){}if(s!=null)B.forEach(function(b){b.checked=s.indexOf(b.dataset.dv)>=0;});function apply(){var on='';B.forEach(function(b){if(b.checked)on+=b.dataset.dv;});try{localStorage.setItem('tmDev',on);}catch(e){}document.querySelectorAll('[data-dev]').forEach(function(e){e.classList.toggle('devoff',on.indexOf(e.dataset.dev)<0);});document.querySelectorAll('[data-cv]').forEach(function(e){e.classList.toggle('devoff',e.dataset.cv!==(on==='pl'?'all':on));});if(window.devChanged)window.devChanged(on);}B.forEach(function(b){b.addEventListener('change',apply);});window.devApply=apply;apply();})();
 (function(){var sw=document.querySelector('.themeSw');if(!sw)return;function mode(){var d=document.documentElement.getAttribute('data-theme');return d==='light'||d==='dark'?d:'system';}function mark(){var m=mode();sw.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===m));});}sw.addEventListener('click',function(e){var b=e.target.closest('button[data-m]');if(!b)return;var m=b.dataset.m;if(m==='system'){document.documentElement.removeAttribute('data-theme');try{localStorage.removeItem('tmTheme');}catch(_){}}else{document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('tmTheme',m);}catch(_){}}mark();});mark();})();
 </script>
 ${TM_NAV}${TM_CLOSE}</body></html>`;
@@ -1502,12 +1555,12 @@ const contactLink = (c) => {
 const TAGS = [['bug', 'Bug'], ['feature', 'Feature'], ['other', 'Other']];
 
 function inboxPage(notes, listKey, view) {
-  const { index, hits, from, f, fw } = view;
+  const { index, hits, from, f, fw, dev = 'pl', laserRel = null } = view;
   const all = index.map((e) => e.m);
   const open = all.filter((m) => !m.handled).length;
   const count = (t) => all.filter((m) => m.tag === t).length;
   const q = (over) => {
-    const p = new URLSearchParams({ key: listKey, f, ...(fw ? { fw } : {}), ...over });
+    const p = new URLSearchParams({ key: listKey, f, ...(fw ? { fw } : {}), ...(dev !== 'pl' ? { dev } : {}), ...over });
     if (!p.get('from') || p.get('from') === '0') p.delete('from');
     return '/feedback/inbox?' + p;
   };
@@ -1518,7 +1571,7 @@ function inboxPage(notes, listKey, view) {
   const statsRows = versions.map((v) => {
     const s = all.filter((m) => m.fw === v);
     return `<tr${fw === v ? ' class="on"' : ''}>
-      <td><a href="${esc(q({ fw: v, from: 0 }))}">${esc(v)}</a> <a href="https://github.com/slibbinas/TinyMakerWifi/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" title="What shipped in ${esc(v)} (GitHub release)" style="color:var(--muted);text-decoration:none">&#8599;</a></td>
+      <td><a href="${esc(q({ fw: v, from: 0 }))}">${esc(v)}</a> ${dev === 'l' && !(laserRel && laserRel.has(v)) ? '<span style="color:var(--muted)" title="No GitHub release: a test build or a withdrawn version">not released</span>' : `<a href="https://github.com/slibbinas/${dev === 'l' ? 'TinyLaser' : 'TinyMakerWifi'}/releases/tag/v${encodeURIComponent(v)}" target="_blank" rel="noopener" title="What shipped in ${esc(v)} (GitHub release)" style="color:var(--muted);text-decoration:none">&#8599;</a>`}</td>
       <td>${s.length}</td>
       <td${s.filter((m) => m.tag === 'bug').length ? ' class="bug"' : ''}>${s.filter((m) => m.tag === 'bug').length}</td>
       <td>${s.filter((m) => m.tag === 'feature').length}</td>
@@ -1536,7 +1589,7 @@ function inboxPage(notes, listKey, view) {
       ${(n.photoUrls || []).length ? `<div class="shots">${n.photoUrls.map((u) =>
         `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="attached photo" loading="lazy"></a>`).join('')}</div>` : ''}
       <div class="verdict${n.verdict ? '' : ' blank'}">
-        <label>Verdict — what we agreed${n.tok ? ' <span class="vat" title="This note carries a ticket: its submitter reads this verdict through their status link">· visible to its submitter</span>' : ''}${n.verdictAt ? ` <span class="vat">${when(n.verdictAt)}</span>` : ''}</label>
+        <label>Verdict - what we agreed${n.tok ? ' <span class="vat" title="This note carries a ticket: its submitter reads this verdict through their status link">· visible to its submitter</span>' : ''}${n.verdictAt ? ` <span class="vat">${when(n.verdictAt)}</span>` : ''}</label>
         <textarea rows="2" placeholder="e.g. Real bug, fixed in 0.15.1 · Duplicate of the resin estimate note · Backlog #31, after 1.0.0">${esc(n.verdict)}</textarea>
         <button class="save" disabled>Save</button>
       </div>
@@ -1544,7 +1597,8 @@ function inboxPage(notes, listKey, view) {
         ${n.num ? `<a class="num" href="#n${esc(n.num)}" title="Link to this case">#${esc(n.num)}</a>` : ''}
         <time>${when(n.at)}</time>
         ${n.fw ? `<span class="pill">${esc(n.fw)}${n.build ? ` <em>${esc(n.build)}</em>` : ''}</span>` : ''}
-        ${n.src === 'printer' ? '<span class="pill src" title="Sent from a printer dashboard, not the open site">🖨 from a printer</span>' : ''}
+        ${n.device === 'tinylaser' ? '<span class="pill src" title="Sent from a TinyLaser engraver (Hanboost T1)">🔦 TinyLaser</span>'
+          : n.src === 'printer' ? '<span class="pill src" title="Sent from a printer dashboard, not the open site">🖨 from a printer</span>' : ''}
         ${n.src === 'slicer' ? '<span class="pill src" title="Marked on the model in the dashboard preview - coordinates and the exact build are in the note">⌖ slicer markers</span>' : ''}
         ${contactLink(n.contact)}
         <span class="tags">${TAGS.map(([v, label]) =>
@@ -1557,7 +1611,7 @@ function inboxPage(notes, listKey, view) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Feedback inbox — TinyMakerWifi</title>
+<title>Feedback inbox - TinyMakerWifi</title>
 <script>(function(){try{var q=new URLSearchParams(location.search).get('theme');
   var t=(q==='light'||q==='dark')?q:localStorage.getItem('tmTheme');
   if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})()</script>
@@ -1637,6 +1691,7 @@ h1 .mark{width:24px;height:24px;flex:none}
 .empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:40px 20px;text-align:center;color:var(--muted)}
 .empty .big{font-size:2rem;margin-bottom:6px}
 footer{color:var(--muted);font-size:.76rem;text-align:center}
+.devsel{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:.85rem}.devsel label{display:inline-flex;align-items:center;cursor:pointer;user-select:none;border:1px solid var(--line);border-radius:12px;padding:3px 11px;background:var(--pill,transparent);color:var(--text);font-size:12.5px}.devsel input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.devsel label:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.devsel label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 footer a{color:#84bcf8;text-decoration:none}
 </style></head><body><div class="wrap">
 <div class="tmtop"><p class="tmcrumb"><a href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Feedback inbox</p>
@@ -1648,6 +1703,8 @@ footer a{color:#84bcf8;text-decoration:none}
 <header>
   <h1><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg><b>TinyMakerWifi</b> feedback</h1>
 </header>
+<div class="devsel"><label><input type="checkbox" data-dv="p"${dev.includes('p') ? ' checked' : ''}> TinyMaker printers</label><label><input type="checkbox" data-dv="l"${dev.includes('l') ? ' checked' : ''}> TinyLaser engravers</label></div>
+<script>document.querySelectorAll('input[data-dv]').forEach(function(b){b.addEventListener('change',function(){var on='';document.querySelectorAll('input[data-dv]').forEach(function(x){if(x.checked)on+=x.dataset.dv;});var u=new URL(location.href);u.searchParams.delete('from');if(on==='pl')u.searchParams.delete('dev');else u.searchParams.set('dev',on);location.href=u;});});</script>
 ${all.length ? `<div class="filters">
   <a class="${f === 'open' ? 'on' : ''}" href="${esc(q({ f: 'open', from: 0 }))}">New (${open})</a>
   ${TAGS.map(([v, label]) => `<a class="${f === v ? 'on' : ''}" href="${esc(q({ f: v, from: 0 }))}">${label} (${count(v)})</a>`).join('')}
@@ -1655,7 +1712,7 @@ ${all.length ? `<div class="filters">
   ${fw ? `<a class="fwOff" href="${esc('/feedback/inbox?key=' + encodeURIComponent(listKey) + '&f=' + esc(f))}">${esc(fw)} ✕</a>` : ''}
 </div>` : ''}
 ${versions.length ? `<details class="stats"${versions.length > 1 ? ' open' : ''}>
-  <summary>Per release${fw ? ` — filtering by ${esc(fw)}` : ''}</summary>
+  <summary>Per release${fw ? ` - filtering by ${esc(fw)}` : ''}</summary>
   <div class="scroll"><table>
     <thead><tr><th>Release</th><th>Notes</th><th>Bugs</th><th>Features</th><th>Photos</th><th>Open</th></tr></thead>
     <tbody>${statsRows}</tbody>
@@ -1663,11 +1720,11 @@ ${versions.length ? `<details class="stats"${versions.length > 1 ? ' open' : ''}
   ${noFw ? `<p class="hint">${noFw} note${noFw === 1 ? '' : 's'} without a version (sent straight from the site).</p>` : ''}
 </details>` : ''}
 ${notes.length ? cards : all.length
-  ? `<div class="empty"><div class="big">✅</div>Nothing here — try another filter.</div>`
+  ? `<div class="empty"><div class="big">✅</div>Nothing here - try another filter.</div>`
   : `<div class="empty"><div class="big">📭</div>Nothing yet. The form is at <a href="/feedback/">tinymakerwifi.com/feedback</a>.</div>`}
 ${hits > PAGE ? `<div class="pager">
   ${from > 0 ? `<a href="${esc(q({ from: Math.max(0, from - PAGE) }))}">← Newer</a>` : '<span></span>'}
-  <span class="range">${from + 1}–${Math.min(from + PAGE, hits)} of ${hits}</span>
+  <span class="range">${from + 1}-${Math.min(from + PAGE, hits)} of ${hits}</span>
   ${from + PAGE < hits ? `<a href="${esc(q({ from: from + PAGE }))}">Older →</a>` : '<span></span>'}
 </div>` : ''}
 <footer>Private page · <a href="/feedback/csv?key=${encodeURIComponent(listKey)}">download CSV</a> · <a href="/feedback/list?key=${encodeURIComponent(listKey)}">raw JSON</a></footer>

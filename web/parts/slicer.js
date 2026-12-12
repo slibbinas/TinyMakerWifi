@@ -2353,12 +2353,22 @@ $('slicerSave').addEventListener('click',async()=>{
        atsirado. Butina del „rename" - zr. `renamed` zemiau. */
     const namesBefore=(typeof filesItems!=='undefined'&&filesItems)
       ? filesItems.filter(i=>i.type==='model').map(i=>i.name) : [];
+    /* Atskaita pries pat kiekviena siuntima, is SVIEZIOS busenos: kiek importu printeris
+       jau atmetes ir kiek laiko veikia. Daugiau atmestu - atmestas sitas; maziau
+       sekundziu - printeris per ispakavima persikrove. */
+    let failN=0, upS=0;
+    const atskaita=async()=>{
+      let st=statusData; try{st=await api('/api/status',null,8000);}catch(e){}
+      failN=(st&&st.importFail&&st.importFail.n)||0; upS=(st&&st.uptimeSecs)||0;
+    };
+    await atskaita();
     {const conflict=await send('');
      if(conflict){
        /* Tas pats langelis, kaip pulto ikelimui - su abieju modeliu palyginimu. */
        const choice=await uploadConflictChoice(conflict);
        if(choice!=='replace'&&choice!=='rename'){cancelled=true;throw new Error('Save cancelled');}
        renamed=choice==='rename';
+       await atskaita();
        await send(choice);
      }}
     /* Ikelta dar nereiskia paruosta: printeris dabar ISPAKUOJA archyva ir tuo
@@ -2381,13 +2391,18 @@ $('slicerSave').addEventListener('click',async()=>{
        kol printeris jau seniai ispakuoja (V 08-20). Nuemus lieka matomas pats slicerio
        modelis, o eiga - snacke. */
     if(typeof slicerOverlayOff==='function')slicerOverlayOff();
+    let atmesta=false;
     for(let i=0;i<180;i++){
       await new Promise(r=>setTimeout(r,1000));
       try{
         const st=await api('/api/status',null,8000);
-        if(!st.busy||st.sdJob!=='import')break;
+        if(!st.busy||st.sdJob!=='import'){
+          atmesta=((st.importFail&&st.importFail.n)||0)>failN||(st.uptimeSecs||0)<upS; break;
+        }
       }catch(e){}
     }
+    // Printeris failo neispakavo: modelio korteleje nera, tad darbas sliceryje lieka.
+    if(atmesta)throw new Error('The printer could not unpack the model - try sending it again.');
     const done=slicerOut;
     /* Pervadinimo atveju TYLIM: prasytas vardas cia dar neteisingas, o blyksnis su
        netikru vardu blogiau nei sekundes tyla - tikra zinute ateina zemiau, kai
