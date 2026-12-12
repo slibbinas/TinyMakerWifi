@@ -174,7 +174,7 @@ window.addEventListener('DOMContentLoaded',function(){window.tmSyncSite();tmWire
 </div>
 
 <header class="hero">
-  <span class="badge">User Manual · v1.1.1</span>
+  <span class="badge">User Manual · v1.2.0</span>
   <h1>TinyMakerWifi</h1>
   <p class="tag">WiFi, wireless upload &amp; over-the-air updates for the TinyMaker resin printer</p>
   <p class="author">by <b>Viktoras Šidlauskas</b> · <a href="https://github.com/slibbinas">@slibbinas</a> · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a></p>
@@ -426,7 +426,7 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
   <p>In the <b>Print</b> menu:</p>
   <ul>
     <li><b>Start a print:</b> select a model and give <kbd>OK</kbd> a short press. The preview shows Layers / Height / Time; press <kbd>Up</kbd> there to estimate resin (see below), or <kbd>OK</kbd> to start.</li>
-    <li><b>Delete a model:</b> press and <b>hold</b> <kbd>OK</kbd> for ~1.5&nbsp;s. A <i>Delete model?</i> confirmation appears - release, then <kbd>OK</kbd> = delete, <kbd>Back</kbd> = keep. Large models take a moment (hundreds of layer files).</li>
+    <li><b>Delete a model:</b> press and <b>hold</b> <kbd>OK</kbd> for ~1.5&nbsp;s. A <i>Delete model?</i> confirmation appears - release, then <kbd>OK</kbd> = delete, <kbd>Back</kbd> = keep. Large models take a moment (hundreds of layer files). This deletes for good - the <a href="#sd-trash">trash</a> is only in the dashboard.</li>
   </ul>
 </section>
 
@@ -575,6 +575,9 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
   <img class="shot" style="max-width:min(100%,355px)" src="images/sd-and-preview.png" alt="The model preview card with a rendered model, its raft and its view controls, and below it the SD manager: a selected model with Start and Delete, the other models, the page arrows and the card-space bar">
   <p>The card leads with the model list - the part you use every day. <b>Upload…</b> sits in its corner: one click opens the file picker and the file starts uploading the moment you choose it. You can also drag an <code>.sl1</code> or <code>.zip</code> from your computer onto the card - the same grey frame while you drag, a short orange flash when the upload starts, red if the file does not belong here (an STL goes to the slicer card instead). Storage sits at the bottom as a thin bar, out of the way until it matters (it turns amber past 85%). Uploading a model that doesn't fit is refused before anything is sent, so the bar is information, not a thing to watch.</p>
   <p>Every model row <b>is</b> the preview button: click it and the browser rebuilds the shape from the sliced layers and renders it into the <b>Model preview</b> card, with a live percentage while it loads, then a compact info line - layers · height · print time · resin - and a <b>Share model</b> button (when TinyMaker Connect is registered). The selected row is highlighted, so a card full of models never leaves you guessing which one is on screen. <b>Start</b> and <b>Delete</b> appear on the row itself - under the mouse on a computer, on a tap on the phone - and Start goes straight to the <i>Start this print?</i> question without waiting for the preview.</p>
+  <p id="sd-trash"><b>Trash (1.2.0).</b> <b>Delete</b> in the dashboard moves the model to a trash on the SD card - at once, instead of removing hundreds of layer files while you wait. The line under the list then shows <b>Trash: 1 · 25 MB</b>: click it to <b>Restore</b> a model, or <b>Empty trash</b> to free the space for good (the printer's screen shows the progress). The trash is never emptied by itself, and what is in it still takes space on the card. On a completely full card there is no room for the move, so the model is deleted for good. Deleting on the printer itself is always for good.</p>
+  <p><b>What “hidden” means.</b> If the card holds things that are not printable models, the same line says <b>8 hidden</b>. Click it to see each one and why: the printer's own file, kept by Windows or macOS, a folder without layer 1, not a model file. Things the printer does not use can be moved to the trash from there; its own files cannot.</p>
+  <p><b>The last print</b> is marked in the list: <i>Last: finished</i>, <i>stopped</i>, <i>power cut</i>, <i>out of resin</i> or <i>homing error</i>, with how long ago. A dry run does not count.</p>
   <p>The card itself is always on the dashboard, like the SD manager: before anything is previewed it shows a hint, and the last previewed model is remembered - a page reload brings it straight back from the saved preview (no re-render, nothing to redo).</p>
   <p>The preview is a real, smoothly-shaded 3D model rendered on the graphics card (three.js - fetched once, then kept on the printer's SD card, so it works with no internet and survives firmware updates). Around it:</p>
   <ul>
@@ -973,7 +976,7 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
    closed by script, and the TinyMakerWifi link at the top leads home instead (V 2026-09-26). */
 (function(){try{var h=document.referrer?new URL(document.referrer).hostname:"";var lan=/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h)||/\.local$/.test(h);if(!(lan&&history.length<=1))return;document.querySelectorAll(".tmclose").forEach(function(e){e.hidden=false;});var a=document.querySelector(".tmcrumb a,.crumb a");if(a){var o=new URL(document.referrer).origin+"/";a.textContent="Printer";a.href=o;a.title="Back to the printer dashboard";a.onclick=function(){window.close();setTimeout(function(){location.href=o;},300);return false;};}}catch(e){}})();</script>
 <footer>
-  <p>TinyMakerWifi · User Manual · v1.1.1 · by Viktoras Šidlauskas · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a><br>
+  <p>TinyMakerWifi · User Manual · v1.2.0 · by Viktoras Šidlauskas · <a href="https://tinymakerwifi.com">tinymakerwifi.com</a><br>
   Based on the open-source <a href="https://tinymaker3d.com/">TinyMaker 3D printer</a>. Firmware MIT-licensed.</p>
 </footer>
 </body>
