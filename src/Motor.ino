@@ -413,6 +413,7 @@ void lower_print(){
    atstumo ir greicio. Galutinis pakelimas veliau persiskaiciuoja tiksliai, tad
    ivertis tik pagereja. */
 void publishStopEstimate(int fromPhase) {
+  if (fromPhase == 10) stoppedInRefillWait = true;   // SD-last: every Stop path passes here
   /* `fromPhase` - kas vyko PASPAUDIMO metu (1 kuria, 2 kelia, 3 leidzia; 6 - stovim
      pauzeje). Perduodam argumentu del tos pacios priezasties, kaip ir
      publishPauseEstimate: visi kvieteajai pries tai jau pasistato „stabdom" (4). */
