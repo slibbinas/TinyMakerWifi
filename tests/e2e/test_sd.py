@@ -38,9 +38,11 @@ def test_tas_pats_vardas_kitas_modelis(namai, modeliai, tmp_path):
         p.js("__layers.length=0")
         # EXCEPTION: the OS file dialog cannot be driven (see test_ikelimas).
         p.page.set_input_files('#uploadFile', str(failas))
-        p.until("document.getElementById('uploadHint').textContent.includes('complete')&&!uploadBusy", timeout=40000)
+        # The upload number in the list says it landed. Not the "Upload complete" line: the
+        # next status poll overwrites it, and a busy page can miss it altogether (CI 12-12).
+        p.until("!uploadBusy&&filesItems.some(i=>i.name==='bandymas'&&i.importSeq&&String(i.importSeq)!==%r)"
+                % (versijos[-1] if versijos else ''), timeout=90000)
         if not versijos:            # the second time the open preview must reload by itself
-            p.until("filesItems.some(i=>i.name==='bandymas')")
             p.click(ROW % 'bandymas')
         p.until("slicesCache.name==='bandymas'&&slicesCache.slices.length===20"
                 "&&slicesCache.ver===modelStamp('bandymas')&&!previewLoadingName", timeout=90000)
