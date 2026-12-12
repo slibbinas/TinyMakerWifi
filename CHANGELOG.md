@@ -13,6 +13,32 @@ the upstream TinyMaker3D firmware is `1.0.2`. Format follows
 Credits: features are by **Viktoras Šidlauskas ([@slibbinas](https://github.com/slibbinas))**
 unless noted. Community contributors are tagged inline.
 
+## [1.2.0] - 2026-12-12
+
+The SD card release: deleting is instant and can be undone.
+
+### Added
+
+- **Trash.** **Delete** in the dashboard moves the model to a trash on the SD card, at once - no
+  more waiting while hundreds of layer files are removed. The line under the list shows what the
+  trash holds and how much space it takes; click it to **Restore** a model or **Empty trash**. It
+  is never emptied by itself. On a completely full card there is no room for the move, so the
+  model is deleted for good, as before. Deleting on the printer itself is still for good.
+- **"N hidden" explains itself** ([#105](https://github.com/slibbinas/TinyMakerWifi/issues/105)).
+  Click it to see what else is on the card and why it is not in the list. Files the printer does
+  not use can be moved to the trash from there; the printer's own files cannot.
+- **The last print is marked in the list** with how it ended - finished, stopped, power cut, out
+  of resin or homing error - and how long ago. For clients: `lastPrint` in `/api/status`.
+
+### Changed
+
+- The "Locked while printing" note on the SD card is gone: the card is folded then, so nobody saw it.
+
+### Good to know
+
+- **Going back to 1.1.1 or older empties the trash at the first start.** Older versions do not know
+  it and treat it as leftovers. Restore what you want to keep first.
+
 ## [1.1.1] - 2026-12-12
 
 Three fixes around uploading models. Nothing else changes.

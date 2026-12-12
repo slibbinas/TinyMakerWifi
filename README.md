@@ -30,6 +30,7 @@ Modified and extended firmware for the open-source **TinyMaker** MSLA resin 3D p
 * **Boot update check** - shortly after WiFi connects at boot the printer checks for new firmware and offers *Install / Later* right on the screen (switchable) *(contributed by [@Briadark](https://github.com/Briadark))*
 * **Boot animations** - pick the animation the printer plays at power-on (System → Advanced, or staged in the dashboard and applied with *Save config*), preview it with **Show** right on the printer's screen, install new ones one-click from the **Default library** or the community site, or **Shuffle** a random one each boot *(base contributed by [@Tann2019](https://github.com/Tann2019))*
 * **Exposure calibration test** - cures an 8-bar test strip straight from the printer (System → Advanced), each bar a different exposure; no slicer or SD file needed
+* **Trash on the SD card** - deleting a model in the dashboard is instant and can be undone; *N hidden* shows what else is on the card and why, and the last print is marked in the list with how it ended
 * **LCD test** - shows 5 patterns (white, checkerboard, rows, columns, frame with a cross) on the masking screen, so a faulty screen or ribbon cable can be told from a faulty file (System → Advanced → Resin; vat off, white paper on the screen)
 * **Clean Resin Vat** (Maintenance) - full-screen UV exposure cures a thin skin over the vat so debris lifts out in one piece (stock TinyMaker feature, kept and counted into LED hours)
 * **Named resin profiles** - one resin, one recipe: layer height, both exposures, base and transition layers, all four lift settings, the resin’s density with its weighing calibration, plus a **grey threshold** (anti-aliased edge pixels the resin does not cure are drawn black) and a **wait before exposure** (the UV stays off while a thick resin flows back). Switching resin is one press instead of ten fields. Four profiles are **built into the firmware** - two resins at both layer heights, `Fast fine` / `Fast draft` and `Slow fine` / `Slow draft` (so the list is never empty - no SD card, no network, after a factory reset). The two `Fast` profiles ship with a weighing calibration measured on this printer - a multiplier plus about 0.6 ml of film that stays on the plate each print - while the `Slow` pair starts uncalibrated until you weigh a print. A **library of ready-made profiles** can be installed from the picker; a “✓ tested by” badge means someone actually printed with that resin on this printer. Pick the resin from the dashboard’s main view, from Settings → Print, or at the machine under System → Advanced → Resin
@@ -228,6 +229,8 @@ No network? Copy an `.sl1` or `.zip` (exported by PrusaSlicer/UVtools) into the 
 ## Deleting uploaded models
 
 In the **Print** menu, **press and hold OK for ~1.5 seconds** on a model - a *Delete model?* confirmation appears (release the button first, then **OK = Delete**, **Back = No**). Deletion removes the whole model folder from the SD card and shows a progress bar (large models take a while - hundreds of layer files). A short OK press starts printing as usual.
+
+In the **dashboard**, *Delete* moves the model to a trash on the card instead: it is instant, **Restore** brings the model back, and **Empty trash** frees the space. The trash still takes space until you empty it.
 
 ## Web dashboard
 
