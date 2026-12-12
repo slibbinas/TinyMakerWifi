@@ -1,2 +1,2 @@
-1.1.0
-https://slibbinas.github.io/TinyMakerWifi/firmware-1.1.0.bin
+1.1.1
+https://slibbinas.github.io/TinyMakerWifi/firmware-1.1.1.bin
