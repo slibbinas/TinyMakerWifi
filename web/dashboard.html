@@ -6216,6 +6216,8 @@ const renderPrintWait=()=>{
 // alike - at the shared coordinate-less centre spot. Clears itself and
 // announces the result when the job ends.
 let sdJobCur='',sdJobLast='',sdJobLastName='';
+let importQueuedName='',importQueuedAt=0;   // musu ikelimas, kurio ispakavimo dar nematem
+let importFailSeen=null;   // paskutinio jau paskelbto nepavykusio importo numeris
 /* Musu trynimas, kuri printeris prieme i eile, bet apklausa jo darbo dar nemate. Mazas
    modelis istrinamas greiciau, nei ateina kitas atsakymas - tada darbo apklausa
    nepamatydavo niekada, ir „Deleting ... starting…" kabodavo, o modelis likdavo
@@ -6232,8 +6234,29 @@ const shortName=(n,max=24)=>{n=String(n||'');return n.length>max?(n.slice(0,max-
 const renderSdJob=s=>{
   const job=(s&&s.sdJob)||'',name=(s&&s.sdJobName)||'';
   const e=$('statusMsg');
-  if(job)deleteQueuedName='';
+  if(job)deleteQueuedName=importQueuedName='';
+  /* Atskaita - is pirmo atsakymo, net jei darbas kaip tik vyksta: atidarius pulta per
+     ispakavima nesekme kitaip taptu atskaita ir butu paskelbta „Unpacked". */
+  const f=(s&&s.importFail)||null, fn=f?Number(f.n)||0:0;
+  if(importFailSeen===null)importFailSeen=fn;
   if(!job){
+    /* Nepavykes importas: printeris ji praneša skaitliuku, nes pats darbas gali baigtis
+       greiciau, nei ateina kita apklausa - tada „Uploading" kabodavo amzinai, o spejus
+       pamatyti buvo skelbiama „Unpacked" (V 2026-12-12). Kol musu ikelimas dar neuzdarytas,
+       palaukiam kitos apklausos. */
+    if(fn&&fn!==importFailSeen){
+      if(uploadBusy)return;
+      importFailSeen=fn; importQueuedName='';
+      snackProgressClear(); sdJobCur=''; sdJobLast=''; sdJobLastName=''; sdJobQuietUntil=0;
+      msg('Import failed: '+shortName(f.name)+' - the printer could not unpack the file',true);
+      return;
+    }
+    importFailSeen=fn;   // printeriui persikrovus skaitliukas prasideda is naujo
+    // Ikelimas ispakuotas greiciau, nei atejo apklausa - ta pati taisykle kaip trynimui.
+    if(importQueuedName&&!uploadBusy&&statusReqAt>=importQueuedAt){
+      if(!sdJobCur){sdJobCur='-';sdJobLast='import';sdJobLastName=importQueuedName;}
+      importQueuedName='';
+    }
     if(deleteQueuedName&&statusReqAt>=deleteQueuedAt){
       if(!sdJobCur){sdJobCur='-';sdJobLast='delete';sdJobLastName=deleteQueuedName;}
       deleteQueuedName='';
@@ -6722,7 +6745,7 @@ $('uploadForm').addEventListener('submit',async e=>{e.preventDefault();const f=$
   /* Vienas zodis visam keliui: „Unpacking" / „Unpacked". Anksciau tas pats dalykas
      vadinosi ir „importing", ir „imported", ir „uploaded" - telefone matei „Predator2
      imported", nors pulte ka tik rase „Unpacking" (V 08-14). */
-  if(r&&r.queued){$('uploadHint').textContent='Uploaded in '+formatShortTime(Date.now()-started)+' - the printer is unpacking it now.';}
+  if(r&&r.queued){importQueuedName=r.name||f.name;importQueuedAt=Date.now();$('uploadHint').textContent='Uploaded in '+formatShortTime(Date.now()-started)+' - the printer is unpacking it now.';}
   else{$('uploadHint').textContent=(r&&r.renamed?'Unpacked as '+r.name+'. ':'Upload complete in '+formatShortTime(Date.now()-started)+'.');loadFiles();}}catch(err){$('uploadHint').textContent=err.message;}finally{uploadBusy=false;sdJobQuietUntil=Date.now()+20000;bgJob='';syncActionLocks();}});
 /* Drag-drop i SD manageri (.zip/.sl1) ir i slicer (.stl). Numestas failas eina TUO
    PACIU keliu, kaip rinkiklis: SD -> #uploadFile + submit (dydis, Replace/Rename,

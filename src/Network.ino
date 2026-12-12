@@ -2893,6 +2893,16 @@ void handleApiStatus() {
   out += sdJobDone;          // String() temporaries add nothing here, and this
   out += ",\"sdJobTotal\":"; // answer is built for every client every 2 s
   out += sdJobTotal;
+  out += ",\"importFail\":";   // null, or the last failed import since boot
+  if (sdImportFails > 0) {
+    out += "{\"n\":";
+    out += sdImportFails;
+    out += ",\"name\":\"";
+    out += jsonEscape(sdImportFailName);
+    out += "\"}";
+  } else {
+    out += "null";
+  }
   /* Ar derva pasirinkta. Turi buti BUTENT cia, o ne /api/config: pultas
      apklausia /api/status kas 2 s, o config'a skaito tik atsidaromas - antras
      atidarytas pultas apie profilio istrynima kitaip nesuzinotu ir rodytu
@@ -5823,6 +5833,7 @@ void sdJobRun() {
       }
     } else {
       DBGLN("SD job import FAILED");
+      sdImportFails++; sdImportFailName = sdJobName;   // the dashboards say so too
       netMessage("Import FAILED", sdJobName.c_str());
     }
     delay(1500);

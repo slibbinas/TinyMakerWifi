@@ -193,6 +193,12 @@ String sdJobName = "";              // model the job works on (shown in /api/sta
 String sdJobZipPath = "";           // import: uploaded archive waiting to be unpacked
 ModelImportOptions sdJobImportOptions;  // import: options captured from the upload request
 bool sdJobRunning = false;          // true while the job body executes (enables servicing)
+// The last import that failed, for /api/status. Only the printer's screen said so:
+// a dashboard saw the job end and announced "Unpacked", or, when the job was too
+// short for its poll, kept "Uploading" forever. The counter is what tells a new
+// failure from one already shown; RAM only, 0 = none since boot.
+uint16_t sdImportFails = 0;
+String sdImportFailName = "";
 // SD-prog: how far the job is. The printer's own screen has shown this all
 // along ("Unpacking layers 120/240", the delete bar); the numbers simply never
 // reached /api/status, so every dashboard sat on a mute "Importing model" for

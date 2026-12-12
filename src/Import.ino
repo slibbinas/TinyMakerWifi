@@ -883,6 +883,7 @@ void importSelectedArchive() {
   #endif
   bool ok = importZipModel(src.c_str(), name, options, result, error);
   #if ENABLE_NETWORK
+  if (!ok) { sdImportFails++; sdImportFailName = name; }   // before the job clears
   sdJobRunning = false; sdJobKind = ""; sdJobName = "";
   sdJobDone = sdJobTotal = 0;
   if (ok) sdRev++;   // 0-28: dashboards refresh their SD list
