@@ -1612,9 +1612,8 @@ bool deleteSdItem(const String &requestedName, String &error) {
     // Start does not look at the card again: it would "print" missing layers, a
     // full run of black masks. The old delete job ended on the idle screen too.
     if (screen == 11 || screen == 111 || (screen >= 113 && screen <= 116)) {
-      startFromResin = false;
-      resinWarnAccepted = false;
-      refillAsked = false;
+      startFromResin = false; webStartPrint = false;
+      resinWarnAccepted = false; refillAsked = false;
       restoreIdleScreen();
     }
     return true;

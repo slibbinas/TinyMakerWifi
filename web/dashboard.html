@@ -6379,7 +6379,7 @@ const renderSdJob=s=>{
         filesTrashN=-1;
         loadFiles().then(()=>{
           if(filesTrashN>0)msg(filesTrashN+' item'+(filesTrashN===1?'':'s')+' could not be deleted - remove with a card reader',true);
-          else msg('Trash emptied');});
+          else if(filesTrashN===0)msg('Trash emptied');});   // -1: saraso nuskaityti nepavyko - nespejam
       }else if(sdJobLast==='delete'){
         sdJobQuietUntil=0;   // darbas baigtas - tyla nebereikalinga
         msg('Deleted '+shortName(sdJobLastName));
