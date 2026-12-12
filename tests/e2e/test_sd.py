@@ -156,6 +156,34 @@ def test_trynimas(namai):
 
 
 @pytest.mark.stendas('writes a model to the SD card')
+@pytest.mark.parametrize('vardas', ['sugadintas', 'sugadintas-ilgai'])
+def test_nepavykes_importas(namai, tmp_path, vardas):
+    """Printeriui nepavykus išpakuoti failo rašoma „Import failed“, ne „Unpacked“ ir ne amžinas „Uploading“ -
+    ir kai darbas baigiasi iškart, ir kai pultas spėja jį pamatyti."""
+    p = namai
+    blogas = tmp_path / (vardas + '.zip')
+    blogas.write_bytes(b'not a zip ' * 300)
+    for _ in range(2):      # a second failure of the same file must be announced too
+        p.page.set_input_files('#uploadFile', str(blogas))      # EXCEPTION: see test_ikelimas
+        p.until("document.getElementById('statusMsg').textContent.includes('Uploading')")
+        if 'ilgai' in vardas:
+            p.until("document.getElementById('statusMsg').textContent.includes('Unpacking')")
+        p.until("document.getElementById('statusMsg').textContent.includes('Import failed: sugadintas')", timeout=20000)
+        p.shot('Nepavykęs importas')
+    assert vardas not in rows(p)
+    assert not p.js("uiBusy()")
+
+
+@pytest.mark.stendas('writes a model to the SD card')
+def test_labai_greitas_importas(namai, tmp_path):
+    """Išpakavimas baigėsi greičiau, nei pultas spėjo jį pamatyti: vis tiek rašoma „Unpacked“, „Uploading“ nekabo."""
+    from modeliai import sl1
+    p = namai
+    p.page.set_input_files('#uploadFile', str(sl1(tmp_path / 'greitas.sl1', layers=5)))      # EXCEPTION: see test_ikelimas
+    p.until("document.getElementById('statusMsg').textContent.includes('Unpacked greitas')", timeout=20000)
+
+
+@pytest.mark.stendas('writes a model to the SD card')
 def test_ikelimas(namai, modeliai):
     """SL1 failo įkėlimas: eiga, „Upload complete“, ir modelis atsiranda SD sąraše."""
     p = namai

@@ -18,6 +18,12 @@ File zipSrcFile;
 // ===================================================================================
 // unzipLIB <-> SdFat callbacks
 // ===================================================================================
+// unzOpen() does not check what zipOpen returned: after a NULL it still seeks and
+// reads, then closes. So a ZIP that would not open rebooted the printer (crash
+// telemetry 12-07, zipSeek on a null File). The callbacks answer "no data" for a
+// null handle instead, and openZIP returns its error. Guarded here rather than
+// before each openZIP: one place covers every caller, and there is no gap between
+// a check and the library's own open.
 void *zipOpen(const char *filename, int32_t *size) {
   zipSrcFile = SD.open(filename);
   if (!zipSrcFile) return NULL;
@@ -34,12 +40,14 @@ void zipClose(void *p) {
 int32_t zipRead(void *p, uint8_t *buffer, int32_t length) {
   ZIPFILE *pzf = (ZIPFILE *)p;
   File *f = (File *)pzf->fHandle;
+  if (!f) return 0;
   return f->read(buffer, length);
 }
 
 int32_t zipSeek(void *p, int32_t position, int iType) {
   ZIPFILE *pzf = (ZIPFILE *)p;
   File *f = (File *)pzf->fHandle;
+  if (!f) return -1;
   if (iType == SEEK_SET)      f->seek(position);
   else if (iType == SEEK_CUR) f->seek(f->position() + position);
   else                        f->seek(f->size() + position); // SEEK_END
@@ -709,6 +717,7 @@ bool unpackModelToEmptyDir(const char *zipPath, const char *destDir, ModelSummar
   int minN = 0x7FFFFFFF;
   if (zip->openZIP(zipPath, zipOpen, zipClose, zipRead, zipSeek) != UNZ_OK) {
     delete zip; free(buf);
+    deleteModelFolder(destDir, false);   // made above, still empty
     return false;
   }
   zip->gotoFirstFile();
@@ -730,6 +739,7 @@ bool unpackModelToEmptyDir(const char *zipPath, const char *destDir, ModelSummar
 
   if (zip->openZIP(zipPath, zipOpen, zipClose, zipRead, zipSeek) != UNZ_OK) {
     delete zip; free(buf);
+    deleteModelFolder(destDir, false);   // made above, still empty
     return false;
   }
   zip->gotoFirstFile();
@@ -873,6 +883,7 @@ void importSelectedArchive() {
   #endif
   bool ok = importZipModel(src.c_str(), name, options, result, error);
   #if ENABLE_NETWORK
+  if (!ok) { sdImportFails++; sdImportFailName = name; }   // before the job clears
   sdJobRunning = false; sdJobKind = ""; sdJobName = "";
   sdJobDone = sdJobTotal = 0;
   if (ok) sdRev++;   // 0-28: dashboards refresh their SD list

@@ -467,6 +467,16 @@ window.XMLHttpRequest=function(){
           // answered it with "model not found".
           var sent=(data&&data.get&&data.get('file')&&data.get('file').name)||'';
           sent=sent.replace(/\.(zip|sl1)$/i,'').replace(/[^A-Za-z0-9_-]/g,'');
+          // A file the printer cannot unpack: the upload itself is accepted, and the
+          // failure only shows in the status (importFail) - as on the real printer.
+          // "sugadintas-ilgai" is seen unpacking for a while first, the other fails at once.
+          if(/^sugadintas/.test(sent)){
+            var fail=function(){delete STATUS.sdJob;delete STATUS.sdJobName;STATUS.busy=false;
+              STATUS.importFail={n:((STATUS.importFail||{}).n||0)+1,name:sent};};
+            if(/ilgai/.test(sent)){STATUS.sdJob='import';STATUS.sdJobName=sent;STATUS.busy=true;setTimeout(fail,5000);}
+            else fail();
+            self._status=201;self._responseText=JSON.stringify({ok:true,queued:true,name:sent});
+            if(self.onload)self.onload({});return;}
           var ml=parseFloat(data&&data.get&&data.get('resin_ml'))||0;
           uploadedSeq++;
           var name=sent||('MyUpload'+(uploadedSeq>1?uploadedSeq:''));
@@ -479,7 +489,7 @@ window.XMLHttpRequest=function(){
             IMPORT_SEQ[name]=uploadedSeq;
             STATUS.sdRev++;
             self._status=200;
-            self._responseText=JSON.stringify({ok:true,name:name,layers:src,printLayers:pl,sourceLayers:src,heightMm:MODELS[name][1]});
+            self._responseText=JSON.stringify({ok:true,queued:/^greitas/.test(name),name:name,layers:src,printLayers:pl,sourceLayers:src,heightMm:MODELS[name][1]});
             if(self.onload)self.onload({});
           });
         },2000);}
