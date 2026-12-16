@@ -131,6 +131,32 @@ def test_siauras_langas_be_tarpu(namai):
     assert gaps and max(gaps) <= 16, 'tarpai po eilutėmis (px): %s' % gaps
 
 
+def test_pazymeta_eilute_telpa(namai):
+    """Pažymėta eilutė su ilgiausiu vardu, Start ir Delete telpa į sąrašą bet kokio pločio
+    lange: neišlenda už krašto ir po slinkties juosta (1.2.1 lange 560-900 px išlįsdavo)."""
+    p = namai
+    name = max(rows(p), key=len)
+    # The "Last: finished" mark widens the row: give this one a last print, as a real printer would.
+    p.js("tmDemo.force.lastPrint={name:%r,result:'finished',at:Math.floor(Date.now()/1000)-72000}" % name)
+    p.until("!!document.querySelector(%r)" % ((ROW % name) + ' .lastPill'))
+    p.click(ROW % name)
+    p.until("document.querySelector('#filesList .file.sel')?.dataset.n===%r" % name)
+    blogi = {}
+    for w in (420, 480, 520, 560, 600, 640, 700, 760, 820, 900, 1000, 1200):
+        p.page.set_viewport_size({'width': w, 'height': 1000})
+        p.wait(300)
+        per = p.js("""(()=>{const l=document.getElementById('filesList'),r=l.querySelector('.file.sel');
+          const lr=l.getBoundingClientRect().right,b=[...r.querySelectorAll('button')].filter(x=>x.offsetParent);
+          return Math.round(Math.max(r.getBoundingClientRect().right,...b.map(x=>x.getBoundingClientRect().right))-lr)})()""")
+        if per > 1:
+            blogi[w] = per
+    p.page.set_viewport_size({'width': 640, 'height': 1000})
+    p.wait(400)
+    p.js("document.querySelector(%r).scrollIntoView({block:'center'})" % (ROW % name))
+    p.shot('Pažymėta eilutė, 640 px', ('#filesList',))
+    assert not blogi, 'pažymėta eilutė išlenda už sąrašo (lango plotis: px): %s' % blogi
+
+
 def test_suskleidimas(namai):
     """SD kortelės rodyklė suskleidžia sąrašą ir vėl jį išskleidžia."""
     p = namai

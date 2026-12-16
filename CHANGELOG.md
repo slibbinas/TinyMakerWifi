@@ -13,6 +13,15 @@ the upstream TinyMaker3D firmware is `1.0.2`. Format follows
 Credits: features are by **Viktoras Šidlauskas ([@slibbinas](https://github.com/slibbinas))**
 unless noted. Community contributors are tagged inline.
 
+## [1.2.2] - 2026-12-16
+
+Dashboard fix: the selected SD row fits the list again.
+
+### Fixed
+
+- **Selected SD row in a mid-width window** (about 560-900 px): with a **Last: ...** mark on the row, its
+  **Start** and **Delete** stuck out past the right edge of the list, under the scrollbar. Since 1.2.0.
+
 ## [1.2.1] - 2026-12-16
 
 Dashboard fixes: buttons the printer would refuse are grey now, and the SD list fits a narrow window.
