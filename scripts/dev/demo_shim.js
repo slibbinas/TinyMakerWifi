@@ -182,6 +182,12 @@ function delStatus(s){
   s.sdJob='empty';s.sdJobName='trash';s.sdJobTotal=del.total;
   s.sdJobDone=Math.min(del.total,Math.floor(del.total*el/DEL_COUNT_MS));
   s.sdText='Busy';}
+/* Test hook (tests/e2e/test_busenos.py): printer states no click can reach -
+   Web control off, no SD card, a resin-refill pause, a stop or an unpack in progress.
+   tmDemo.force fields overwrite the status the demo printer reports; offline makes it stop
+   answering; finish() ends the running print as finished. The public demo never touches it. */
+window.tmDemo={force:{},offline:false,finish:function(){if(sim)sim.startMs-=1e9;}};
+function forced(s){var f=window.tmDemo.force;for(var k in f)s[k]=f[k];return s;}
 function currentStatus(){
   var s=Object.assign({},STATUS);
   s.dryRun=CONFIG.dryRun;   // the firmware reports it in every status, idle too
@@ -190,7 +196,7 @@ function currentStatus(){
   // What is in the vat (STATUS: refill, weighing, finished prints) minus the running print.
   s.vatRemainingMl=Math.max(0,STATUS.vatRemainingMl-simUsedMl());
   s.vatText=s.vatRemainingMl.toFixed(1)+' ml';
-  if(!sim)return s;
+  if(!sim)return forced(s);
   var el=simElapsed(),cur=Math.min(sim.total,Math.floor(el/sim.secsPerLayer));
   if(cur>=sim.total){ // finished
     STATUS.lifetimePrintSecs+=Math.round(el);
@@ -208,7 +214,7 @@ function currentStatus(){
   s.resinUsedMl=sim.dry?0:+(sim.ml*cur/sim.total).toFixed(1);
   s.resinText=s.resinUsedMl.toFixed(1)+' ml';
   s.sdText='Locked';
-  return s;}
+  return forced(s);}
 
 // -------------------------------------------------- procedural layer slices
 // White silhouette on black, like a real sliced PNG. Radius profile by shape.
@@ -272,6 +278,7 @@ var realFetch=window.fetch.bind(window);
 window.fetch=function(path,opt){
   if(typeof path!=='string'||path.indexOf('/api/')!==0&&path.indexOf('/upload')!==0)
     return realFetch(path,opt);
+  if(window.tmDemo.offline)return Promise.reject(new TypeError('Failed to fetch'));   // printer gone
   var delay=120+Math.random()*180;
   // A preview asks for the model first and its layers right after, so the demo
   // model's layers must be in hand before that answer goes out.

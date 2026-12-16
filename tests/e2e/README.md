@@ -45,6 +45,16 @@ GitHub: darbas `e2e` ([.github/workflows/e2e.yml](../../.github/workflows/e2e.ym
 - Detalės generuojamos kode ([modeliai.py](modeliai.py)), jų matmenys žinomi tiksliai.
 - Telefono dydžio lange pirštų gestai daromi vaizdo viduryje: šalia mygtukų Chrome lietimo pritraukimas pirštą atiduoda mygtukui (kaip ir tikras telefonas).
 
+## Būsenų lentelė
+
+[test_busenos.py](test_busenos.py) kiekvienoje printerio būsenoje ir po kiekvieno veiksmo ir įvykio poros perskaito visus pulto valdiklius ([busenos.py](busenos.py)) ir lygina su [busenos.json](busenos.json), kurį V suderino per lentelę.
+
+- **Keičiant sąsają pirma keičiama lentelė, tada kodas.** Naujas užraktas, mygtukas ar pranešimas pirma parodomas V lentelėje su pasiūlymu (geltonas langelis), ir tik V sutikus taisomas kodas kartu su `busenos.json`.
+- Surinkti, ką rodo pultas: `$env:BUSENOS_RASYTI='<failas>.json'; powershell -File tests\e2e\run.ps1 -Tik "test_busena or test_ivykis" -NoOpen`. Tada testas nieko netikrina, tik įrašo.
+- Lentelė V: `python scripts/dev/busenu_lentele.py <out.html> <duomenys.json> [siulymai.json]` (skydelyje „Project links“ - „Pulto būsenų lentelė“).
+- Būsenos, kurių paspaudimu nepasieksi (be Web control, be SD, be dervos, dervos papildymo pauzė, stabdymas, išpakavimas, printeris neatsako), užduodamos demo printerio kabliu `tmDemo` ([demo_shim.js](../../scripts/dev/demo_shim.js)): tai aplinka, ne naudotojas.
+- Puslapio perkrovimo įvykio nėra: demo printeris gyvena puslapyje ir perkrovus pradeda iš naujo.
+
 ## Ko šis lygis neaptinka
 
 Tikro printerio (SD, spausdinimas, ekranas), tikros vaizdo plokštės ir tikro telefono naršyklės ypatumų, ir to, kur demo printeris atsako ne taip, kaip firmware. Tam - gyvo printerio (`run.ps1 -Lygis gyvas`, tik skaito) ir telefono (`run.ps1 -Lygis telefonas`) lygiai.
