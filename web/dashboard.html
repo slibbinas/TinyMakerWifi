@@ -1447,7 +1447,7 @@ const sdExtraToggle=k=>{sdExtraOpen=sdExtraOpen===k?'':k;sdExtraRender();};
 let sdExtraLocked=false;   // su kokiu uzraktu nupiestas (zr. syncActionLocks)
 const sdExtraRender=()=>{
   if(!sdExtraOpen){show('sdExtra',false);return;}
-  const locked=sdExtraLocked=uiBusy()||!!(statusData&&statusData.webControl===false);
+  const locked=sdExtraLocked=uiBusy()||resumeWaits()||!!(statusData&&statusData.webControl===false);
   const dis=locked?' disabled':'';
   let h='';
   if(sdExtraOpen==='hidden'){
@@ -1766,6 +1766,16 @@ let shareInFlight=false;
    Laikom teksta, o ne vien zyme: kai apklausa pagaliau pavyksta, nuimam TIK ta pati
    sakini - jei tuo metu snacka jau perėmė kas kita (SD darbas, laukimas), jo neliesk. */
 let pollWarnTxt='';
+/* The idle printer stopped answering (the same moment the "Printer busy - waiting" or
+   "Printer not answering" message comes up). Until it answers again nothing sent would
+   reach it, so every action is greyed and the state box says so (V 2026-12-16, state table K1). */
+let printerSilent=false;
+const setPrinterSilent=v=>{
+  if(printerSilent===v)return;
+  printerSilent=v;
+  if(typeof renderStateValue==='function')renderStateValue();
+  if(typeof syncActionLocks==='function')syncActionLocks();
+};
 /* Svetimas ikelimas: kada printeris paskutini karta pasake „priimu" ir kokia zinute
    del to stovi ekrane. Zr. refreshStatus. */
 let lastRxAt=0, rxSnackTxt='';
@@ -3113,6 +3123,7 @@ const refreshStatus=async()=>{
     if(updLock&&updSawDown)location.reload();
     if(updLock&&!updSawDown&&Date.now()-updLockAt>90000){updLock=false;$('updOverlay').classList.remove('on');msg('Update did not start - the printer never went down. Check System > Update on the printer.',true);}
     statusFailCount=0;
+    setPrinterSilent(false);
     if(pollWarnTxt){
       const e=$('statusMsg');
       if(e.textContent===pollWarnTxt)msg('',false);
@@ -3184,9 +3195,14 @@ const refreshStatus=async()=>{
        tyli iki ~20 s (ismatuota 08-19), o po jo ateina ispakavimas su savo snacku. */
     if(deleteBusy||Date.now()<sdJobQuietUntil||uploadBusy||startBusy||sdJobCur||printWaitCur||previewBusy||sliceCacheBusy||slicerLibBusy
        ||(Date.now()-lastRxAt<30000)){}
-    else if(statusData&&statusData.busy&&statusFailCount>=2)msg(statusFailCount>=4
-      ?'The printer answers slowly on this network. You can give it more time in Settings > Network.'
-      :'Syncing with printer at the next safe network window...',true);
+    /* Kept in `pollWarnTxt` so the first answer takes it down; as a plain 6 s warning it
+       stayed up after the printer was back (V 2026-12-16, state table K2). */
+    else if(statusData&&statusData.busy&&statusFailCount>=2){
+      pollWarnTxt=statusFailCount>=4
+        ?'The printer answers slowly on this network. You can give it more time in Settings > Network.'
+        :'Syncing with printer at the next safe network window...';
+      msg(pollWarnTxt,true,true);
+    }
     // A single missed poll is routine while the printer does SD-heavy work
     // (scans, slice streaming) - only speak up when it keeps failing. An
     // out-of-band import (PrusaSlicer upload) blocks the whole web server
@@ -3228,12 +3244,14 @@ const refreshStatus=async()=>{
       const kartojam=$('statusMsg').textContent===t;
       pollWarnTxt=t;
       msg(t,false,true,kartojam);
+      setPrinterSilent(true);
     }
     else if(statusFailCount>=1){
       pollWarnTxt=bgJob
         ?(bgJob+' - the printer stops answering until it finishes.')
         :'Printer not answering - an upload, share or other background job is probably holding it, or it is offline.';
       msg(pollWarnTxt,true,true);   // lipnus: nuimsim, kai printeris atsakys
+      if(statusData&&!statusData.busy)setPrinterSilent(true);
     }
   }finally{statusInFlight=false;}
 };
@@ -3485,8 +3503,7 @@ const renderFiles=()=>{
   const busy=uiBusy();
   // resinSet===false: derva nepasirinkta, printeris tokia uzklausa atmes su 409,
   // tad Start neturi atrodyti gyvas nei cia, nei modelio kortoje (08-17).
-  const noResin=statusData&&statusData.resinSet===false;
-  const dis=(busy||noResin||(statusData&&statusData.webControl===false))?' disabled':'';
+  const dis=sdRowsOff()?' disabled':'';
   // The busy case is already stated once, above the list (see loadConfig).
   let h='';
   if(!slice.length&&!busy)h+='<div class="hint">'+(q?'No models match the filter.':'No printable model folders or SL1/ZIP archives found.')+'</div>';
@@ -3526,7 +3543,7 @@ const renderFiles=()=>{
     const lp=isModel?lastPrintPill(it.name):'';
     const ico=isModel?rowIcon(it.name):'';   // viena uzklausa i saugykla, ne dvi
     if(ico)icoPushSoon(it.name);             // turim, o kortelė gal ne - nusiuncia fone
-    const clickable=isModel&&!busy&&!(statusData&&statusData.webControl===false);
+    const clickable=isModel&&!sdRowsOff();
     // Klaviatura: eilute yra mygtukas, tad ja galima pasiekti Tab'u ir paspausti Enter/tarpu
     // (Preview mygtukas tai turejo savaime, o `div` be sio - ne).
     h+='<div class="file'+(sel?' sel':'')+(clickable?'':' locked')+'" data-n="'+esc(it.name)+'"'+
@@ -6172,6 +6189,7 @@ const renderStateValue=()=>{
      08-17 tai sakydavo snackas, o busenos langelis rode „Idle", tad atrode, kad
      paspaudimas nieko nedare. Dabar kalba pats langelis, o snacko nebera (V). */
   if(startBusy&&!(statusData&&statusData.busy)){setText('stateValue','Processing files');return;}
+  if(printerSilent){setText('stateValue','No connection');return;}
   let t=statusData?statusData.state:'-';
   /* Sekundes busenos eiluteje tik ten, kur is ju kas nors sprendziama (V 08-18):
        Curing (1)  - kiek dar svies i si sluoksni; baziniams tai desimtys sekundziu;
@@ -6490,7 +6508,7 @@ const configFormData=()=>{
 /* Ir savo paties siuntimas/trynimas: tuo metu printeris neatsakineja, tad nustatymu
    irasyti vis tiek nepavyktu. Iki 08-14 cia buvo tik `statusData.busy`, ir bendras
    nustatymu atrakinimas atgal atrakindavo „Prepare 3D" po to, kai ji uzrakindavom. */
-const configIsLocallyLocked=()=>uiBusy();
+const configIsLocallyLocked=()=>uiBusy()||resumeWaits();
 const updateNetworkFields=()=>{$('cfgWebDashboardEnabled').disabled=!$('cfgWifiEnabled').checked;};
 const confirmNetworkToggle=async e=>{
   if(e.target.checked){updateNetworkFields();return;}
@@ -6711,7 +6729,15 @@ let startBusy=false;
    modeli. Uztenka ideti ji CIA: `syncActionLocks` ir `slicerStep` jau remiasi
    siuo klausimu, tad uzsirakina viskas vienu ejimu, be atskiru isimciu. */
 let slicerBusyNow=false;
-const uiBusy=()=>!!(statusData&&statusData.busy)||uploadBusy||deleteBusy||startBusy||slicerBusyNow;
+const uiBusy=()=>!!(statusData&&statusData.busy)||uploadBusy||deleteBusy||startBusy||slicerBusyNow||printerSilent;
+/* The printer refuses these while a power-loss print waits for an answer (409 from
+   rejectIfResumePending: start, delete, trash, config save/restore/defaults, resin select),
+   so they are grey too, not live and failing (V 2026-12-16, state table P2). */
+const resumeWaits=()=>!!(statusData&&statusData.resumePending);
+/* SD rows (preview) and their Start: also off with no resin chosen (the printer refuses the
+   start, P1) and with no card in it (S1), as Upload already is. */
+const sdRowsOff=()=>{const s=statusData;
+  return uiBusy()||resumeWaits()||!!(s&&(s.webControl===false||s.resinSet===false||s.sdReady===false));};
 /* Vienas sakinys, KAS butent uzima printeri - kad zinutes nesakytu „spausdina" tada,
    kai jis ispakuoja ar trina (V 08-14). */
 /* Tas pats klausimas, tik trumpu pavidalu peržiūros dėžei ir snackui. */
@@ -6744,6 +6770,8 @@ const busyWhat=()=>{
   if(jb==='delete')return 'the printer is deleting a model';
   if(jb==='empty')return 'the printer is emptying the trash';
   if(statusData&&statusData.busy)return 'the printer is printing';
+  if(printerSilent)return 'the printer is not answering';
+  if(statusData&&statusData.resumePending)return 'a print is waiting to be resumed';
   return '';
 };
 /* Skelbiam CIA, ne prie savo mygtuko apacioje: `let` iki savo eilutes yra „negyvas",
@@ -6785,23 +6813,24 @@ const syncActionLocks=()=>{
   if(window.slicerStep)slicerStep();
   const s=statusData; if(!s)return;
   const wc=s.webControl!==false, busy=uiBusy();
-  if(sdExtraOpen&&sdExtraLocked!==(busy||!wc))sdExtraRender();   // Restore, Delete, Empty trash
+  const rp=resumeWaits();
+  if(sdExtraOpen&&sdExtraLocked!==(busy||rp||!wc))sdExtraRender();   // Restore, Delete, Empty trash
   printFoldUI(!!(s.busy&&!(s.sdJob||'')));
   const set=(id,off)=>{const e=$(id);if(e)e.disabled=off;};
   const noResin=s.resinSet===false;   // 08-17: be dervos printeris atmeta su 409
-  set('modelStartButton',!wc||busy||noResin);
+  set('modelStartButton',!wc||busy||noResin||rp||s.sdReady===false);
   set('dryRunToggle',!wc||busy);
   /* No print-state lock (V 09-10). Marking a refill moves nothing on the machine - it only
      resets the level - and topping up mid-print is normal with a 15 ml VAT. The lock came
      with the button in 0.11.0 without any stated reason; the printer itself always
      accepted the command mid-print. The confirm dialog guards against a stray press. */
-  const vbOff=!wc||uploadBusy||deleteBusy;
+  const vbOff=!wc||uploadBusy||deleteBusy||printerSilent;
   set('vatRefillButton',vbOff);
   /* Orange while a resin pause waits for it - the only button that moves the print on,
      and as a grey secondary it read as disabled. Only when it can actually be pressed:
      with Web control off it used to be orange and dead (audit 09-10). */
   {const vb=$('vatRefillButton'); if(vb)vb.classList.toggle('secondary',!s.refillPending||vbOff);}
-  set('homeResinButton',!!s.busy||!wc||uploadBusy||deleteBusy);   // 0.17 0-16
+  set('homeResinButton',!!s.busy||!wc||uploadBusy||deleteBusy||printerSilent||rp);   // 0.17 0-16
   set('dashShareButton',dashShareOff());
   /* Paieskos laukas - irgi uzraktas: kol vyksta darbas, sarasas vis tiek uzrakintas,
      o rinkti i laukeli galėdavai ir gaudavai „No models match the filter" (V 08-20). */
@@ -6812,7 +6841,7 @@ const syncActionLocks=()=>{
      t.y. po tinklo atsakymo - todel spausdinant „Save config" dar spejo pabuti gyvas
      (stendas, 08-14). Perjungiam cia pat, ir tik kai busena tikrai pasikeicia - kitaip
      kas dvi sekundes be reikalo pervaziuotume per visus nustatymu laukus. */
-  const cfgLock=busy||!wc;
+  const cfgLock=busy||rp||!wc;
   if(cfgLock!==syncActionLocks._cfg&&typeof setConfigDisabled==='function'){
     syncActionLocks._cfg=cfgLock; setConfigDisabled(cfgLock);
   }
@@ -6837,7 +6866,7 @@ const syncActionLocks=()=>{
   /* Sarasa perpiesam TIK kai pasikeicia uzrakto bukle. Kas apklausa perrasinejant
      `innerHTML`, perpiesimas patekdavo tarp mygtuko paspaudimo pradzios ir pabaigos, ir
      naršyklė paspaudimo neuzskaitydavo - „Start" reikedavo spausti du kartus (V 08-14). */
-  const rowSig=(busy?'1':'0')+(wc?'1':'0');
+  const rowSig=[busy,wc,noResin,rp,s.sdReady===false].map(Number).join('');
   if(rowSig!==syncActionLocks._rows){syncActionLocks._rows=rowSig;renderFiles();}
 };
 const syncUploadGate=()=>{
