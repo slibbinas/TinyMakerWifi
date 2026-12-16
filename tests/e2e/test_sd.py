@@ -117,6 +117,20 @@ def test_veiksmai_po_pele(namai):
     assert p.js("[...document.querySelectorAll(%r)].map(b=>b.textContent.trim())" % sel) == ['Start', 'Delete']
 
 
+def test_siauras_langas_be_tarpu(namai):
+    """Siaurame kompiuterio lange (iki 520 px, su pele) po nepažymėta eilute nėra tuščios
+    juostos: paslėptiems Start ir Delete vieta nelaikoma, nes ten jie stovėtų po vardu."""
+    p = namai
+    p.page.set_viewport_size({'width': 480, 'height': 1000})
+    p.page.mouse.move(1, 1)
+    p.wait(500)
+    p.page.locator('#filesList').scroll_into_view_if_needed()
+    p.shot('Siauras langas')
+    gaps = p.js("[...document.querySelectorAll('#filesList .file:not(.sel)')].filter(r=>r.querySelector('.rowActions.hov'))"
+                ".map(r=>Math.round(r.getBoundingClientRect().bottom-r.querySelector('.fwrap').getBoundingClientRect().bottom))")
+    assert gaps and max(gaps) <= 16, 'tarpai po eilutėmis (px): %s' % gaps
+
+
 def test_suskleidimas(namai):
     """SD kortelės rodyklė suskleidžia sąrašą ir vėl jį išskleidžia."""
     p = namai
