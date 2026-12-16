@@ -13,6 +13,23 @@ the upstream TinyMaker3D firmware is `1.0.2`. Format follows
 Credits: features are by **Viktoras Šidlauskas ([@slibbinas](https://github.com/slibbinas))**
 unless noted. Community contributors are tagged inline.
 
+## [1.2.1] - 2026-12-16
+
+Dashboard fixes: buttons the printer would refuse are grey now, and the SD list fits a narrow window.
+
+### Fixed
+
+- **SD list in a narrow desktop window** (under 520 px wide): no more blank band under the rows.
+- **Buttons the printer would refuse are grey**, instead of live and ending in an error:
+  - resin profile deleted from another window or phone: the SD rows and their **Start**;
+  - no SD card in the printer: the SD rows and **Start**, like **Upload** already was;
+  - after a power cut, while the printer asks whether to resume: **Start**, the SD rows, the trash,
+    **Save config** and the resin choice, until you answer.
+- **Printer not answering:** the state box says **No connection** and the action buttons are grey
+  until it answers again.
+- **"Syncing with printer..."** after a short connection drop mid-print goes away as soon as the
+  printer answers, instead of lingering a few seconds.
+
 ## [1.2.0] - 2026-12-12
 
 The SD card release: deleting is instant and can be undone.
