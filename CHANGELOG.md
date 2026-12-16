@@ -13,6 +13,16 @@ the upstream TinyMaker3D firmware is `1.0.2`. Format follows
 Credits: features are by **Viktoras Šidlauskas ([@slibbinas](https://github.com/slibbinas))**
 unless noted. Community contributors are tagged inline.
 
+## [1.2.3] - 2026-12-17
+
+Dashboard fix: the **Last: ...** mark on an SD row shows in full again.
+
+### Fixed
+
+- **Last: ... mark cut off** (since 1.2.2): when the SD list is narrower than about 560 px - a one-column window or
+  the two-column layout - the selected row now puts **Start** and **Delete** under the name, as on a phone, so the
+  name, size and mark keep the whole width. Other rows no longer keep room for the hidden buttons.
+
 ## [1.2.2] - 2026-12-16
 
 Dashboard fix: the selected SD row fits the list again.

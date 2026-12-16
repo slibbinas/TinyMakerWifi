@@ -133,7 +133,8 @@ def test_siauras_langas_be_tarpu(namai):
 
 def test_pazymeta_eilute_telpa(namai):
     """Pažymėta eilutė su ilgiausiu vardu, Start ir Delete telpa į sąrašą bet kokio pločio
-    lange: neišlenda už krašto ir po slinkties juosta (1.2.1 lange 560-900 px išlįsdavo)."""
+    lange: neišlenda už krašto ir po slinkties juosta (1.2.1 lange 560-900 px išlįsdavo), o žymė
+    „Last:“ matosi visa (1.2.2 ją nukirpdavo)."""
     p = namai
     name = max(rows(p), key=len)
     # The "Last: finished" mark widens the row: give this one a last print, as a real printer would.
@@ -141,8 +142,8 @@ def test_pazymeta_eilute_telpa(namai):
     p.until("!!document.querySelector(%r)" % ((ROW % name) + ' .lastPill'))
     p.click(ROW % name)
     p.until("document.querySelector('#filesList .file.sel')?.dataset.n===%r" % name)
-    blogi = {}
-    for w in (420, 480, 520, 560, 600, 640, 700, 760, 820, 900, 1000, 1200):
+    blogi, nukirpta = {}, {}
+    for w in (420, 480, 520, 560, 600, 640, 700, 760, 820, 900, 1000, 1120, 1200, 1500):
         p.page.set_viewport_size({'width': w, 'height': 1000})
         p.wait(300)
         per = p.js("""(()=>{const l=document.getElementById('filesList'),r=l.querySelector('.file.sel');
@@ -150,11 +151,17 @@ def test_pazymeta_eilute_telpa(namai):
           return Math.round(Math.max(r.getBoundingClientRect().right,...b.map(x=>x.getBoundingClientRect().right))-lr)})()""")
         if per > 1:
             blogi[w] = per
+        # The mark itself must show in full, not cut by the buttons (1.2.2 cut it at 560-1500 px).
+        kirpta = p.js("""(()=>{const m=document.querySelector('#filesList .file.sel .meta');
+          return m.scrollWidth-m.clientWidth})()""")
+        if kirpta > 1:
+            nukirpta[w] = kirpta
     p.page.set_viewport_size({'width': 640, 'height': 1000})
     p.wait(400)
     p.js("document.querySelector(%r).scrollIntoView({block:'center'})" % (ROW % name))
     p.shot('Pažymėta eilutė, 640 px', ('#filesList',))
     assert not blogi, 'pažymėta eilutė išlenda už sąrašo (lango plotis: px): %s' % blogi
+    assert not nukirpta, 'žymė „Last:“ nukirpta (lango plotis: px): %s' % nukirpta
 
 
 def test_suskleidimas(namai):
