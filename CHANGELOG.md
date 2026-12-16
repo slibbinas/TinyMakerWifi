@@ -13,9 +13,9 @@ the upstream TinyMaker3D firmware is `1.0.2`. Format follows
 Credits: features are by **Viktoras Šidlauskas ([@slibbinas](https://github.com/slibbinas))**
 unless noted. Community contributors are tagged inline.
 
-## [1.2.3] - 2026-12-17
+## [1.2.4] - 2026-12-17
 
-Dashboard fix: the **Last: ...** mark on an SD row shows in full again.
+Dashboard fix: the **Last: ...** mark on an SD row shows in full again (1.2.3 was not released).
 
 ### Fixed
 

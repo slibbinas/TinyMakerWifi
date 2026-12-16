@@ -156,12 +156,17 @@ def test_pazymeta_eilute_telpa(namai):
           return m.scrollWidth-m.clientWidth})()""")
         if kirpta > 1:
             nukirpta[w] = kirpta
+        # Names: cut only when the whole row cannot hold them, never to the width of the size line under them.
+        vardai = p.js("""[...document.querySelectorAll('#filesList .file')].filter(r=>{const s=r.querySelector('.nm strong');
+          return s.scrollWidth>s.clientWidth&&s.getBoundingClientRect().width<r.getBoundingClientRect().width*0.5}).map(r=>r.dataset.n)""")
+        if vardai:
+            nukirpta[w] = vardai
     p.page.set_viewport_size({'width': 640, 'height': 1000})
     p.wait(400)
     p.js("document.querySelector(%r).scrollIntoView({block:'center'})" % (ROW % name))
     p.shot('Pažymėta eilutė, 640 px', ('#filesList',))
     assert not blogi, 'pažymėta eilutė išlenda už sąrašo (lango plotis: px): %s' % blogi
-    assert not nukirpta, 'žymė „Last:“ nukirpta (lango plotis: px): %s' % nukirpta
+    assert not nukirpta, 'nukirpta žymė „Last:“ (px) ar vardai (lango plotis): %s' % nukirpta
 
 
 def test_suskleidimas(namai):
@@ -334,3 +339,25 @@ def test_paskutinis_spaudinys(namai):
     p.shot('Paskutinis spaudinys: ' + name)
     assert p.js("document.querySelector('#filesList .file .lastPill').textContent") == 'Last: power cut · 2h ago'
     assert p.js("document.querySelectorAll('#filesList .lastPill').length") == 1
+
+
+def test_puslapiai_nemirga_pazymejus(namai):
+    """Kompiuterio lange su dviem kolonomis pažymėta eilutė (mygtukai po vardu) nekeičia,
+    kiek eilučių telpa puslapyje: einant Next / Prev sąrašas nepersipiešinėja be pabaigos
+    (1.2.3 mirgėdavo tarp 5 ir 3 eilučių kas kelias ms)."""
+    p = namai
+    p.page.set_viewport_size({'width': 1444, 'height': 711})
+    p.wait(800)
+    p.js("""(()=>{window.__pg=0;let last='';const l=document.getElementById('filesList');
+      new MutationObserver(()=>{const s=l.querySelectorAll('.file').length+'|'+(l.querySelector('.pager')||{}).textContent;
+        if(s!==last){last=s;window.__pg++;}}).observe(l,{childList:true,subtree:true});return 0})()""")
+    p.click('#filesList .file')
+    p.wait(1500)
+    for mygtukas in ('Next', 'Prev', 'Next'):
+        if not p.js("!![...document.querySelectorAll('#filesList .pager button,#filesList .pager a')].find(b=>b.textContent.includes(%r)&&!b.disabled)" % mygtukas):
+            continue
+        p.js("[...document.querySelectorAll('#filesList .pager button,#filesList .pager a')].find(b=>b.textContent.includes(%r)).click()" % mygtukas)
+        p.wait(1500)
+    p.shot('Po Next / Prev', ('#sdSection',))
+    kartai = p.js("window.__pg")
+    assert kartai <= 12, 'sąrašas persipiešė %s kartų per 3 paspaudimus' % kartai
