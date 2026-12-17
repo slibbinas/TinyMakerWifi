@@ -107,13 +107,20 @@ def test_eilute_klaviatura(namai):
 
 
 def test_veiksmai_po_pele(namai):
-    """Užvedus pelę ant nepažymėtos eilutės, joje atsiranda Start ir Delete."""
+    """Sąrašas siauresnis nei ~560 px (kompiuterio lange su dviem kolonomis): užvedus pelę ant
+    nepažymėtos eilutės mygtukų nėra, jie atsiranda tik paspaudus eilutę - po vardu, kaip
+    telefone (V 2026-12-17: kitaip žymė „Last:“ netelpa)."""
     p = namai
     name = rows(p)[2]
     sel = ROW % name + ' .rowActions button'
+    shown = ("[...document.querySelectorAll(%r)].map(b=>b.offsetWidth>0&&getComputedStyle(b).visibility!=='hidden'"
+             "&&+getComputedStyle(b).opacity>0.5)" % sel)
+    assert p.js("document.getElementById('filesList').getBoundingClientRect().width") < 560
     p.hover(ROW % name)
-    assert p.js("[...document.querySelectorAll(%r)].map(b=>b.offsetWidth>0&&getComputedStyle(b).visibility!=='hidden'"
-                "&&+getComputedStyle(b).opacity>0.5)" % sel) == [True, True]
+    assert p.js(shown) == [False, False]
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
+    assert p.js(shown) == [True, True]
     assert p.js("[...document.querySelectorAll(%r)].map(b=>b.textContent.trim())" % sel) == ['Start', 'Delete']
 
 
@@ -189,7 +196,8 @@ def test_trynimas_atsaukiamas(namai):
     """Delete pirma klausia; „Cancel“ palieka modelį sąraše."""
     p = namai
     name = rows(p)[0]
-    p.hover(ROW % name)
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
     p.click(ROW % name + ' button.delete')
     assert p.question() == TRASH_Q % name
     p.answer('Cancel')
@@ -207,7 +215,8 @@ def test_trynimas_i_siuksliadeze(namai):
     """Delete perkelia modelį į šiukšliadėžę iš karto; Restore jį grąžina."""
     p = namai
     name = rows(p)[0]
-    p.hover(ROW % name)
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
     p.click(ROW % name + ' button.delete')
     p.question()
     p.answer('Delete')
@@ -229,7 +238,8 @@ def test_trynimas_pilna_kortele(namai):
     p = namai
     name = rows(p)[0]
     p.js("window.DEMO_CARD_FULL=1")      # EXCEPTION: a full card cannot be clicked into being
-    p.hover(ROW % name)
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
     p.click(ROW % name + ' button.delete')
     p.question()
     p.answer('Delete')
@@ -243,7 +253,8 @@ def test_siuksliadezes_istustinimas(namai):
     """Empty trash: klausia, rodo eigą, o baigus šiukšliadėžė tuščia."""
     p = namai
     name = rows(p)[0]
-    p.hover(ROW % name)
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
     p.click(ROW % name + ' button.delete')
     p.question()
     p.answer('Delete')
@@ -265,7 +276,8 @@ def test_siuksliadezeje_liko(namai):
     p = namai
     name = rows(p)[0]
     p.js("window.DEMO_STUCK=1")          # EXCEPTION: a file SdFat cannot delete cannot be clicked into being
-    p.hover(ROW % name)
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
     p.click(ROW % name + ' button.delete')
     p.question()
     p.answer('Delete')
