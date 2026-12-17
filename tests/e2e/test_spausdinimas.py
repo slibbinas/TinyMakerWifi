@@ -14,7 +14,8 @@ def first_model(p):
 
 
 def press_start(p, name):
-    p.hover(ROW % name)
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
     p.click(ROW % name + ' button.small')
 
 

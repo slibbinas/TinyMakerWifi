@@ -26,7 +26,8 @@ def force(p, **kw):
 def start(p):
     row = p.js("document.querySelector(%r).dataset.n" % ROW)
     sel = "#filesList .file[data-n='%s']" % row
-    p.hover(sel)
+    p.click(sel)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % sel)
     p.click(sel + ' button.small')
     p.question()
     p.answer('OK')

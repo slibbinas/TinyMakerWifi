@@ -107,13 +107,20 @@ def test_eilute_klaviatura(namai):
 
 
 def test_veiksmai_po_pele(namai):
-    """Užvedus pelę ant nepažymėtos eilutės, joje atsiranda Start ir Delete."""
+    """Sąrašas siauresnis nei ~560 px (kompiuterio lange su dviem kolonomis): užvedus pelę ant
+    nepažymėtos eilutės mygtukų nėra, jie atsiranda tik paspaudus eilutę - po vardu, kaip
+    telefone (V 2026-12-17: kitaip žymė „Last:“ netelpa)."""
     p = namai
     name = rows(p)[2]
     sel = ROW % name + ' .rowActions button'
+    shown = ("[...document.querySelectorAll(%r)].map(b=>b.offsetWidth>0&&getComputedStyle(b).visibility!=='hidden'"
+             "&&+getComputedStyle(b).opacity>0.5)" % sel)
+    assert p.js("document.getElementById('filesList').getBoundingClientRect().width") < 560
     p.hover(ROW % name)
-    assert p.js("[...document.querySelectorAll(%r)].map(b=>b.offsetWidth>0&&getComputedStyle(b).visibility!=='hidden'"
-                "&&+getComputedStyle(b).opacity>0.5)" % sel) == [True, True]
+    assert p.js(shown) == [False, False]
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
+    assert p.js(shown) == [True, True]
     assert p.js("[...document.querySelectorAll(%r)].map(b=>b.textContent.trim())" % sel) == ['Start', 'Delete']
 
 
@@ -133,7 +140,8 @@ def test_siauras_langas_be_tarpu(namai):
 
 def test_pazymeta_eilute_telpa(namai):
     """Pažymėta eilutė su ilgiausiu vardu, Start ir Delete telpa į sąrašą bet kokio pločio
-    lange: neišlenda už krašto ir po slinkties juosta (1.2.1 lange 560-900 px išlįsdavo)."""
+    lange: neišlenda už krašto ir po slinkties juosta (1.2.1 lange 560-900 px išlįsdavo), o žymė
+    „Last:“ matosi visa (1.2.2 ją nukirpdavo)."""
     p = namai
     name = max(rows(p), key=len)
     # The "Last: finished" mark widens the row: give this one a last print, as a real printer would.
@@ -141,8 +149,8 @@ def test_pazymeta_eilute_telpa(namai):
     p.until("!!document.querySelector(%r)" % ((ROW % name) + ' .lastPill'))
     p.click(ROW % name)
     p.until("document.querySelector('#filesList .file.sel')?.dataset.n===%r" % name)
-    blogi = {}
-    for w in (420, 480, 520, 560, 600, 640, 700, 760, 820, 900, 1000, 1200):
+    blogi, nukirpta = {}, {}
+    for w in (420, 480, 520, 560, 600, 640, 700, 760, 820, 900, 1000, 1120, 1200, 1500):
         p.page.set_viewport_size({'width': w, 'height': 1000})
         p.wait(300)
         per = p.js("""(()=>{const l=document.getElementById('filesList'),r=l.querySelector('.file.sel');
@@ -150,11 +158,22 @@ def test_pazymeta_eilute_telpa(namai):
           return Math.round(Math.max(r.getBoundingClientRect().right,...b.map(x=>x.getBoundingClientRect().right))-lr)})()""")
         if per > 1:
             blogi[w] = per
+        # The mark itself must show in full, not cut by the buttons (1.2.2 cut it at 560-1500 px).
+        kirpta = p.js("""(()=>{const m=document.querySelector('#filesList .file.sel .meta');
+          return m.scrollWidth-m.clientWidth})()""")
+        if kirpta > 1:
+            nukirpta[w] = kirpta
+        # Names: cut only when the whole row cannot hold them, never to the width of the size line under them.
+        vardai = p.js("""[...document.querySelectorAll('#filesList .file')].filter(r=>{const s=r.querySelector('.nm strong');
+          return s.scrollWidth>s.clientWidth&&s.getBoundingClientRect().width<r.getBoundingClientRect().width*0.5}).map(r=>r.dataset.n)""")
+        if vardai:
+            nukirpta[w] = vardai
     p.page.set_viewport_size({'width': 640, 'height': 1000})
     p.wait(400)
     p.js("document.querySelector(%r).scrollIntoView({block:'center'})" % (ROW % name))
     p.shot('Pažymėta eilutė, 640 px', ('#filesList',))
     assert not blogi, 'pažymėta eilutė išlenda už sąrašo (lango plotis: px): %s' % blogi
+    assert not nukirpta, 'nukirpta žymė „Last:“ (px) ar vardai (lango plotis): %s' % nukirpta
 
 
 def test_suskleidimas(namai):
@@ -177,7 +196,8 @@ def test_trynimas_atsaukiamas(namai):
     """Delete pirma klausia; „Cancel“ palieka modelį sąraše."""
     p = namai
     name = rows(p)[0]
-    p.hover(ROW % name)
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
     p.click(ROW % name + ' button.delete')
     assert p.question() == TRASH_Q % name
     p.answer('Cancel')
@@ -195,7 +215,8 @@ def test_trynimas_i_siuksliadeze(namai):
     """Delete perkelia modelį į šiukšliadėžę iš karto; Restore jį grąžina."""
     p = namai
     name = rows(p)[0]
-    p.hover(ROW % name)
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
     p.click(ROW % name + ' button.delete')
     p.question()
     p.answer('Delete')
@@ -217,7 +238,8 @@ def test_trynimas_pilna_kortele(namai):
     p = namai
     name = rows(p)[0]
     p.js("window.DEMO_CARD_FULL=1")      # EXCEPTION: a full card cannot be clicked into being
-    p.hover(ROW % name)
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
     p.click(ROW % name + ' button.delete')
     p.question()
     p.answer('Delete')
@@ -231,7 +253,8 @@ def test_siuksliadezes_istustinimas(namai):
     """Empty trash: klausia, rodo eigą, o baigus šiukšliadėžė tuščia."""
     p = namai
     name = rows(p)[0]
-    p.hover(ROW % name)
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
     p.click(ROW % name + ' button.delete')
     p.question()
     p.answer('Delete')
@@ -253,7 +276,8 @@ def test_siuksliadezeje_liko(namai):
     p = namai
     name = rows(p)[0]
     p.js("window.DEMO_STUCK=1")          # EXCEPTION: a file SdFat cannot delete cannot be clicked into being
-    p.hover(ROW % name)
+    p.click(ROW % name)
+    p.until("document.querySelector(%r)?.classList.contains('sel')" % (ROW % name))
     p.click(ROW % name + ' button.delete')
     p.question()
     p.answer('Delete')
@@ -327,3 +351,25 @@ def test_paskutinis_spaudinys(namai):
     p.shot('Paskutinis spaudinys: ' + name)
     assert p.js("document.querySelector('#filesList .file .lastPill').textContent") == 'Last: power cut · 2h ago'
     assert p.js("document.querySelectorAll('#filesList .lastPill').length") == 1
+
+
+def test_puslapiai_nemirga_pazymejus(namai):
+    """Kompiuterio lange su dviem kolonomis pažymėta eilutė (mygtukai po vardu) nekeičia,
+    kiek eilučių telpa puslapyje: einant Next / Prev sąrašas nepersipiešinėja be pabaigos
+    (1.2.3 mirgėdavo tarp 5 ir 3 eilučių kas kelias ms)."""
+    p = namai
+    p.page.set_viewport_size({'width': 1444, 'height': 711})
+    p.wait(800)
+    p.js("""(()=>{window.__pg=0;let last='';const l=document.getElementById('filesList');
+      new MutationObserver(()=>{const s=l.querySelectorAll('.file').length+'|'+(l.querySelector('.pager')||{}).textContent;
+        if(s!==last){last=s;window.__pg++;}}).observe(l,{childList:true,subtree:true});return 0})()""")
+    p.click('#filesList .file')
+    p.wait(1500)
+    for mygtukas in ('Next', 'Prev', 'Next'):
+        if not p.js("!![...document.querySelectorAll('#filesList .pager button,#filesList .pager a')].find(b=>b.textContent.includes(%r)&&!b.disabled)" % mygtukas):
+            continue
+        p.js("[...document.querySelectorAll('#filesList .pager button,#filesList .pager a')].find(b=>b.textContent.includes(%r)).click()" % mygtukas)
+        p.wait(1500)
+    p.shot('Po Next / Prev', ('#sdSection',))
+    kartai = p.js("window.__pg")
+    assert kartai <= 12, 'sąrašas persipiešė %s kartų per 3 paspaudimus' % kartai
