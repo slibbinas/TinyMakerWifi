@@ -555,7 +555,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
       <button id='resinMissingSave' class='button secondary' type='button' style='width:auto;padding:8px 14px;font-size:13px'>Write the current settings into it</button>
     </div>
     <div id='resinModalList'></div>
-    <div class='hint'><a href='#' id='resinAnother' title='Test a resin that is not listed, with TinyMakerLab'>+ Another resin</a></div>
+    <div id='resinAnotherRow' class='hint hidden'><a href='#' id='resinAnother' title='Test a resin that is not listed, with TinyMakerLab'>+ Another resin</a></div>
     <div class='modalBtns' style='margin-top:14px'>
       <button id='resinModalClose' class='button secondary' type='button'>Close</button>
     </div>
@@ -619,7 +619,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   <div class='hint'>A profile is a <b>starting point</b>. This printer's colour screen
     absorbs UV, so manufacturer tables read far too short here - run the exposure
     test with your resin, then save the result.</div>
-  <div class='hint'><a href='#' data-lab>TinyMakerLab</a><span class='navTag'>experimental</span>
+  <div id='labLink' class='hint hidden'><a href='#' data-lab>TinyMakerLab</a><span class='navTag'>experimental</span>
     - a wizard that takes a resin from the first strip test to a finished profile.</div>
   <div class='actions'>
     <button id='resinSaveButton' type='button'>Save</button>
@@ -976,6 +976,25 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     <a href='https://github.com/prusa3d/PrusaSlicer/blob/version_2.9.6/LICENSE' target='_blank' rel='noopener'>AGPL-3.0</a>.
     Sources: <a href='https://github.com/prusa3d/PrusaSlicer/tree/version_2.9.6' target='_blank' rel='noopener'>prusa3d/PrusaSlicer</a>.</div>
   <div class='hint'>3.6 MB is copied to the SD card, so the slicer works without internet. Nothing reboots; copying is refused while printing.</div>
+  </section>
+  <!-- The resin test wizard, installed the same way. Until it is on the card nothing
+       of it shows in the Resin window. -->
+  <section id='labUpdateView' class='card'>
+  <h2>TinyMakerLab module<span id='lbmDot' class='updDot hidden'></span></h2>
+  <div class='grid'>
+    <div><div class='label'>On the printer</div><div class='value' id='lbmInstalled'>-</div></div>
+    <div><div class='label'>Latest</div><div class='value' id='lbmLatest'>-</div></div>
+  </div>
+  <div id='lbmMsg' class='hint'>Checking...</div>
+  <div class='actions'>
+    <button id='lbmInstallLatest' class='spanAll' type='button' disabled>Install latest</button>
+  </div>
+  <div class='configGrid' style='margin-top:10px'>
+    <label id='lbmVerLabel' class='hidden'><span>Install a specific version</span><select id='lbmVersionSelect' disabled></select></label>
+    <button id='lbmInstallSelected' class='button secondary hidden' type='button' disabled style='align-self:end;margin:6px 0 12px'>Install selected</button>
+  </div>
+  <div class='hint'>Guided resin tests: opened with the flask in the Resin window.</div>
+  <div class='hint'>0.4 MB is copied to the SD card, so the tests work without internet. Nothing reboots; copying is refused while printing.</div>
   </section>
   </div>
   <!-- About as a Settings pane (V 07-21): pure identity info only - all the
@@ -2100,6 +2119,23 @@ const renderResinBars=()=>{
   resinMarkDirty();
 };
 // ---- TinyMakerLab in the picker --------------------------------------------
+// All of it shows only with the module on the card ('' = it is not there). While
+// printing the card cannot be read, so the last answer is remembered.
+let labCard='',labCardKnown=false;
+const setLabCard=v=>{
+  const was=!!labCard;
+  labCard=/^\d+\.\d+\.\d+$/.test(v||'')?v:'';
+  show('labLink',!!labCard);show('resinAnotherRow',!!labCard);
+  renderLabButton();renderFwBadges();
+  if(resinModalOpen&&was!==!!labCard)renderResinModal();
+};
+const readLabCard=async()=>{
+  try{
+    const c=await api('/api/lib/lab',null,8000);
+    labCardKnown=true;setLabCard(c.version);
+    try{localStorage.setItem('tmLabVer',labCard);}catch(e){}
+  }catch(e){labCardKnown=false;}
+};
 // The flask next to a resin: outlined starts its test, filled goes on with it.
 // A phone has no hover, so a started test is also written out in the row.
 const labStep=run=>run.done+' of '+run.total;
@@ -2119,7 +2155,7 @@ const labTesting=run=>{
   t.className='rbSub rbTest';t.textContent='testing: '+labStep(run);
   return t;
 };
-const renderLabButton=()=>show('labViewButton',labRuns().some(r=>r.on));
+const renderLabButton=()=>show('labViewButton',!!labCard&&labRuns().some(r=>r.on));
 // Resins nobody has measured yet, published next to the library. No file or no
 // internet simply means no such section.
 let resinQueue=[];
@@ -2132,6 +2168,7 @@ const loadResinQueue=async()=>{
   }catch(e){}
 };
 const renderResinQueue=(wrap,runs)=>{
+  if(!labCard)return;
   const same=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
   const rows=resinQueue.map(q=>({q,run:labFind(runs,r=>r.slug===q.slug)}))
     .filter(x=>!resinRows.some(p=>same(p.display,x.q.name)||(x.run&&p.name===x.run.from)));
@@ -2186,6 +2223,7 @@ const openResinModal=(showLib)=>{
   // so a previous failure gets one more chance right then.
   if(resinModalLib&&(resinLib===null||resinLibState==='fail'))loadResinLib(true);
   if(!resinQueue.length)loadResinQueue();
+  readLabCard();
 };
 const renderResinModal=()=>{
   const h=$('resinModalHint');
@@ -2223,7 +2261,7 @@ const renderResinModal=()=>{
     sub.textContent=resinSub(p)+(p.testedBy?'  ·  ✓ tested by '+p.testedBy+(p.testedOn?', '+p.testedOn:''):'');
     main.appendChild(name);main.appendChild(sub);
     // Factory numbers are not a resin, and the wizard's own profile is its tool.
-    const testable=!p.builtin&&p.name!=='tinymakerlab';
+    const testable=!!labCard&&!p.builtin&&p.name!=='tinymakerlab';
     const run=testable&&labFind(runs,r=>r.from===p.name);
     if(run&&run.on)main.appendChild(labTesting(run));
     main.addEventListener('click',()=>{closeResinModal();applyResinProfile(p.name);});
@@ -2682,13 +2720,16 @@ let publishedVer='',verChecked=false;
 let publishedSlicerVer='',slicerOnCardVer='';
 const slicerUpdAvail=()=>!!(publishedSlicerVer&&slicerOnCardVer
   &&cmpVer(publishedSlicerVer,slicerOnCardVer)>0);
+let publishedLabVer='';
+const labUpdAvail=()=>!!(publishedLabVer&&labCard&&cmpVer(publishedLabVer,labCard)>0);
 const renderFwBadges=()=>{const inst=statusData&&statusData.firmwareVersion;
   const fwAvail=!!(publishedVer&&inst&&cmpVer(publishedVer,inst)>0);
-  const avail=fwAvail||slicerUpdAvail();
+  const avail=fwAvail||slicerUpdAvail()||labUpdAvail();
   show('cfgBtnDot',avail);show('updNavDot',avail);
   /* Trecias to paties kelio taskas: Settings -> Update -> Slicer module. Sitas
      dega TIK del slicerio - kitaip nuvestu prie skyriaus, kuriame nieko naujo. */
   show('slmDot',slicerUpdAvail());
+  show('lbmDot',labUpdAvail());
   show('fwSecDot',fwAvail);
   /* Piliulė antraštėje yra FIRMWARE piliulė - ji rodo tik firmware naujieną,
      kitaip meluotų apie savo pačios versiją. */
@@ -2705,6 +2746,9 @@ const checkPublishedVersion=()=>{if(verChecked)return;verChecked=true;
   fetch('https://slibbinas.github.io/TinyMakerWifi/slicer-version.txt',{cache:'no-store'})
     .then(r=>r.ok?r.text():'').then(t=>{publishedSlicerVer=(t||'').split('\n')[0].trim();
       renderFwBadges();}).catch(()=>{});
+  fetch('https://slibbinas.github.io/TinyMakerWifi/lab-version.txt',{cache:'no-store'})
+    .then(r=>r.ok?r.text():'').then(t=>{publishedLabVer=(t||'').trim();renderFwBadges();}).catch(()=>{});
+  readLabCard();
   api('/api/lib/slicer').then(c=>{slicerOnCardVer=(c&&c.version)||'';renderFwBadges();})
     .catch(()=>{});};
 const openView=view=>{
@@ -6589,7 +6633,7 @@ const setCfgPane=p=>{
   if(p==='print')loadResinProfiles();      // 0.17 0-16: the Resin card lives here
   if(p==='display')loadBootAnims();
   if(p==='update')loadUpdate();  // Update lives under Settings now (0-17d)
-  if(p==='update'&&window.slmRefresh)slmRefresh();   // 0.17 SL-mod: slicerio versijos
+  if(p==='update'){if(window.slmRefresh)slmRefresh();labRefresh();}   // 0.17 SL-mod: slicerio versijos
   if(p==='about')renderAbout();  // fills the version/build cells
 };
 document.querySelectorAll('#cfgNav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();setCfgPane(a.dataset.pane);}));
@@ -7593,12 +7637,14 @@ var slicerLibBusy=false;
 /* Vienas laukimas - vienas snackas: patikra, siuntimas is GitHub ir irasymas i
    kortele zmogui yra VIENAS darbas („idedu sliceri i printeri"), tad tarpiniu
    pranesimu nera, tik viena juostele ir viena pabaiga (snackbaru taisykle). */
-window.slicerCacheToSD=async(ver,loud)=>{
-  if(!ver||slmBusy||slicerLibBusy)return null;   // printeris laiko tik vieno modulio sumas (lab.js kopijuoja tuo paciu keliu)
+const libToCard=async(mod,name,ver,loud)=>{
+  if(!ver)return null;
+  const no=why=>{if(loud)msg(why,true);return null;};
+  if(slmBusy||slicerLibBusy)return no('Another module is being copied to the printer. Try again in a minute.');   // printeris laiko tik vieno modulio sumas (sliceris arba TinyMakerLab)
   /* Fail-closed: kol statuso dar nezinom arba spausdinama - nesiunciam. 3,6 MB
      kunas vidury spaudinio uzblokuotu loop'a, o tai ta pati klaida, kuri buvo
      pagauta su three.js (auditas 08-12). */
-  if(!statusData||statusData.busy)return null;
+  if(!statusData||statusData.busy)return no('Copying is blocked while the printer is printing.');
   /* Praneša apie save. 1,13 MB kelia printerio vienagijis serveris, tad busenos
      apklausa tuo metu negauna atsakymo - be sios zymes pultas parodydavo geltona
      „Printer not answering" (V pastebejo 08-22). Ta pati sarga jau turi visi kiti
@@ -7606,27 +7652,29 @@ window.slicerCacheToSD=async(ver,loud)=>{
   slmBusy=true; slicerLibBusy=true;
   try{
     const q=new URLSearchParams();q.append('ver',ver);
-    const chk=await api('/api/lib/slicer/check',{method:'POST',body:q},20000);
+    const chk=await api('/api/lib/'+mod+'/check',{method:'POST',body:q},20000);
     const files=chk.files||[];
     const missing=files.filter(f=>!f.onCard);
-    if(!missing.length){if(loud)msg('The slicer '+ver+' is already on the printer.');return {total:files.length,copied:0};}
+    if(!missing.length){if(loud)msg(name+' '+ver+' is already on the printer.');return {total:files.length,copied:0};}
     let n=0;
-    if(loud)snackProgress('Copying the slicer to the printer',0,missing.length);
+    const what='Copying '+name.replace(/^The/,'the')+' to the printer';
+    if(loud)snackProgress(what,0,missing.length);
     for(const f of missing){
       const r=await fetch(GHP+'lib/'+f.name,{cache:'no-store'});
       if(!r.ok)throw new Error('GitHub does not have '+f.name);
       const blob=await r.blob();
       const body=new FormData();body.append('file',blob,f.name);
-      await api('/api/lib/slicer',{method:'POST',body},120000);
+      await api('/api/lib/'+mod,{method:'POST',body},120000);
       n++;
-      if(loud)snackProgress('Copying the slicer to the printer',n,missing.length);
+      if(loud)snackProgress(what,n,missing.length);
     }
     return {total:files.length,copied:n};
   }catch(e){
-    if(loud)msg('Could not copy the slicer: '+e.message,true,false,true);
+    if(loud)msg('Could not copy '+name.replace(/^The/,'the')+': '+e.message,true,false,true);
     return null;
   }finally{slmBusy=false; slicerLibBusy=false;}
 };
+window.slicerCacheToSD=(ver,loud)=>libToCard('slicer','The slicer',ver,loud);
 
 const slmRefresh=async()=>{
   const live=!!(statusData&&statusData.slicerOn);
@@ -7708,6 +7756,45 @@ const slmInstall=async ver=>{
 };
 $('slmInstallLatest').addEventListener('click',()=>slmInstall(slmManifest[0]||''));
 $('slmInstallSelected').addEventListener('click',()=>slmInstall($('slmVersionSelect').value));
+// ---- TinyMakerLab module: the same card for the resin test wizard ----------
+let labManifest=[];
+const labRefresh=async()=>{
+  $('lbmMsg').textContent='Checking...';
+  $('lbmInstallLatest').disabled=true;
+  await readLabCard();
+  setText('lbmInstalled',labCard||(labCardKnown?'not on the card':'not readable now'));
+  try{
+    const r=await fetch(GHP+'lab-versions.txt',{cache:'no-store'});
+    if(!r.ok)throw 0;
+    labManifest=(await r.text()).split('\n').map(x=>x.trim()).filter(x=>/^\d+\.\d+\.\d+$/.test(x));
+  }catch(e){labManifest=[];}
+  const some=labManifest.length>0,last=labManifest[0]||'',idle=!!statusData&&!statusData.busy,sel=$('lbmVersionSelect');
+  setText('lbmLatest',last||'-');
+  sel.innerHTML='';
+  labManifest.forEach(v=>{const o=document.createElement('option');o.value=v;
+    o.textContent=v+(v===labCard?' (on the card)':'');sel.appendChild(o);});
+  if(labManifest.includes(labCard))sel.value=labCard;
+  show('lbmVerLabel',some);show('lbmInstallSelected',some);
+  sel.disabled=$('lbmInstallSelected').disabled=!idle;
+  $('lbmInstallLatest').disabled=!idle||!some||last===labCard;
+  $('lbmMsg').textContent=!idle?'Copying is blocked while the printer is printing.'
+    :!some?'Could not get the list of versions from GitHub.'+(labCard?' The version already on the card keeps working.':'')
+    :last===labCard?'TinyMakerLab on the printer is up to date.'
+    :labCard?(cmpVer(last,labCard)>0?'A newer TinyMakerLab is available.':'The version on the card is newer than the published one.')
+    :!labCardKnown?'The card could not be read. Open this page again in a moment.'
+    :'Not installed. Install it to test resins from the Resin window.';
+};
+const labInstall=async ver=>{
+  if(!ver)return;
+  if(labCard&&cmpVer(ver,labCard)<0&&
+     !await uiConfirm('Install the older TinyMakerLab '+ver+'?\nThe printer currently has '+labCard+'.'))return;
+  const res=await libToCard('lab','TinyMakerLab',ver,true);
+  if(!res)return;
+  if(res.copied)msg('TinyMakerLab '+ver+' is on the printer now'+(labUi?' - reload the page to use it.':'.'),false,false,true);
+  labRefresh();
+};
+$('lbmInstallLatest').addEventListener('click',()=>labInstall(labManifest[0]));
+$('lbmInstallSelected').addEventListener('click',()=>labInstall($('lbmVersionSelect').value));
 const installFirmware=async v=>{
   if(v&&updInstalledVer&&cmpVer(v,updInstalledVer)===0){msg('Version '+v+' is already installed.',true);return;}
   let warn='Install '+(v||'the latest firmware')+'? The printer reboots when done.';
@@ -7790,6 +7877,7 @@ refreshSlicerCard();
    bh.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();home();}});
  }}
 /*#include parts/lab.js*/
+try{setLabCard(localStorage.getItem('tmLabVer'));}catch(e){}
 openView({'#settings':'config','#connect':'connect','#lab':'lab'}[location.hash]||'home');refreshStatus().catch(()=>{}).then(restoreDashPreview);loadConfig();loadResinProfiles();checkPublishedVersion();setInterval(tickLocalStatus,1000);setInterval(()=>{refreshStatus();retryPendingPrintCommand();},2000);
 // 1-35: the pre-reload page left a note that the firmware changed under us.
 try{const fwUpd=sessionStorage.getItem('tmFwUpd');if(fwUpd){sessionStorage.removeItem('tmFwUpd');msg('Firmware updated - now running '+fwUpd+'.',false,false,false,4000);}}catch(err){}

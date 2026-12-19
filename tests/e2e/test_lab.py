@@ -3,6 +3,7 @@ from an empty table to the package, and everything that must not happen on a rea
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -39,9 +40,16 @@ def pages(tmp_path_factory):
     return out
 
 
+def install(srv, pages):
+    """The built module is on the card, as after Settings > Update > Install latest."""
+    for f in (pages / 'lib').glob('lab-*.js.gz'):
+        shutil.copy(f, srv.card.root / 'lib')
+
+
 @pytest.fixture
 def printer(tmp_path, pages):
     srv = mock_printer.serve(tmp_path / 'card', layer_ms=30, pages=[pages, GHP])
+    install(srv, pages)
     png = io.BytesIO()
     Image.new('L', (320, 240)).save(png, 'PNG')
     for name in ('TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
@@ -467,30 +475,31 @@ def test_laiko_taisykles(lab):
 
 
 def test_modulis_is_korteles(lab, printer):
-    """The module was copied to the card on the first opening and runs from there without gh-pages."""
-    assert [f.name for f in (printer.card.root / 'lib').iterdir()][0].startswith('lab-')
+    """The module runs from the card without gh-pages."""
     printer.RequestHandlerClass.pages = []
     lab.open()
     assert lab.page.evaluate("performance.getEntriesByType('resource').some(r=>/[/]lib[/]lab-/.test(r.name)&&!/ghp/.test(r.name))")
 
 
 @pytest.mark.parametrize('empty', [False, True])
-def test_nepasirasytas_modulis_neveikia(lab, printer, tmp_path, empty):
-    """Files on gh-pages that the printer refused never run, with or without a good copy on the card."""
+def test_is_interneto_nieko_nepaleidzia(lab, printer, tmp_path, empty):
+    """Opening the wizard never installs or runs what is on gh-pages, with or without a copy on the card."""
     if empty:
         for f in (printer.card.root / 'lib').iterdir():
             f.unlink()
     (tmp_path / 'bad' / 'lib').mkdir(parents=True)
-    (tmp_path / 'bad' / 'lab-version.txt').write_text('9.9.9')
+    for f in ('lab-version.txt', 'lab-versions.txt'):
+        (tmp_path / 'bad' / f).write_text('9.9.9')
     (tmp_path / 'bad' / 'lib' / 'lab-9.9.9.js').write_text('window.HACK=1;export const mount=()=>({show(){}})')
     printer.RequestHandlerClass.pages = [tmp_path / 'bad']
     if empty:
         lab.page.goto('about:blank')
         lab.page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)
-        lab.page.locator('#labMsg', has_text='could not be downloaded').wait_for()
+        lab.page.locator('#labMsg', has_text='Install it in Settings > Update').wait_for()
     else:
         lab.open()
     assert lab.page.evaluate('window.HACK') is None
+    assert not [x for x in printer.card.log if x['path'].startswith('/api/lib/lab')]
 
 
 def test_visi_ekranai_telefone(browser, printer):
@@ -527,6 +536,7 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     out = tmp_path / 'ghp'
     subprocess.run([sys.executable, str(REPO / 'scripts' / 'build_lab.py'), '--out', str(out), '--models', str(STLS)], check=True, capture_output=True)
     srv = mock_printer.serve(tmp_path / 'card', layer_ms=5, pages=[out, GHP])
+    install(srv, out)
     x = Lab(browser, srv)
     x.new('Sliced', 'std', False)
     x.strips()
@@ -674,6 +684,8 @@ def test_atidaryta_spausdinant(lab, printer, browser):
     printer.card.job = {'name': 'my-own-model', 'total': 25, 'at': time.time(), 'dry': False, 'config': {}}
     lab.open()
     assert not lab.page.evaluate("performance.getEntriesByType('resource').some(r=>/ghp.lib.lab-/.test(r.name))")
+    lab.page.evaluate("localStorage.setItem('tmLabVer','9.9.9')")      # a newer one was installed, never opened here
+    lab.open()
     two = browser.new_context()
     page = two.new_page()
     page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)

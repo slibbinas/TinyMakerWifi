@@ -5,6 +5,7 @@ One ES module with everything inside (styles, pictures):
   <out>/lib/lab-X.Y.Z.js.gz     the copy the printer keeps on its SD card
   <out>/lib/lab-X.Y.Z.sha256    what the printer checks that copy against
   <out>/lab-version.txt         the published version
+  <out>/lab-versions.txt        every published version, newest first (the dashboard's picker)
 The .sha256 still has to be signed: scripts/sign_slicer.py --lab X.Y.Z
 
   python scripts/build_lab.py                     into web/lab/out (git-ignored)
@@ -71,6 +72,10 @@ def main() -> int:
     (lib / f"lab-{ver}.js.gz").write_bytes(packed)
     (lib / f"lab-{ver}.sha256").write_bytes(f"{hashlib.sha256(packed).hexdigest()}  lab-{ver}.js.gz\n".encode())
     (out / "lab-version.txt").write_bytes((ver + "\n").encode())
+    listed = out / "lab-versions.txt"
+    vers = set(listed.read_text(encoding="ascii").split() if listed.exists() else []) | {ver}
+    vers = sorted(vers, key=lambda v: [int(x) for x in v.split(".")], reverse=True)
+    listed.write_bytes(("\n".join(vers) + "\n").encode())
     print(f"lab-{ver}: {len(raw)} B, {len(packed)} B gzipped -> {lib}")
     if a.models:
         names = sorted(set(re.findall(r"file:'(\w+)'", js)))

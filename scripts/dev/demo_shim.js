@@ -437,9 +437,11 @@ function route(path,opt){
   if(path.indexOf('/api/lib/slicer/check')===0||
      (path.indexOf('/api/lib/slicer')===0&&(opt.method||'GET')!=='GET'))
     return jresp({ok:false,error:'Demo mode: no SD card to copy the slicer to'},400);
-  // TinyMakerLab: the module comes from gh-pages, its records live until the page is closed.
+  // TinyMakerLab: "installed" in the published version (build_demo.py points its address
+  // at gh-pages), its records live until the page is closed.
   if(path.indexOf('/api/lib/lab/check')===0)return jresp({ok:false,error:'Demo mode: no SD card to copy to'},400);
-  if(path.indexOf('/api/lib/lab')===0)return jresp({ok:true,version:''});
+  if(path.indexOf('/api/lib/lab')===0)return realFetch(GHP+'lab-version.txt').then(function(r){return r.ok?r.text():'';})
+    .then(function(v){return jresp({ok:true,version:v.trim()});});
   if(path.indexOf('/api/lab/files')===0)return jresp({ok:true,files:Object.keys(LAB).filter(function(n){return /json$/.test(n);})
     .map(function(n){return {name:n,bytes:LAB[n].size};})});
   if(path.indexOf('/api/lab/delete')===0){delete LAB[bodyVal('name')];return jresp({ok:true,deleted:true});}
