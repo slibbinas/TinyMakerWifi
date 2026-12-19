@@ -6,8 +6,11 @@ const form=o=>new URLSearchParams(o);
 const guard=()=>{const s=B.status();return!s?'The printer is not answering.':s.busy?'The printer is busy. Try again when it is free.':s.webControl===false?'Web control is off. Turn it on: printer, System, Advanced, Network.':!s.sdReady?'There is no SD card in the printer.':s.resumePending?'The printer asks about an unfinished print. Answer that first.':''};
 /* Everything the firmware stores in a profile: a missing field would keep the value of
    whatever resin is selected now. */
-const profileForm=(name,display,o)=>({name,display,layer_height:o.lh.toFixed(2),base_exposure:o.base,regular_exposure:o.t.toFixed(1),base_layers:o.bl,transition_layers:5,
- slow_lift_distance:1,fast_lift_distance:2,slow_lift_feedrate:40,fast_lift_feedrate:50,drop_back_feedrate:50,grey_threshold:144,pre_exposure_wait:0,density:1.1,cal_factor:1,cal_fixed_ml:0});
+const REST_OF={transition_layers:5,slow_lift_distance:1,fast_lift_distance:2,slow_lift_feedrate:40,fast_lift_feedrate:50,drop_back_feedrate:50,grey_threshold:144,pre_exposure_wait:0,density:1.1,cal_factor:1,cal_fixed_ml:0};
+const profileForm=(name,display,o)=>({name,display,layer_height:o.lh.toFixed(2),base_exposure:o.base,regular_exposure:o.t.toFixed(1),base_layers:o.bl,...REST_OF,...o.own});
+/* The same fields of a profile already on the printer: its tests print with them, and
+   saving the new time must not lose them. */
+const ownOf=p=>Object.fromEntries(Object.keys(REST_OF).map(k=>[k,+p[k.replace(/_(.)/g,(_,c)=>c.toUpperCase())]]).filter(([,v])=>isFinite(v)));
 const matches=(p,o)=>p&&Math.abs(p.layerHeight-o.lh)<.001&&Math.abs(p.regularExposure-o.t)<.051&&+p.baseExposure===+o.base&&+p.baseLayers===+o.bl;
 const CFG=['layerHeight','baseExposure','regularExposure','baseLayers','transitionLayers','slowLiftDistance','fastLiftDistance','slowLiftFeedrate','fastLiftFeedrate','dropBackFeedrate','greyThreshold','preExposureWait'];
 const refresh=async()=>{try{await B.loadConfig();await B.loadResinProfiles()}catch(e){}};
@@ -45,7 +48,7 @@ const cardModel=key=>{const l=cards(),n=SET.models[key],d=modelOf(key).card;retu
 async function startPrint(){
  const g=guard();if(g)return note(g);
  const model=cardModel(modelKey());if(!model)return note('This model is not on the printer yet.');
- const s=B.status(),dry=!!s.dryRun,o={t:S.t,base:S.base,bl:S.bl,lh:S.lh};
+ const s=B.status(),dry=!!s.dryRun,o={t:S.t,base:S.base,bl:S.bl,lh:S.lh,own:S.own};
  if(dry&&await ask('Dry run is on','The printer will only move, nothing will cure. There will be nothing to judge.',[['Start anyway',1],['Cancel',0]])!==1)return;
  if(s.askRefill&&!dry&&await ask('Is the vat full?','The printer counts how much resin is left.',[['Yes, filled full',1],['No',0]])===1)await B.api('/api/vat/refilled',{method:'POST'}).catch(()=>{});
  work('Preparing the printer...');
@@ -67,7 +70,7 @@ async function started(model){for(let i=0;i<4;i++){await pause(1500);await B.ref
 
 async function startStrip(){
  const g=guard();if(g)return note(g);work('Preparing the printer...');if(!await claim())return;
- try{if(!await setProfile({t:S.center,base:S.base,bl:S.bl,lh:S.lh})){done();return}
+ try{if(!await setProfile({t:S.center,base:S.base,bl:S.bl,lh:S.lh,own:S.own})){done();return}
   S.cur={t:S.center,base:S.base,model:'strip',a:{},ph:[],note:'',at:Date.now()};S.run=null;done();go('run')}
  catch(e){done();note(e.message);starting=false;restoreAt=0;restoreProfile()}
  finally{starting=false}}

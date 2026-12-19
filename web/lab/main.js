@@ -10,6 +10,7 @@ function wire(){
  root.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;const d=x.dataset;
   if(d.ans!==undefined)return close(+d.ans);
   if(d.go)return GO[d.go]();
+  if(d.prof)return useProfile(PROF[+d.prof]);
   if(d.resin){S=RECS[d.resin];if(S&&S.scr==='print'&&!S.cur)S.scr='path';draw();return top()}
   if(d.fig){S.fig=d.fig;save();return draw()}
   if(d.dec){S.dec=d.dec;save();return draw()}

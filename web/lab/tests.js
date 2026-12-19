@@ -46,7 +46,9 @@ function suggest(){const ok=S.figs.filter(f=>f.a.ok==='yes').map(f=>f.a.fig),fin
  if(fine==='off'||S.figs.some(f=>f.a.fig==='bokstas'&&f.a.ok==='no'))return{k:'kolona',w:fine==='off'?'The beams of the fine cube broke, so start with the easiest one.':'The Tower failed, try an easier one.'};
  return{k:'bokstas',w:'It is printed with every resin, so the results can be compared.'}}
 const fits=id=>{if(T[id].must)return true;if(id==='mini')return S.type!=='flex';return{fine:S.type!=='flex',det:true,walls:S.type==='flex',bend:true,clip:S.type==='tough',pull:S.type==='flex',plates:S.type==='clear'}[id]};
-const preset=()=>{S.sel={};ORD.forEach(id=>S.sel[id]=!!T[id].must||TYPES[S.type].on.includes(id)||(id==='fine'&&S.ww&&S.type!=='flex'))};
+/* A resin picked from the printer already has a time: its strips are optional. */
+const must=id=>!!T[id].must&&!(id==='strip'&&S.known);
+const preset=()=>{S.sel={};ORD.forEach(id=>S.sel[id]=must(id)||TYPES[S.type].on.includes(id)||(id==='fine'&&S.ww&&S.type!=='flex'))};
 const route=()=>ORD.filter(id=>fits(id)&&S.sel[id]);
 const st=id=>S.res[id]?S.res[id].st:'todo',next=()=>route().find(id=>st(id)==='todo');
 

@@ -313,6 +313,58 @@ def test_neissaugoti_nustatymai(lab, printer):
     assert printer.card.p['config']['regularExposure'] == 9.5 and 'tinymakerlab' not in printer.card.p['profiles']
 
 
+def test_derva_is_printerio(lab, printer):
+    """A resin that already has a profile: the cube starts at its time, the strips are optional,
+    the tests and the saved profile keep its other numbers."""
+    old = dict(mock_printer.FAST, display='Resione M70 High Precision', builtin=False, regularExposure=9.2, baseExposure=32, baseLayers=3,
+               slowLiftDistance=3, greyThreshold=90, preExposureWait=1.5, calFactor=1.07)
+    printer.card.p['profiles']['resione-m70-high-precision'] = dict(old)
+    lab.go('pick')
+    lab.page.wait_for_selector('#labHost [data-prof]')
+    assert lab.page.locator('#labHost [data-prof]').count() == 2
+    lab.page.locator('#labHost [data-prof]', has_text='M70').click()
+    assert lab.page.locator('#labHost #nm').input_value() == 'Resione M70 High Precision'
+    lab.page.locator('#labHost [data-type=std]').click()
+    lab.go('begin')
+    assert lab.page.locator('#labHost [data-sel=strip]').is_checked() is False
+    lab.start('time')
+    assert '9.2 s' in lab.text()
+    lab.print_()
+    lab.see('Judge: Exact time')
+    test = printer.card.p['profiles']['tinymakerlab']
+    assert {k: test[k] for k in mock_printer.FAST} == {k: old[k] for k in mock_printer.FAST}
+    assert printer.card.p['profiles']['resione-m70-high-precision'] == old          # the tests leave the resin's own profile alone
+    lab.answer(stick='yes', inside='clog', bottom='flat')
+    lab.go('eval')
+    lab.page.locator('#labHost [data-adv="0"]').click()
+    assert '7.1 s' in lab.text()
+    lab.print_()
+    lab.see('Judge: Exact time')
+    lab.answer(stick='yes', inside='open', bottom='flat')
+    lab.go('eval')
+    lab.page.locator('#labHost [data-adv="0"]').click()
+    lab.start('town')
+    lab.print_()
+    lab.see('Judge: AmeraLabs Town')
+    lab.answer(stick='yes', thin='ok', win='open')
+    lab.go('eval')
+    lab.page.locator('#labHost [data-adv="0"]').click()
+    lab.go('done')
+    lab.go('save')
+    lab.go('pset')
+    lab.page.locator('#labHost dialog', has_text='replace its time').wait_for()
+    lab.yes()
+    lab.page.locator('#labHost dialog', has_text='Saved.').wait_for()
+    lab.go('close')
+    assert printer.card.p['profiles']['resione-m70-high-precision'] == dict(old, regularExposure=7.1)
+    lab.settled()
+    lab.open()                                                       # and all of it survives a reload
+    lab.go('pick')
+    lab.page.locator('#labHost [data-prof]', has_text='Already in your list').click()
+    s = lab.page.evaluate('labUi.test.state()')
+    assert (s['S']['known'], s['S']['from'], s['S']['own']['cal_factor'], len(s['RECS'])) == (9.2, 'resione-m70-high-precision', 1.07, 1)
+
+
 def test_kopija_ir_svetimas_tekstas(lab, printer, tmp_path):
     """A copy moves a resin; whatever is inside a foreign file never becomes markup."""
     evil = '<img src=x onerror=window.HACK=1>'

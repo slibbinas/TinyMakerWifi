@@ -51,3 +51,4 @@ ol.hist{counter-reset:n}ol.hist li{counter-increment:n}ol.hist li::before{conten
 .c.ok{color:var(--ok);font-weight:700}.c.wt{color:var(--accent);font-weight:700}.c.td{color:var(--muted)}.mx button{min-height:38px;padding:8px 14px;font-size:14px}
 @media(max-width:620px){.mx{min-width:0}.mx .c,.mx .v{display:none}.mx th[scope=row]{min-width:0}}
 .vd{font-size:24px}
+.pick{display:grid;gap:8px;max-height:55vh;overflow-y:auto;margin-top:10px}
