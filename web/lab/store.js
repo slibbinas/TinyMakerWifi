@@ -8,7 +8,7 @@
    silently. */
 const DB='tmlab-'+location.host;
 let db=null,RECS={},DIRTY={},SREV={},PH={},DEL={},urls={};
-let SET={v:1,id:'settings',rev:0,models:{},prev:''};   // shared: which card model serves which test, the resin to give back
+let SET={v:1,id:'settings',rev:0,models:{},prev:'',owner:false};   // shared: which card model serves which test, the resin to give back, whose printer it is
 let sync={s:'idle',t:''},pushT=null;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const DEV=(()=>{try{let d=localStorage.getItem('tmLabDev');if(!d)localStorage.setItem('tmLabDev',d=uid());return d}catch(e){return uid()}})();
@@ -21,6 +21,7 @@ const openDb=()=>new Promise(res=>{let q;try{q=indexedDB.open(DB,1)}catch(e){ret
 
 /* A record may come from another browser or a hand-edited file: keep only what we know. */
 const numOr=(v,d,lim)=>{v=+v;return isFinite(v)&&v>0?(lim?clamp(v,lim):v):d};
+const SLUG=/^[a-z0-9_-]{1,80}$/,BUY=/^https:\/\/tinymakerwifi\.com\/[\w\/.-]{1,80}$/;
 const PHN=/^[a-z0-9-]{1,48}\.jpg$/;
 function tidyTest(c){c=c||{};const a={};Object.entries(c.a||{}).forEach(([k,v])=>{if(/^[a-z]{1,8}$/.test(k))a[k]=String(v).slice(0,12)});
  return{t:numOr(c.t,14,RULES.limits.time),base:Math.round(numOr(c.base,35,RULES.limits.base)),model:String(c.model||'').slice(0,12),a,ph:(c.ph||[]).filter(p=>p&&PHN.test(p.n)).map(p=>({n:p.n,kb:Math.round(+p.kb||0)})),note:String(c.note||'').slice(0,2000),at:+c.at||0}}
@@ -35,7 +36,7 @@ function tidy(r){const o=NEW(),s={...o};
  s.later=(r.later||[]).filter(l=>T[l.id]&&/^\d{4}-\d\d-\d\d$/.test(l.d)).map(l=>({id:l.id,d:l.d}));
  if(!T[s.step])s.step=null;if(!FIG[s.fig])s.fig=null;s.cur=r.cur&&s.step?tidyTest(r.cur):null;
  s.run=r.run&&typeof r.run.model==='string'&&s.step?{model:r.run.model.slice(0,64),at:+r.run.at||0,lp:+r.run.lp||0,seen:!!r.run.seen,dry:!!r.run.dry,ended:String(r.run.ended||'')}:null;
- s.tall=numOr(r.tall,null,RULES.limits.time);s.known=numOr(r.known,null,RULES.limits.time);s.from=/^[a-z0-9_-]{1,40}$/.test(r.from)?r.from:'';s.own={};Object.keys(REST_OF).forEach(k=>{const v=r.own&&r.own[k];if(typeof v==='number'&&isFinite(v)&&v>=0)s.own[k]=v});
+ s.tall=numOr(r.tall,null,RULES.limits.time);s.known=numOr(r.known,null,RULES.limits.time);s.from=SLUG.test(r.from)?r.from:'';s.slug=SLUG.test(r.slug)?r.slug:'';s.buy=BUY.test(r.buy)?r.buy:'';s.own={};Object.keys(REST_OF).forEach(k=>{const v=r.own&&r.own[k];if(typeof v==='number'&&isFinite(v)&&v>=0)s.own[k]=v});
  s.scr=V[r.scr]&&r.scr!=='home'?r.scr:'path';
  if((['eval','printed','run','ended'].includes(s.scr)&&!s.cur)||(s.scr==='advice'&&!s.prints.length)||(s.scr==='print'&&!s.step))s.scr='path';return s}
 
@@ -45,8 +46,8 @@ const syncText=()=>({wait:'Saved in this browser only, goes to the printer when 
  err:'Saved in this browser only: '+sync.t})[sync.s]||'';
 /* Why the card cannot be used right now; '' = it can. */
 const cardBusy=()=>{const s=B.status();return!s||s.busy?'wait':!s.sdReady?'no SD card':''};
-const save=()=>{if(S)mark(S);schedule()};
-function mark(r){r.upd=Date.now();if(r.id!=='settings'){r.dev=DEV;RECS[r.id]=r}DIRTY[r.id]=1;put('rec',{id:r.id,rec:r,srev:SREV[r.id]||0,dirty:1})}
+const save=()=>{if(S&&!(blank(S)&&!RECS[S.id]))mark(S);schedule()};
+function mark(r){r.upd=Date.now();if(r.id!=='settings'){r.dev=DEV;RECS[r.id]=r;runs()}DIRTY[r.id]=1;put('rec',{id:r.id,rec:r,srev:SREV[r.id]||0,dirty:1})}
 const schedule=()=>{clearTimeout(pushT);pushT=setTimeout(()=>flush().catch(()=>{}),1200)};
 
 /* ---- card access ----
@@ -78,7 +79,7 @@ const flush=inTurn(async()=>{
 
 /* The card holds a newer copy than the one we started from. Returns true = write ours. */
 async function settle(id,there){
- if(id==='settings'){SET={...SET,models:{...(there.models||{}),...SET.models},prev:SET.prev||String(there.prev||'')};SREV[id]=+there.rev||0;return true}
+ if(id==='settings'){SET={...SET,models:{...(there.models||{}),...SET.models},prev:SET.prev||String(there.prev||''),owner:SET.owner||there.owner===true};SREV[id]=+there.rev||0;return true}
  const mine=RECS[id],k=await ask('Changed on another device',esc(mine.name||'This resin')+': '+'the printer has newer answers than this browser. Which ones stay?',
   [['The ones on the printer','there'],['The ones in this browser','mine']]);
  if(k===null)throw Object.assign(new Error('later'),{busy:true});       // closed without an answer: nothing is written, asked again
@@ -100,9 +101,9 @@ const pull=inTurn(async()=>{
  /* Gone from the card after having been there: deleted on another device. An empty list is
     more likely another or a freshly formatted card, so it deletes nothing here. */
  if(names.length)for(const id of Object.keys(RECS))if(SREV[id]&&!DIRTY[id]&&!names.includes(id+'.json')&&names.length<64){delete RECS[id];delete SREV[id];drop('rec',id);if(S&&S.id===id)S=null;changed=true}
- if(sync.s!=='err'||!Object.keys(DIRTY).length)setSync('ok');if(changed||homeNow&&!S)draw();if(Object.keys(DIRTY).length)schedule();return true});
+ runs();if(sync.s!=='err'||!Object.keys(DIRTY).length)setSync('ok');if(changed||homeNow&&!S)draw();if(Object.keys(DIRTY).length)schedule();return true});
 
-async function removeRec(id){const r=RECS[id];if(!r)return;photosOf(r).forEach(dropPhoto);delete RECS[id];delete DIRTY[id];drop('rec',id);if(SREV[id]){DEL[id+'.json']=1;put('del',{name:id+'.json'})}delete SREV[id];schedule()}
+async function removeRec(id){const r=RECS[id];if(!r)return;photosOf(r).forEach(dropPhoto);delete RECS[id];delete DIRTY[id];drop('rec',id);if(SREV[id]){DEL[id+'.json']=1;put('del',{name:id+'.json'})}delete SREV[id];runs();schedule()}
 function dropPhoto(n){const p=PH[n];delete PH[n];drop('ph',n);if(urls[n]){URL.revokeObjectURL(urls[n]);delete urls[n]}if(!p||p.up){DEL[n]=1;put('del',{name:n})}}
 
 /* ---- photos ---- */

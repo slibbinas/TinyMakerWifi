@@ -10,7 +10,7 @@ const REST_OF={transition_layers:5,slow_lift_distance:1,fast_lift_distance:2,slo
 const profileForm=(name,display,o)=>({name,display,layer_height:o.lh.toFixed(2),base_exposure:o.base,regular_exposure:o.t.toFixed(1),base_layers:o.bl,...REST_OF,...o.own});
 /* The same fields of a profile already on the printer: its tests print with them, and
    saving the new time must not lose them. */
-const ownOf=p=>Object.fromEntries(Object.keys(REST_OF).map(k=>[k,+p[k.replace(/_(.)/g,(_,c)=>c.toUpperCase())]]).filter(([,v])=>isFinite(v)));
+const ownOf=p=>Object.fromEntries(Object.keys(REST_OF).map(k=>[k,+p[camel(k)]]).filter(([,v])=>isFinite(v)));
 const matches=(p,o)=>p&&Math.abs(p.layerHeight-o.lh)<.001&&Math.abs(p.regularExposure-o.t)<.051&&+p.baseExposure===+o.base&&+p.baseLayers===+o.bl;
 const CFG=['layerHeight','baseExposure','regularExposure','baseLayers','transitionLayers','slowLiftDistance','fastLiftDistance','slowLiftFeedrate','fastLiftFeedrate','dropBackFeedrate','greyThreshold','preExposureWait'];
 const refresh=async()=>{try{await B.loadConfig();await B.loadResinProfiles()}catch(e){}};

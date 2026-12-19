@@ -37,12 +37,20 @@ const labLoad=async()=>{
     loadConfig,loadResinProfiles,openView,openLab:()=>openView('lab'),scrollTop:()=>window.scrollTo(0,0),
     slicerOpen,slicerLoadMod:async()=>{await slicerLoadMod();return !!slicerMod;}});
 };
+let labWant=null;
+/* Open the wizard for one resin: {profile:'<name on the printer>'}, {slug:'<resin/queue.json>'}
+   or {fresh:true}. A resin whose test has begun opens where it stopped. */
+const labGo=want=>{labWant=want||null;if(!$('resinModal').classList.contains('hidden'))$('resinModalClose').click();openView('lab');};
+/* The tests begun in this browser, written by the wizard: {id,name,from,slug,done,total,on};
+   from = the profile on the printer, on = begun and not finished. */
+const labRuns=()=>{try{const l=JSON.parse(localStorage.getItem('tmLabRuns')||'[]');return Array.isArray(l)?l:[];}catch(e){return[];}};
 const labOpen=async()=>{
   if(!labUi){
     labLoading=labLoading||labLoad().finally(()=>{labLoading=null;});
     labUi=await labLoading;
   }
-  if(labUi)labUi.show();
+  const want=labWant;labWant=null;
+  if(labUi)labUi.show(want);
 };
 document.querySelectorAll('[data-lab]').forEach(b=>b.addEventListener('click',e=>{
-  e.preventDefault();if(!$('resinModal').classList.contains('hidden'))$('resinModalClose').click();openView('lab');}));
+  e.preventDefault();labGo();}));

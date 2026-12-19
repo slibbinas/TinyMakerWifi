@@ -25,6 +25,17 @@ pytestmark = pytest.mark.stendas
 def pages(tmp_path_factory):
     out = tmp_path_factory.mktemp('ghp')
     subprocess.run([sys.executable, str(REPO / 'scripts' / 'build_lab.py'), '--out', str(out)], check=True, capture_output=True)
+    (out / 'resin').mkdir()
+    (out / 'resin' / 'queue.json').write_text(json.dumps({'v': 1, 'resins': [
+        {'slug': 'resione-ww123', 'name': 'Resione WW123', 'type': 'standard', 'color': 'crystal purple', 'wash': 'water',
+         'buy': 'https://tinymakerwifi.com/r/resione-ww123', 'state': 'queued', 'by': 'admin'},
+        {'slug': 'resione-g217', 'name': '<b>G217</b>', 'type': 'tough', 'color': 'clear', 'wash': 'ipa', 'buy': 'javascript:alert(1)', 'state': 'testing', 'by': 'admin'},
+        {'slug': '../x', 'name': 'bad'}]}))
+    (out / 'resin' / 'manifest.json').write_text(json.dumps({'profiles': [
+        {'name': 'lib-resin', 'display': 'Library Resin', 'file': 'lib-resin.json', 'layerHeight': .05},
+        {'name': 'lib-resin-010', 'display': 'Library Resin', 'file': 'lib-resin-010.json', 'layerHeight': .1}]}))
+    (out / 'resin' / 'lib-resin.json').write_text(json.dumps({'name': 'Library Resin', 'layer_height': .05, 'base_exposure': 60, 'regular_exposure': 15,
+        'base_layers': 4, 'density': 1.145, 'tested_by': 'TinyMakerWiFi', 'buy_url': 'https://tinymakerwifi.com/r/lib'}))
     return out
 
 
@@ -178,6 +189,8 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     lab.go('eval')
     lab.go('done')
     lab.see('The resin works')
+    assert lab.page.locator('#labHost [data-dec]').count() == 0      # publishing is for the author of the resin page only
+    lab.page.evaluate("()=>{labUi.test.state().SET.owner=true;labUi.test.draw()}")
     lab.page.locator('#labHost [data-dec=yes]').click()
     assert '11.8 s, first layers 35 s × 2 - checked with Town' in lab.text()
     lab.go('save')
@@ -333,12 +346,12 @@ def test_derva_is_printerio(lab, printer):
     """A resin that already has a profile: the cube starts at its time, the strips are optional,
     the tests and the saved profile keep its other numbers."""
     old = dict(mock_printer.FAST, display='Resione M70 High Precision', builtin=False, regularExposure=9.2, baseExposure=32, baseLayers=3,
-               slowLiftDistance=3, greyThreshold=90, preExposureWait=1.5, calFactor=1.07)
+               slowLiftDistance=3, greyThreshold=90, preExposureWait=1.5, calFactor=1.07, buyUrl='https://tinymakerwifi.com/r/m70')
     printer.card.p['profiles']['resione-m70-high-precision'] = dict(old)
     lab.go('pick')
-    lab.page.wait_for_selector('#labHost [data-prof]')
-    assert lab.page.locator('#labHost [data-prof]').count() == 2
-    lab.page.locator('#labHost [data-prof]', has_text='M70').click()
+    lab.page.wait_for_selector('#labHost [data-pick]')
+    assert lab.page.locator('#labHost [data-pick]').count() == 4        # M70, two waiting, one published; no factory profile
+    lab.page.locator('#labHost [data-pick]', has_text='M70').click()
     assert lab.page.locator('#labHost #nm').input_value() == 'Resione M70 High Precision'
     lab.page.locator('#labHost [data-type=std]').click()
     lab.go('begin')
@@ -367,18 +380,21 @@ def test_derva_is_printerio(lab, printer):
     lab.page.locator('#labHost [data-adv="0"]').click()
     lab.go('done')
     assert '9.6 s, first layers 32 s × 2 - calculated, not printed' in lab.text()
+    printer.card.p['profiles']['resione-m70-high-precision']['calFactor'] = old['calFactor'] = 1.2   # weighed while the tests went on
     lab.go('save')
     lab.go('pset')
     lab.page.locator('#labHost dialog', has_text='replace its time').wait_for()
     lab.yes()
     lab.page.locator('#labHost dialog', has_text='Saved: 0.05 mm and 0.10 mm.').wait_for()
     lab.go('close')
-    assert printer.card.p['profiles']['resione-m70-high-precision'] == dict(old, regularExposure=7.1)
-    assert printer.card.p['profiles']['resione-m70-high-precision-010'] == dict(old, regularExposure=9.6, layerHeight=.1, baseLayers=2)
+    now, ten = (printer.card.p['profiles']['resione-m70-high-precision' + x] for x in ('', '-010'))
+    assert now.pop('testedBy') == 'TinyMakerLab' and re.fullmatch(r'\d{4}-\d\d', now.pop('testedOn'))
+    assert now == dict(old, regularExposure=7.1)
+    assert ten == dict(old, regularExposure=9.6, layerHeight=.1, baseLayers=2, calFactor=1.07)    # calculated: not "tested by" anybody
     lab.settled()
     lab.open()                                                       # and all of it survives a reload
     lab.go('pick')
-    lab.page.locator('#labHost [data-prof]', has_text='Already in your list').click()
+    lab.page.locator('#labHost [data-pick]', has_text='In your list').click()
     s = lab.page.evaluate('labUi.test.state()')
     assert (s['S']['known'], s['S']['from'], s['S']['own']['cal_factor'], len(s['RECS'])) == (9.2, 'resione-m70-high-precision', 1.07, 1)
 
@@ -528,3 +544,117 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     assert x.errors == []
     x.ctx.close()
     srv.shutdown()
+
+
+def pick(lab, text):
+    lab.go('pick')
+    lab.page.locator('#labHost [data-pick]', has_text=text).click()
+
+
+def test_derva_is_eiles_ir_bibliotekos(lab, printer):
+    """Resins that are not on the printer: waiting for a test, and published ones."""
+    pick(lab, 'WW123')
+    s = lab.page.evaluate('labUi.test.state().S')
+    assert (s['name'], s['type'], s['ww'], s['slug'], s['known'], s['buy']) == \
+        ('Resione WW123', 'std', True, 'resione-ww123', None, 'https://tinymakerwifi.com/r/resione-ww123')
+    lab.go('home')
+    pick(lab, 'G217')
+    s = lab.page.evaluate('labUi.test.state().S')
+    assert (s['name'], s['type'], s['buy']) == ('<b>G217</b>', 'clear', '')
+    lab.go('home')
+    assert lab.page.locator('#labHost [data-resin]').count() == 2
+    pick(lab, 'Library Resin')
+    lab.page.wait_for_function("labUi.test.state().S?.from==='lib-resin'")
+    s = lab.page.evaluate('labUi.test.state().S')
+    assert (s['known'], s['base'], s['from'], s['own']['density'], s['buy']) == (15, 60, 'lib-resin', 1.145, 'https://tinymakerwifi.com/r/lib')
+    lab.go('home')
+    pick(lab, 'WW123')                                               # picked again: the same one, not a copy
+    lab.go('home')
+    assert lab.page.locator('#labHost [data-resin]').count() == 3
+    printer.RequestHandlerClass.pages = []                           # no internet: the printer's own resins are still there
+    printer.card.p['profiles']['mine'] = dict(mock_printer.FAST, display='Mine', builtin=False)
+    lab.go('pick')
+    lab.page.wait_for_selector('#labHost [data-pick]')
+    assert lab.page.locator('#labHost [data-pick]').count() == 1
+
+
+def test_durys_is_pulto(lab, printer):
+    """labGo() and labRuns(): what the resin list of the dashboard uses."""
+    printer.card.p['profiles']['mine'] = dict(mock_printer.FAST, display='Mine', builtin=False, regularExposure=9)
+    home = lambda: lab.page.evaluate("openView('home')")
+    assert lab.page.evaluate('labRuns()') == []
+    lab.page.evaluate("labGo({profile:'mine'})")
+    lab.page.wait_for_function("labUi.test.state().S?.from==='mine'")
+    home()
+    lab.page.evaluate("labGo({slug:'resione-ww123'})")
+    lab.page.wait_for_function("labUi.test.state().S?.slug==='resione-ww123'")
+    lab.go('begin')
+    lab.strips()
+    home()
+    runs = {r['name']: r for r in lab.page.evaluate('labRuns()')}
+    assert (runs['Mine']['on'], runs['Mine']['from']) == (False, 'mine')
+    assert (runs['Resione WW123']['on'], runs['Resione WW123']['done'], runs['Resione WW123']['slug']) == (True, 1, 'resione-ww123')
+    lab.page.evaluate("labGo({profile:'mine'})")
+    lab.page.wait_for_function("labUi.test.state().S?.from==='mine'")
+    home()
+    lab.page.evaluate("labGo({slug:'resione-ww123'})")
+    lab.see('1 of ')                                                 # goes on from where it stopped
+    home()
+    lab.page.evaluate("labGo({profile:'gone'})")
+    lab.page.locator('#labHost dialog', has_text='could not be read').wait_for()
+    lab.go('close')
+    home()
+    lab.page.evaluate('labGo({fresh:true})')
+    lab.page.wait_for_selector('#labHost #nm')
+    assert lab.page.locator('#labHost #nm').input_value() == ''
+
+
+def test_tuscia_derva_ir_trynimas(lab, printer):
+    """An empty "New resin" never gets into the list; one in the list goes with its own button."""
+    lab.go('fresh')
+    lab.page.locator('#labHost [data-type=tough]').click()
+    lab.go('home')
+    assert lab.page.locator('#labHost table').count() == 0
+    lab.new('Gone', 'std', False)
+    lab.go('home')
+    lab.settled()
+    assert len(card(printer)) == 1
+    lab.page.locator('#labHost [data-rm]').click()
+    lab.page.locator('#labHost dialog [data-ans="1"]').click()       # Cancel
+    assert lab.page.locator('#labHost [data-resin]').count() == 1
+    lab.page.locator('#labHost [data-rm]').click()
+    lab.yes()
+    lab.page.wait_for_selector('#labHost table', state='detached')
+    lab.page.wait_for_timeout(2500)
+    assert card(printer) == [] and lab.page.evaluate('labRuns()') == []
+
+
+def test_autoriaus_printeris(lab, printer):
+    """?lab=owner once: remembered on the card, so the other devices know it too."""
+    lab.page.goto('about:blank')
+    lab.page.goto('http://127.0.0.1:%d/?lab=owner#lab' % printer.server_port)
+    lab.page.wait_for_function('typeof labUi!=="undefined"&&labUi&&labUi.test.state().SET.owner')
+    lab.settled()
+    assert card(printer, 'settings')[0]['owner'] is True
+
+
+def test_eksportas_is_korteles(lab, printer, tmp_path):
+    """scripts/lab_export.mjs: the card's records become the files of the package, half-done tests included."""
+    pick(lab, 'WW123')
+    lab.go('begin')
+    lab.strips()
+    lab.start('time')
+    lab.print_()
+    lab.see('Judge: Exact time')
+    lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'a.jpg'))
+    lab.page.wait_for_selector('#labHost .ph img[src^="blob:"]')
+    lab.answer(stick='yes', inside='clog', bottom='flat')
+    lab.go('eval')
+    lab.settled()
+    out = tmp_path / 'out'
+    subprocess.run(['node', str(REPO / 'scripts' / 'lab_export.mjs'), str(printer.card.root / 'tmlab'), str(out)], check=True, capture_output=True)
+    d, = out.iterdir()
+    j = json.loads((d / 'tests.json').read_text('utf-8'))
+    assert (j['id'], j['slug'], j['decision']) == (d.name, 'resione-ww123', None)
+    assert [(x['test'], x['regular_exposure']) for x in j['tests']] == [('strip', 14), ('time', 11.9)]
+    assert all(x['date'] for x in j['tests']) and (d / j['tests'][1]['photos'][0]).stat().st_size > 10000

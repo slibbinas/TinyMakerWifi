@@ -10,8 +10,9 @@ function wire(){
  root.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;const d=x.dataset;
   if(d.ans!==undefined)return close(+d.ans);
   if(d.go)return GO[d.go]();
-  if(d.prof)return useProfile(PROF[+d.prof]);
-  if(d.resin){S=RECS[d.resin];if(S&&S.scr==='print'&&!S.cur)S.scr='path';draw();return top()}
+  if(d.pick)return PICK[+d.pick]();
+  if(d.rm)return erase(RECS[d.rm]);
+  if(d.resin)return resume(RECS[d.resin]);
   if(d.fig){S.fig=d.fig;save();return draw()}
   if(d.dec){S.dec=d.dec;save();return draw()}
   if(d.open)return open(d.open);
@@ -37,5 +38,7 @@ export async function mount(host,bridge){
  const theme=()=>{host.dataset.theme=document.documentElement.dataset.theme||'dark'};theme();new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
  await loadStore();head();wire();draw();setInterval(tick,2000);
  return{show,test:{draw,advise,stripStart,RULES,state:()=>({S,RECS,SET,DIRTY,SREV}),flush,pull,contents}}}
-/* The lab view was opened (again). */
-async function show(){hideBar();if(!cardBusy())await B.loadFiles();tick();await pull();if(S&&S.scr==='print')draw()}
+/* The lab view was opened (again); want: the resin it was opened for, see enter().
+   ?lab=owner in the address, once, marks the printer of the resin page's author: the
+   verdict then also asks whether to publish. */
+async function show(want){hideBar();if(!cardBusy())await B.loadFiles();tick();await pull();if(!SET.owner&&/[?&]lab=owner\b/.test(location.search)){SET.owner=true;mark(SET);schedule()}if(want)await enter(want);else if(S&&S.scr==='print')draw()}

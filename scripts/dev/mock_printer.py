@@ -300,7 +300,8 @@ class H(BaseHTTPRequestHandler):
             else:
                 v = dict(FAST, **c.p["config"])
                 c.p["selected"] = name
-            pr[name] = dict(v, display=form.get("display") or name, builtin=False)
+            pr[name] = dict(v, display=form.get("display") or name, builtin=False,
+                            **{j: form[f] for f, j in (("tested_by", "testedBy"), ("tested_on", "testedOn"), ("buy_url", "buyUrl")) if form.get(f)})
         elif act == "delete":
             pr.pop(name, None)
         if c.p["selected"] == name and name in pr and (act == "select" or "base_exposure" in form):

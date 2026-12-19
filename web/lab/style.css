@@ -48,7 +48,7 @@ ol.hist{counter-reset:n}ol.hist li{counter-increment:n}ol.hist li::before{conten
 .tw{overflow-x:auto}.mx{min-width:820px}.mx th[scope=row]{font-weight:600;font-size:14px;min-width:210px}.mx th small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
 .mx th{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px 6px 0;vertical-align:bottom;font-size:13px}.mx td{vertical-align:middle;padding:6px 4px}.mx th[scope=row]{vertical-align:middle}
 .mx .v span{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:400;color:var(--muted);white-space:nowrap}.mx .v{padding:4px;text-align:center}.mx .c{text-align:center;font-size:17px;width:34px}.mx .num{white-space:nowrap}
-.c.ok{color:var(--ok);font-weight:700}.c.wt{color:var(--accent);font-weight:700}.c.td{color:var(--muted)}.mx button{min-height:38px;padding:8px 14px;font-size:14px}
+.c.ok{color:var(--ok);font-weight:700}.c.wt{color:var(--accent);font-weight:700}.c.td{color:var(--muted)}.mx button{min-height:38px;padding:8px 14px;font-size:14px}.mx .x{color:var(--bad);padding:8px 12px}
 @media(max-width:620px){.mx{min-width:0}.mx .c,.mx .v{display:none}.mx th[scope=row]{min-width:0}}
 .vd{font-size:24px}
-.pick{display:grid;gap:8px;max-height:55vh;overflow-y:auto;margin-top:10px}
+.pick h3{margin:8px 0 0}.pick p{margin:0}.pick .opt{flex:none}.pick{display:grid;gap:8px;max-height:55vh;overflow-y:auto;margin-top:10px}
