@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Sign the slicer file lists on gh-pages (SL-sign, firmware 1.0.6+).
+"""Sign the slicer and TinyMakerLab file lists on gh-pages (SL-sign, firmware 1.0.6+).
 
 The printer copies the slicer module onto its SD card only if the files match
 the sums in lib/slicer-X.Y.Z.sha256, and since 1.0.6 it trusts that list only
@@ -8,7 +8,8 @@ same keys as the firmware self-update (scripts/dev/gen_fw_signing_key.py).
 Firmware up to 1.0.5 ignores the .sig and keeps checking GitHub's certificate,
 so signing changes nothing for it.
 
-The signed message is built exactly like slicerListSigOk() in src/Network.ino:
+The signed message is built exactly like slicerListSigOk() in src/Network.ino
+(for TinyMakerLab, --lab, the first line is "tinymaker-lab-sig-v1"):
   "tinymaker-slicer-sig-v1\\n" + version + "\\n" + sha256hex(list without CRs)
 CRs are dropped on both sides, so a list checked out with CRLF still verifies.
 
@@ -16,7 +17,8 @@ Usage (PlatformIO penv python - it has `cryptography`):
   python scripts/sign_slicer.py 3.9.0           sign one version
   python scripts/sign_slicer.py --all           sign every list on gh-pages
   python scripts/sign_slicer.py --check         verify every .sig, change nothing
-Options: --ghp <gh-pages worktree> (default C:/PIO-build/ghp-wt),
+Options: --lab  the same for lab-X.Y.Z.sha256 (scripts/build_lab.py) instead of the slicer,
+         --ghp <gh-pages worktree> (default C:/PIO-build/ghp-wt),
          --backup  sign with the backup key (only when the primary is gone).
 
 The script only writes files into the gh-pages worktree; commit and push there
@@ -37,13 +39,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "dev"))
 from gen_fw_signing_key import PUBKEY_HEADER, key_path  # noqa: E402
 
-PREFIX = "tinymaker-slicer-sig-v1"
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+
+
+KIND = "slicer"     # or "lab": the file names and the first line of the message
 
 
 def message(version: str, listing: bytes) -> bytes:
     sha = hashlib.sha256(listing.replace(b"\r", b"")).hexdigest()
-    return f"{PREFIX}\n{version}\n{sha}".encode()
+    return f"tinymaker-{KIND}-sig-v1\n{version}\n{sha}".encode()
 
 
 def firmware_public_keys():
@@ -77,29 +81,33 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--backup", action="store_true")
     ap.add_argument("--ghp", default="C:/PIO-build/ghp-wt")
+    ap.add_argument("--lab", action="store_true")
     a = ap.parse_args()
+    if a.lab:
+        global KIND
+        KIND = "lab"
 
     lib = Path(a.ghp) / "lib"
     if not lib.is_dir():
         sys.exit(f"{lib} not found - is --ghp the gh-pages worktree?")
-    on_pages = sorted(p.name[len("slicer-"):-len(".sha256")] for p in lib.glob("slicer-*.sha256"))
+    on_pages = sorted(p.name[len(KIND) + 1:-len(".sha256")] for p in lib.glob(f"{KIND}-*.sha256"))
     versions = on_pages if (a.all or a.check) else a.versions
     if not versions:
         sys.exit("name a version, or pass --all / --check")
     for v in versions:
         if not VERSION_RE.match(v):
             sys.exit(f"bad version: {v}")
-        if not (lib / f"slicer-{v}.sha256").exists():
-            sys.exit(f"lib/slicer-{v}.sha256 is not on gh-pages")
+        if not (lib / f"{KIND}-{v}.sha256").exists():
+            sys.exit(f"lib/{KIND}-{v}.sha256 is not on gh-pages")
 
     pubkeys = firmware_public_keys()
     bad = 0
     if a.check:
         for v in versions:
-            sig_path = lib / f"slicer-{v}.sha256.sig"
-            listing = (lib / f"slicer-{v}.sha256").read_bytes()
+            sig_path = lib / f"{KIND}-{v}.sha256.sig"
+            listing = (lib / f"{KIND}-{v}.sha256").read_bytes()
             ok = sig_path.exists() and verifies(pubkeys, v, listing, sig_path.read_text())
-            print(f"  {'OK ' if ok else 'BAD'} slicer-{v}" + ("" if sig_path.exists() else "  (no .sig)"))
+            print(f"  {'OK ' if ok else 'BAD'} {KIND}-{v}" + ("" if sig_path.exists() else "  (no .sig)"))
             bad += not ok
         return 1 if bad else 0
 
@@ -108,15 +116,15 @@ def main() -> int:
         sys.exit(f"signing key not found: {path}")
     key = serialization.load_pem_private_key(path.read_bytes(), password=None)
     for v in versions:
-        listing = (lib / f"slicer-{v}.sha256").read_bytes()
+        listing = (lib / f"{KIND}-{v}.sha256").read_bytes()
         sig = base64.b64encode(key.sign(message(v, listing), ec.ECDSA(hashes.SHA256()))).decode()
         # Check against the keys the FIRMWARE carries, not the key just used: a
         # signature from a key the printers do not know would publish fine and
         # then be refused on every printer.
         if not verifies(pubkeys, v, listing, sig):
-            sys.exit(f"slicer-{v}: the signature does not verify against {PUBKEY_HEADER.name}")
-        (lib / f"slicer-{v}.sha256.sig").write_text(sig + "\n", encoding="ascii", newline="\n")
-        print(f"  signed slicer-{v}  ({'backup' if a.backup else 'primary'} key)")
+            sys.exit(f"{KIND}-{v}: the signature does not verify against {PUBKEY_HEADER.name}")
+        (lib / f"{KIND}-{v}.sha256.sig").write_text(sig + "\n", encoding="ascii", newline="\n")
+        print(f"  signed {KIND}-{v}  ({'backup' if a.backup else 'primary'} key)")
     print(f"\nNext, by hand:  cd {a.ghp} ; git add lib ; git commit ; git push")
     return 0
 

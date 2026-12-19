@@ -81,7 +81,7 @@ int layerIndexFromEntry(const char *entryName) {
 static bool reservedRootName(const String &name) {
   String l = name;
   l.toLowerCase();
-  return l == "lib" || l == "resin" || l == "bootanim";
+  return l == "lib" || l == "tmlab" || l == "resin" || l == "bootanim";
 }
 
 // Make a safe SD folder name from an archive filename (no extension).
