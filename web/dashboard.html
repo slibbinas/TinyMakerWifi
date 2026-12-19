@@ -2144,7 +2144,7 @@ const renderResinQueue=(wrap,runs)=>{
     const on=run&&run.on?run:null;
     const row=document.createElement('div');
     row.className='rbRow';
-    if(q.bottle){
+    if(/^bottles\/[\w-]+\.(png|jpg|webp)$/.test(q.bottle||'')){
       const img=document.createElement('img');
       img.className='rbBottle';img.alt='';img.loading='lazy';img.src=RESIN_LIB_URL+q.bottle;
       img.addEventListener('error',()=>{img.style.visibility='hidden';});

@@ -73,6 +73,12 @@ def test_pradetas_testas_matomas(window):
     assert p.evaluate("(l=>l.scrollWidth<=l.clientWidth)(document.getElementById('resinModalList'))")
 
 
+def test_nuotrauka_tik_is_savo_aplanko(window):
+    p = window([dict(QUEUE[0], bottle='bottles/ww123.png'), dict(QUEUE[1], bottle='../x.png')])
+    assert row(p, 'Resione WW123').locator('.rbBottle').count() == 1
+    assert row(p, 'Sunlu 14K Standard').locator('.rbBottle').count() == 0
+
+
 def test_eile_be_jau_turimu(window):
     p = window(QUEUE + [dict(slug='no-name'), None])     # a broken entry must not break the window
     assert 'TinyMakerWiFi has it' in row(p, 'Resione WW123').inner_text()
