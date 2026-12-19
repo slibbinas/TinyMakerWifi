@@ -1,0 +1,17 @@
+{
+ "maker": "Resione",
+ "name": "WW123 Water-washable Resin",
+ "logo": "logos/resione.png",
+ "color": "crystal purple",
+ "buy": "https://tinymakerwifi.com/r/resione-ww123",
+ "type": "standard",
+ "wash": "water",
+ "bottle": "bottles/resione-ww123-crystal-purple.png",
+ "ds": {
+  "mono_normal": "2-3",
+  "mono_bottom": "30-60",
+  "density": "1.092"
+ },
+ "note": "",
+ "slug": "resione-ww123-water-washable-resin"
+}
