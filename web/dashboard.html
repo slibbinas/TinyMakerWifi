@@ -177,7 +177,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   padding:8px 0;color:var(--muted);font-size:16px;line-height:1;text-align:center;cursor:pointer}
 .rbIcon:hover:not(:disabled){color:var(--text);background:var(--btnsec)}
 .rbIcon:disabled{opacity:.35;background:transparent}
-.rbIcon.rbDel{color:var(--dangertxt)}
+.rbLab{display:inline-flex;align-items:center;justify-content:center}.rbLab svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rbIcon.rbLab,.rbIcon.rbLab:hover{color:var(--accent)}.rbLab.on svg{fill:currentColor}.rbRow .rbTest{color:var(--accent)}.rbBottle{flex:0 0 30px;width:30px;height:38px;object-fit:contain}.rbRow .rbWho{display:inline-block;margin-top:4px;padding:0 7px;border:1px solid var(--accent);border-radius:999px;color:var(--accent);font-size:11px;font-weight:400}@media(max-width:520px){.rbRow{gap:5px}.rbRow .rbIcon{width:34px;padding-left:0;padding-right:0}}.rbIcon.rbDel{color:var(--dangertxt)}
 /* Perziuros pavadinimas, kai jis yra MODELIO vardas, veda i ta modeli SD sarase.
    Zymeklis ir oranzine po pele - tokie patys, kaip visur kitur pulte, kur galima
    spausti; be nuorodos antraste lieka paprastu uzrasu (V 08-27). */
@@ -242,6 +242,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   <button id='connectViewButton' type='button' class='hidden' title='TinyMaker Connect is in preview - under active development'>Connect<span class='navTag'>preview</span></button>
   <button id='configViewButton' type='button'>Settings<span id='cfgBtnDot' class='updDot hidden'></span></button>
   <button id='statsViewButton' type='button'>Statistics</button>
+  <button id='labViewButton' type='button' class='hidden' title='TinyMakerLab - a resin test is under way'>Lab</button>
 </div>
 
 <div id='statusMsg' class='hint'></div>
@@ -554,7 +555,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
       <button id='resinMissingSave' class='button secondary' type='button' style='width:auto;padding:8px 14px;font-size:13px'>Write the current settings into it</button>
     </div>
     <div id='resinModalList'></div>
-    <div class='hint'>New resin? <a href='#' data-lab>Test it with TinyMakerLab</a><span class='navTag'>experimental</span></div>
+    <div class='hint'><a href='#' id='resinAnother' title='Test a resin that is not listed, with TinyMakerLab'>+ Another resin</a></div>
     <div class='modalBtns' style='margin-top:14px'>
       <button id='resinModalClose' class='button secondary' type='button'>Close</button>
     </div>
@@ -2098,6 +2099,76 @@ const renderResinBars=()=>{
   const ec=$('cfgResinName'); if(ec)ec.textContent=cfg;
   resinMarkDirty();
 };
+// ---- TinyMakerLab in the picker --------------------------------------------
+// The flask next to a resin: outlined starts its test, filled goes on with it.
+// A phone has no hover, so a started test is also written out in the row.
+const labStep=run=>run.done+' of '+run.total;
+const labFlask=(run,where)=>{
+  const b=document.createElement('button');
+  b.type='button';b.className='rbIcon rbLab'+(run?' on':'');
+  b.title=run?'Continue the test: '+labStep(run)+' done':'Test this resin with TinyMakerLab';
+  b.setAttribute('aria-label',b.title);
+  b.innerHTML="<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M9 3h6M10 3v6L4.6 18.2A1.9 1.9 0 0 0 6.3 21h11.4a1.9 1.9 0 0 0 1.7-2.8L14 9V3'/><path d='M7.5 15h9'/></svg>";
+  b.addEventListener('click',()=>labGo(where));
+  return b;
+};
+const labTesting=run=>{
+  const t=document.createElement('span');
+  t.className='rbSub rbTest';t.textContent='testing: '+labStep(run);
+  return t;
+};
+const renderLabButton=()=>show('labViewButton',labRuns().some(r=>r.on));
+// Resins nobody has measured yet, published next to the library. No file or no
+// internet simply means no such section.
+let resinQueue=[];
+const loadResinQueue=async()=>{
+  try{
+    const r=await fetch(RESIN_LIB_URL+'queue.json',{cache:'no-store',signal:AbortSignal.timeout(7000)});
+    if(!r.ok)return;
+    resinQueue=(await r.json()).resins||[];
+    if(resinModalOpen)renderResinModal();
+  }catch(e){}
+};
+const renderResinQueue=(wrap,runs)=>{
+  const same=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+  const rows=resinQueue.map(q=>({q,run:runs.find(r=>r.slug===q.slug)}))
+    .filter(x=>!resinRows.some(p=>same(p.display,x.q.name)||(x.run&&p.name===x.run.from)));
+  if(!rows.length)return;
+  const head=document.createElement('div');
+  head.className='subhead';head.textContent='Waiting for a test';
+  const why=document.createElement('div');
+  why.className='hint';why.style.margin='0 0 4px';
+  why.textContent='Not tested on this printer yet, no ready numbers.';
+  wrap.appendChild(head);wrap.appendChild(why);
+  rows.forEach(({q,run})=>{
+    const on=run&&run.on?run:null;
+    const row=document.createElement('div');
+    row.className='rbRow';
+    if(q.bottle){
+      const img=document.createElement('img');
+      img.className='rbBottle';img.alt='';img.loading='lazy';img.src=RESIN_LIB_URL+q.bottle;
+      img.addEventListener('error',()=>{img.style.visibility='hidden';});
+      row.appendChild(img);
+    }
+    const main=document.createElement('span');
+    main.className='rbMain';main.style.cursor='default';
+    const name=document.createElement('span');
+    name.textContent=q.name;
+    const sub=document.createElement('span');
+    sub.className='rbSub';
+    sub.textContent=[q.type,q.wash==='ipa'?'IPA':q.wash].filter(Boolean).join(' · ');
+    main.appendChild(name);main.appendChild(sub);
+    if(on)main.appendChild(labTesting(on));
+    if(q.by==='admin'){
+      const who=document.createElement('span');
+      who.className='rbWho';who.textContent='TinyMakerWiFi has it';
+      main.appendChild(who);
+    }
+    row.appendChild(main);
+    row.appendChild(labFlask(on,{slug:q.slug}));
+    wrap.appendChild(row);
+  });
+};
 // ---- picker modal ---------------------------------------------------------
 // Built on the same .modal/.modalCard shell as every other dialog, rather than
 // a bespoke dropdown: a custom popup would be the only widget of its kind in
@@ -2113,6 +2184,7 @@ const openResinModal=(showLib)=>{
   // Opening the Settings picker is the moment someone wants to see the library,
   // so a previous failure gets one more chance right then.
   if(resinModalLib&&(resinLib===null||resinLibState==='fail'))loadResinLib(true);
+  if(!resinQueue.length)loadResinQueue();
 };
 const renderResinModal=()=>{
   const h=$('resinModalHint');
@@ -2134,7 +2206,7 @@ const renderResinModal=()=>{
       'Its values live only in the printer\u2019s settings right now - '+
       'write them back into it, or they go the moment you switch.';
   }
-  const wrap=$('resinModalList');
+  const wrap=$('resinModalList'),runs=labRuns();
   wrap.innerHTML='';
   wrap.style.cssText='display:flex;flex-direction:column;gap:2px;max-height:52vh;overflow-y:auto';
   resinRows.forEach(function(p){
@@ -2149,6 +2221,10 @@ const renderResinModal=()=>{
     sub.className='rbSub';
     sub.textContent=resinSub(p)+(p.testedBy?'  ·  ✓ tested by '+p.testedBy+(p.testedOn?', '+p.testedOn:''):'');
     main.appendChild(name);main.appendChild(sub);
+    // Factory numbers are not a resin, and the wizard's own profile is its tool.
+    const testable=!p.builtin&&p.name!=='tinymakerlab';
+    const run=testable&&runs.find(r=>r.on&&r.from===p.name);
+    if(run)main.appendChild(labTesting(run));
     main.addEventListener('click',()=>{closeResinModal();applyResinProfile(p.name);});
     row.appendChild(main);
     if(p.buyUrl){
@@ -2158,7 +2234,7 @@ const renderResinModal=()=>{
       buy.style.cssText='flex:0 0 auto;color:var(--link);font-size:12.5px;white-space:nowrap;padding:0 4px';
       row.appendChild(buy);
     }
-
+    if(testable)row.appendChild(labFlask(run,{profile:p.name}));
     const edit=document.createElement('button');
     edit.type='button';edit.className='rbIcon';edit.title='Open its settings';edit.textContent='✎';
     edit.addEventListener('click',async()=>{
@@ -2256,6 +2332,7 @@ const renderResinModal=()=>{
       });
     }
   }
+  renderResinQueue(wrap,runs);
 };
 // ---- text prompt ----------------------------------------------------------
 // Our own dialog instead of window.prompt(), which showed "localhost:8899 says"
@@ -2651,10 +2728,12 @@ const openView=view=>{
   show('configView',view==='config');
   show('statsView',view==='stats');
   show('labView',view==='lab');
+  renderLabButton();
   $('homeViewButton').classList.toggle('active',view==='home'||view==='model');
   $('connectViewButton').classList.toggle('active',view==='connect');
   $('configViewButton').classList.toggle('active',view==='config');
   $('statsViewButton').classList.toggle('active',view==='stats');
+  $('labViewButton').classList.toggle('active',view==='lab');
   /* Grizus is kito rodinio perziura persipiesia PATI (V 2026-08-29, testas T-102).
      Connect ir Nustatymai yra atskiri rodiniai, tad ju metu `printPreviewCanvas`
      paslepta, o `openView` dar ir nutraukia vykstanti sluoksniu krovima
@@ -2703,6 +2782,7 @@ const applyStatus=s=>{
     const justConnected=!firstStatusSeen&&!!(s&&s.ok);
     if(justConnected){firstStatusSeen=true;setPageWaiting(false);}
     const was=statusData&&statusData.busy; statusData=s;
+    renderLabButton();
     /* SD-last: zyme sarase keiciasi tik pasikeitus paskutiniam spaudiniui - perpiesiam
        viena karta, ne kas apklausa. */
     {const k=JSON.stringify(s.lastPrint||null);if(k!==lastPrintKey){lastPrintKey=k;if(filesItems.length)renderFiles();}}
@@ -7395,6 +7475,8 @@ $('connectViewButton').addEventListener('click',()=>openView('connect'));
 $('configViewButton').addEventListener('click',()=>openView('config'));
 $('fwVersion').addEventListener('click',e=>{e.preventDefault();openView('config');setCfgPane('update');});
 $('statsViewButton').addEventListener('click',()=>openView('stats'));
+$('labViewButton').addEventListener('click',()=>openView('lab'));
+$('resinAnother').addEventListener('click',e=>{e.preventDefault();labGo({fresh:true});});
 $('modelBackButton').addEventListener('click',()=>openView('home'));
 
 let updInstalledVer='';
