@@ -241,7 +241,7 @@ class H(BaseHTTPRequestHandler):
             ver = form.get("ver", "")
             f = self.page("lib/lab-%s.sha256" % ver) if re.fullmatch(r"\d+\.\d+\.\d+", ver) else None
             if not f:
-                return self.fail(502, "GitHub does not have this version")
+                return self.fail(502, "manifest signature did not verify - refusing these files")
             c.want = f.read_text().split()
             have = c.root / "lib" / c.want[1]
             on = have.is_file() and hashlib.sha256(have.read_bytes()).hexdigest() == c.want[0]

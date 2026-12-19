@@ -5043,6 +5043,9 @@ void handleApiLabFiles() {
   String out = "\"files\":[";
   out.reserve(LAB_LIST_MAX * 80);
   File dir = SD.open(LAB_DIR);
+  // A browser drops its copy of a record the list no longer names, so a card
+  // that could not be read must never look like an empty one.
+  bool failed = !dir && SD.exists(LAB_DIR);
   uint8_t n = 0;
   while (dir && n < LAB_LIST_MAX) {
     File e = dir.openNextFile();
@@ -5058,7 +5061,8 @@ void handleApiLabFiles() {
     if (n++) out += ",";
     out += "{\"name\":\"" + name + "\",\"bytes\":" + String(sz) + "}";
   }
-  if (dir) dir.close();
+  if (dir) { failed = dir.getError(); dir.close(); }
+  if (failed) { sendApiError(503, "sd card read failed"); return; }
   out += "]";
   sendApiOk(out);
 }
@@ -5111,7 +5115,7 @@ void handleApiLabUploadData() {
     if (labUp.write(up.buf, up.currentSize) != up.currentSize) labUpBad = true;
   } else if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
     bool opened = (bool)labUp;
-    if (labUp) labUp.close();
+    if (labUp && !labUp.close()) labUpBad = true;   // the size and the last block are written here
     const bool aborted = up.status == UPLOAD_FILE_ABORTED;
     if (opened && (labUpBad || !labUpLen || aborted)) {
       labUpBad = true;

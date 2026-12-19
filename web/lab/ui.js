@@ -16,7 +16,7 @@ const lf=()=>T[S.step].f.filter(f=>!(f.hide&&f.hide()));
 const full=()=>{const a=S.cur.a;if(S.step==='strip')return!!a.bar;if(S.step==='time')return a.stick==='no'||!!(a.stick&&a.inside&&a.bottom);if(S.step==='town')return a.stick==='no'||!!(a.stick&&a.thin&&a.win);return lf().every(f=>a[f.k])};
 const b=(go,t,sec,dis)=>`<button class="${sec?'sec':''}" data-go="${go}" ${dis?'disabled':''}>${t}</button>`;
 
-function draw(){const home=!S;if(!home&&!V[S.scr])S.scr='path';$('#main').innerHTML=home?V.home():V[S.scr]();$('#side').hidden=home||S.scr==='path'||S.scr==='resin';$('.cols').classList.toggle('one',$('#side').hidden);if(!$('#side').hidden)side();$('#sync').textContent=syncText();fillPhotos()}
+function draw(){const home=!S;if(!home&&!V[S.scr])S.scr='path';$('#main').innerHTML=home?V.home():V[S.scr]();$('#side').hidden=home||S.scr==='path'||S.scr==='resin';$('.cols').classList.toggle('one',$('#side').hidden);if(!$('#side').hidden)side();$('#sync').textContent=syncText();for(const i of root.querySelectorAll('input[type=file]'))i.onchange=picked;fillPhotos()}
 const V={
  home:()=>{const rows=Object.values(RECS).sort((x,y)=>y.upd-x.upd);
   const body=rows.map(d=>{S=d;const k=route(),n=k.filter(i=>st(i)==='done').length,run=d.scr==='run',w=k.some(i=>st(i)==='wait')||['eval','printed'].includes(d.scr)&&!!d.cur,fin=n===k.length;

@@ -1,5 +1,11 @@
 /* ---------- MOUNT ---------- */
 const keep=fn=>{if($('#nt')&&S&&S.cur)S.cur.note=$('#nt').value;fn();save();draw()};
+/* File pickers listen themselves, not through the root: the screen may redraw while the
+   picker (or the phone's camera) is open, and what was chosen must still arrive. */
+async function picked(e){const t=e.target;
+ if(t.id==='imp'){if(t.files[0])importRec(t.files[0]);return}
+ const c=S&&S.cur;if(!c)return;
+ for(const f of[...t.files]){try{c.ph.push(addPhoto(await shrink(f)))}catch(_){note(f.name+': '+L('the browser cannot read this format. Try JPG or PNG.','naršyklė neskaito šio formato. Bandyk JPG arba PNG.'))}}if(S&&S.cur===c)keep(()=>{})}
 function wire(){
  root.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;const d=x.dataset;
   if(d.ans!==undefined)return close(+d.ans);
@@ -15,14 +21,12 @@ function wire(){
   if(d.del)return keep(()=>{const[p]=S.cur.ph.splice(+d.del,1);dropPhoto(p.n)});
   if(d.adv){const g=advise(S.prints,S.center).go[+d.adv];if(g.base)S.base=g.base;if(g.end){S.found=g.t;finish(S.step,{t:g.t,base:S.base,a:{},ph:[],note:''});go('path')}else{S.t=g.t;go('print')}}});
  root.addEventListener('input',e=>{const k=e.target.dataset.num;if(k){S.cur.a[k]=e.target.value.replace(/\D/g,'').slice(0,3);$('#evb').disabled=!full();save()}});
- root.addEventListener('change',async e=>{const t=e.target;
+ root.addEventListener('change',e=>{const t=e.target;
   if(t.id==='lh'){S.lh=+t.value;save()}
   if(t.id==='nt'&&S&&S.cur){S.cur.note=t.value;save()}
   if(t.id==='ww'){S.ww=t.checked;readForm();preset();save();draw()}
   if(t.id==='cm'){const key=modelKey();if(t.value)SET.models[key]=t.value;else delete SET.models[key];mark(SET);schedule();draw()}
-  if(t.id==='imp'&&t.files[0])importRec(t.files[0]);
-  if(t.dataset.sel){S.sel[t.dataset.sel]=t.checked;save();draw()}
-  if(t.id==='ph'){const c=S.cur;for(const f of[...t.files]){try{c.ph.push(addPhoto(await shrink(f)))}catch(_){note(f.name+': '+L('the browser cannot read this format. Try JPG or PNG.','naršyklė neskaito šio formato. Bandyk JPG arba PNG.'))}}if(S&&S.cur===c)keep(()=>{})}});
+  if(t.dataset.sel){S.sel[t.dataset.sel]=t.checked;save();draw()}});
  $('#dlg').addEventListener('cancel',e=>{e.preventDefault();if(!$('#dlg').dataset.work)close()})}
 function head(){$('#top').innerHTML=`<h1>TinyMakerLab</h1><span class="tag">${L('experimental beta','eksperimentinė beta')}</span><span class="tag">${VER}</span><span class="lang"><button data-lang="en" aria-pressed="${LANG==='en'}">EN</button><button data-lang="lt" aria-pressed="${LANG==='lt'}">LT</button></span>`}
 

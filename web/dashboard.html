@@ -7511,7 +7511,7 @@ var slicerLibBusy=false;
    kortele zmogui yra VIENAS darbas („idedu sliceri i printeri"), tad tarpiniu
    pranesimu nera, tik viena juostele ir viena pabaiga (snackbaru taisykle). */
 window.slicerCacheToSD=async(ver,loud)=>{
-  if(!ver||slmBusy)return null;
+  if(!ver||slmBusy||slicerLibBusy)return null;   // printeris laiko tik vieno modulio sumas (lab.js kopijuoja tuo paciu keliu)
   /* Fail-closed: kol statuso dar nezinom arba spausdinama - nesiunciam. 3,6 MB
      kunas vidury spaudinio uzblokuotu loop'a, o tai ta pati klaida, kuri buvo
      pagauta su three.js (auditas 08-12). */

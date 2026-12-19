@@ -95,8 +95,9 @@ const pull=inTurn(async()=>{
    if(id==='settings'){if(rev>(SREV.settings||0)){await settle(id,there);put('rec',{id,rec:SET,srev:rev,dirty:DIRTY[id]?1:0})}continue}
    if(rev<=(SREV[id]||0)&&RECS[id])continue;
    if(RECS[id]&&DIRTY[id]){if(await settle(id,there))schedule()}else{adopt(id,there);if(S&&S.id===id)S=RECS[id]}changed=true}catch(e){if(e.busy)return changed}}
- /* Gone from the card after having been there: deleted on another device. */
- for(const id of Object.keys(RECS))if(SREV[id]&&!DIRTY[id]&&!names.includes(id+'.json')&&names.length<64){delete RECS[id];delete SREV[id];drop('rec',id);if(S&&S.id===id)S=null;changed=true}
+ /* Gone from the card after having been there: deleted on another device. An empty list is
+    more likely another or a freshly formatted card, so it deletes nothing here. */
+ if(names.length)for(const id of Object.keys(RECS))if(SREV[id]&&!DIRTY[id]&&!names.includes(id+'.json')&&names.length<64){delete RECS[id];delete SREV[id];drop('rec',id);if(S&&S.id===id)S=null;changed=true}
  if(sync.s!=='err'||!Object.keys(DIRTY).length)setSync('ok');if(changed||homeNow&&!S)draw();if(Object.keys(DIRTY).length)schedule();return true});
 
 async function removeRec(id){const r=RECS[id];if(!r)return;photosOf(r).forEach(dropPhoto);delete RECS[id];delete DIRTY[id];drop('rec',id);if(SREV[id]){DEL[id+'.json']=1;put('del',{name:id+'.json'})}delete SREV[id];schedule()}

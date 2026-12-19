@@ -320,6 +320,31 @@ def test_kopija_ir_svetimas_tekstas(lab, printer, tmp_path):
     assert card(printer) == []
 
 
+def test_failas_neprapuola_persipiesus(lab, tmp_path):
+    """The screen redraws while the file picker is open; the photo still arrives."""
+    lab.new('Camera', 'std', False)
+    lab.strips()
+    lab.page.evaluate("""() => {const {S} = labUi.test.state();
+      S.step = 'time'; S.cur = {t: 7.7, base: 35, model: 'cube', a: {}, ph: [], note: ''}; S.scr = 'eval'}""")
+    lab.page.locator('#labHost [data-lang=en]').click()
+    old = lab.page.locator('#labHost #ph').element_handle()
+    lab.page.locator('#labHost [data-lang=en]').click()
+    assert not old.evaluate('e => e.isConnected')
+    old.set_input_files(photo(tmp_path / 'a.jpg'))
+    lab.page.wait_for_selector('#labHost .ph img[src^="blob:"]')
+
+
+def test_kita_kortele_nieko_neistrina(lab, printer):
+    """An empty card (another one, or formatted) does not take the browser's copy with it."""
+    lab.new('Kept', 'std', False)
+    lab.settled()
+    for f in (printer.card.root / 'tmlab').iterdir():
+        f.unlink()
+    lab.open()
+    lab.page.evaluate('labUi.test.pull()')
+    assert 'Kept' in lab.text()
+
+
 def test_laiko_taisykles(lab):
     """The rule table: what the wizard says after each set of answers."""
     got = lab.page.evaluate("""() => {const u=labUi.test,c=(t,inside,bottom)=>({t,base:35,model:'cube',a:{stick:'yes',inside,bottom}}),
@@ -339,6 +364,25 @@ def test_modulis_is_korteles(lab, printer):
     printer.RequestHandlerClass.pages = []
     lab.open()
     assert lab.page.evaluate("performance.getEntriesByType('resource').some(r=>/[/]lib[/]lab-/.test(r.name)&&!/ghp/.test(r.name))")
+
+
+@pytest.mark.parametrize('empty', [False, True])
+def test_nepasirasytas_modulis_neveikia(lab, printer, tmp_path, empty):
+    """Files on gh-pages that the printer refused never run, with or without a good copy on the card."""
+    if empty:
+        for f in (printer.card.root / 'lib').iterdir():
+            f.unlink()
+    (tmp_path / 'bad' / 'lib').mkdir(parents=True)
+    (tmp_path / 'bad' / 'lab-version.txt').write_text('9.9.9')
+    (tmp_path / 'bad' / 'lib' / 'lab-9.9.9.js').write_text('window.HACK=1;export const mount=()=>({show(){}})')
+    printer.RequestHandlerClass.pages = [tmp_path / 'bad']
+    if empty:
+        lab.page.goto('about:blank')
+        lab.page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)
+        lab.page.locator('#labMsg', has_text='could not be downloaded').wait_for()
+    else:
+        lab.open()
+    assert lab.page.evaluate('window.HACK') is None
 
 
 @pytest.mark.parametrize('lang', ['en', 'lt'])
