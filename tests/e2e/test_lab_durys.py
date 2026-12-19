@@ -74,7 +74,7 @@ def test_pradetas_testas_matomas(window):
 
 
 def test_eile_be_jau_turimu(window):
-    p = window(QUEUE)
+    p = window(QUEUE + [dict(slug='no-name'), None])     # a broken entry must not break the window
     assert 'TinyMakerWiFi has it' in row(p, 'Resione WW123').inner_text()
     assert 'TinyMakerWiFi has it' not in row(p, 'Sunlu 14K Standard').inner_text()
     assert row(p, 'SUNLU Toughness').count() == 0                       # the printer already has it

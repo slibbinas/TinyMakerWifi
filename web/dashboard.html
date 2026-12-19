@@ -2125,7 +2125,7 @@ const loadResinQueue=async()=>{
   try{
     const r=await fetch(RESIN_LIB_URL+'queue.json',{cache:'no-store',signal:AbortSignal.timeout(7000)});
     if(!r.ok)return;
-    resinQueue=(await r.json()).resins||[];
+    resinQueue=((await r.json()).resins||[]).filter(q=>q&&q.slug&&typeof q.name==='string');
     if(resinModalOpen)renderResinModal();
   }catch(e){}
 };
