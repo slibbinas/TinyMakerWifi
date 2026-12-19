@@ -20,7 +20,7 @@ async function setProfile(o){
   const c=await B.api('/api/config');
   if(cur&&CFG.some(k=>k in c&&k in cur&&Math.abs(c[k]-cur[k])>.051)&&await ask('Unsaved print settings','The settings on the printer differ from the profile '+'<b>'+esc(cur.display||sel)+'</b>. '+'The test switches profiles, so the changes will be lost. Save them in Settings first if you need them.',[['Go on',1],['Cancel',0]])!==1)return false;
   SET.prev=sel;mark(SET);await flush()}
- await B.api('/api/resin-profile/save',{method:'POST',body:form(profileForm(TEST,'TinyMakerLab test',o))},15000);
+ await B.api('/api/resin-profile/save',{method:'POST',body:form(profileForm(TEST,'Resin lab test',o))},15000);
  const now=await B.api('/api/resin-profile'),p=(now.profiles||[]).find(x=>x.name===TEST);
  if(!p){await B.api('/api/resin-profile/delete',{method:'POST',body:form({name:TEST})}).catch(()=>{});throw new Error('The printer lists 16 resin profiles at most and the test profile did not fit. Delete one you do not use.')}
  if(!matches(p,o))throw new Error('The printer stored other numbers than the ones sent. Nothing was started.');
@@ -110,6 +110,6 @@ async function prepare(key){
 function showBar(key,own){hideBar();const m=modelOf(key);bar=document.createElement('div');bar.id='labBar';
  bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:900;width:min(640px,calc(100vw - 20px));box-sizing:border-box;display:flex;gap:12px;align-items:center;background:var(--card);color:var(--text);border:2px solid var(--accent);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 4px 18px #0006';
  const t=document.createElement('span'),b=document.createElement('button');t.style.flex='1';b.type='button';b.className='button';b.style.cssText='width:auto;flex:none';b.textContent='Back to the test';b.onclick=()=>{hideBar();B.openLab()};
- const say=()=>{const on=cards().includes(m.card);t.textContent='TinyMakerLab: '+(on?(m.card+' is on the printer.'):own?('choose your file, slice it and press Send to printer.'+(m.size?' Make it '+m.size+' mm long.':'')):'look at the sliced model and press Send to printer.')};
+ const say=()=>{const on=cards().includes(m.card);t.textContent='Resin lab: '+(on?(m.card+' is on the printer.'):own?('choose your file, slice it and press Send to printer.'+(m.size?' Make it '+m.size+' mm long.':'')):'look at the sliced model and press Send to printer.')};
  bar.append(t,b);document.body.append(bar);say();bar.t=setInterval(say,1500)}
 function hideBar(){if(bar){clearInterval(bar.t);bar.remove();bar=null}}

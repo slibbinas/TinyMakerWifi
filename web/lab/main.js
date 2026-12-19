@@ -28,7 +28,7 @@ function wire(){
   if(t.id==='cm'){const key=modelKey();if(t.value)SET.models[key]=t.value;else delete SET.models[key];mark(SET);schedule();draw()}
   if(t.dataset.sel){S.sel[t.dataset.sel]=t.checked;save();draw()}});
  $('#dlg').addEventListener('cancel',e=>{e.preventDefault();if(!$('#dlg').dataset.work)close()})}
-function head(){$('#top').innerHTML=`<h1>TinyMakerLab</h1><span class="tag">experimental beta</span><span class="tag">${VER}</span>`}
+function head(){$('#top').innerHTML=`<h1>Resin lab</h1><span class="tag">experimental beta</span><span class="tag">${VER}</span>`}
 
 export const VERSION=VER;
 /* host: an empty element of the dashboard; bridge: see web/parts/lab.js */

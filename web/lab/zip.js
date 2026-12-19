@@ -18,7 +18,7 @@ async function pack(){const c=contents(),name='resin-test-'+slug()+'.zip';let lo
  done();download(zip(c.list),name);if(lost)note('Photos missing from the package: '+lost+'. They are on the printer and it is busy now. Download again when it is free.')}
 
 /* One resin as a file: to move it to another printer, or to keep. */
-async function exportRec(){const r=S,name='tinymakerlab-'+slug()+'.json',ph={};let lost=0;work('Preparing the copy...');
+async function exportRec(){const r=S,name='resin-lab-'+slug()+'.json',ph={};let lost=0;work('Preparing the copy...');
  for(const n of photosOf(r))try{const x=await photoBlob(n);ph[n]=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(x)})}catch(e){lost++}
  done();download(new Blob([JSON.stringify({kind:'tinymakerlab',v:1,rec:r,photos:ph},null,1)],{type:'application/json'}),name);if(lost)note('Photos missing from the copy: '+lost+'. They are on the printer and it is busy now.')}
 async function importRec(f){
@@ -28,4 +28,4 @@ async function importRec(f){
   const r=tidy({...j.rec,id,rev:0,run:null}),fix=c=>{if(c&&c.ph)c.ph=c.ph.filter(p=>map[p.n]).map(p=>({...p,n:map[p.n]}))};
   if(r.scr==='run')r.scr='path';r.prints.forEach(fix);r.figs.forEach(fix);r.clr.forEach(fix);fix(r.cur);Object.values(r.res).forEach(q=>{fix(q);fix(q.cur)});
   if(!Object.keys(r.sel).length){S=r;preset();S=null}mark(r);schedule();draw()}
- catch(e){note('This is not a TinyMakerLab copy.')}}
+ catch(e){note('This is not a Resin lab copy.')}}

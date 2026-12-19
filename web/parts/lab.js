@@ -9,13 +9,13 @@ const labImport=async u=>{try{return await import(u);}catch(e){return null;}};
    that ran here last is imported from the same address, out of the browser's own cache. */
 const labLoad=async()=>{
   const say=t=>{$('labMsg').textContent=t;};
-  say('Loading TinyMakerLab...');
+  say('Loading Resin lab...');
   await readLabCard();
   let ver=labCard;
   if(!labCardKnown)try{ver=localStorage.getItem('tmLabRan')||ver;}catch(e){}
   const m=/^\d+\.\d+\.\d+$/.test(ver)?await labImport('/lib/lab-'+ver+'.js'):null;
-  if(!m){say(labCardKnown&&!labCard?'TinyMakerLab is not on the printer. Install it in Settings > Update.':
-    'TinyMakerLab could not be read from the printer. If it is printing, open this again when the print ends: nothing is lost.');return null;}
+  if(!m){say(labCardKnown&&!labCard?'Resin lab is not on the printer. Install it in Settings > Update.':
+    'Resin lab could not be read from the printer. If it is printing, open this again when the print ends: nothing is lost.');return null;}
   try{localStorage.setItem('tmLabRan',ver);}catch(e){}
   say('');
   return m.mount($('labHost'),{GHP,api,status:()=>statusData,files:()=>filesItems,loadFiles,refreshStatus,
