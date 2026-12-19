@@ -780,7 +780,40 @@ def test_senas_skaidrus_irasas(lab, printer):
     del r['clear']
     f.write_text(json.dumps(r), 'utf-8')
     lab.open()
+    lab.page.wait_for_function('([id, rev]) => labUi.test.state().RECS[id].rev === rev', arg=[r['id'], r['rev']])   # the card is read
     lab.page.locator('#labHost [data-resin]').click()
     s = lab.page.evaluate('labUi.test.state().S')
     assert (s['type'], s['clear'], s['sel']['det'], s['sel']['plates'], s['res']['strip']['st']) == ('std', True, False, True, 'done')
     assert 'Standard, clear.' in lab.text()
+
+
+@pytest.mark.parametrize('answered', [False, True])
+def test_kortele_naujesne_o_derva_jau_atverta(lab, printer, answered):
+    """The card is still being read when the resin is opened: its newer answers win, or the user is asked."""
+    lab.new('Slow card', 'std', False)
+    lab.strips()
+    lab.go('home')
+    lab.settled()
+    f, = (printer.card.root / 'tmlab').glob('r-*.json')
+    r = json.loads(f.read_text('utf-8'))
+    r.update(rev=r['rev'] + 1, name='From the phone')
+    f.write_text(json.dumps(r), 'utf-8')
+    held, free = [], []
+    lab.page.route('**/api/lab/file?name=r-*', lambda x: x.continue_() if free else held.append(x))
+    lab.open()
+    lab.page.locator('#labHost [data-resin]').click()
+    for _ in range(50):
+        lab.page.wait_for_timeout(100)
+        if held:
+            break
+    assert held and lab.page.evaluate('labUi.test.state().S.name') == 'Slow card'
+    if answered:
+        lab.page.locator('#labHost [data-sel=det]').click()
+    free.append(1)
+    [x.continue_() for x in held]
+    if answered:
+        lab.page.locator('#labHost dialog', has_text='Changed on another device').wait_for()
+        lab.yes()
+    lab.page.wait_for_function("labUi.test.state().S?.name==='From the phone'", timeout=5000)
+    lab.settled()
+    assert json.loads(f.read_text('utf-8'))['name'] == 'From the phone'
