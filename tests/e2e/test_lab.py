@@ -657,4 +657,6 @@ def test_eksportas_is_korteles(lab, printer, tmp_path):
     j = json.loads((d / 'tests.json').read_text('utf-8'))
     assert (j['id'], j['slug'], j['decision']) == (d.name, 'resione-ww123', None)
     assert [(x['test'], x['regular_exposure']) for x in j['tests']] == [('strip', 14), ('time', 11.9)]
+    assert [x['result'] for x in j['tests']] == ['strip no. 6', 'inside filled, bottom flat']
+    assert j['settings']['transition_layers'] == 5 and j['settings']['density'] == 1.1
     assert all(x['date'] for x in j['tests']) and (d / j['tests'][1]['photos'][0]).stat().st_size > 10000
