@@ -6,18 +6,18 @@
  "color": "clear",
  "wash": "water",
  "demo": false,
- "testedOn": "",
- "verdict": "Strip test, centre 14.0 s (same as the black bottle, bars 5.6-22.4 s). Seven bars in the photo, #1 (5.6 s) is missing. #2 7.7 s and #3 9.8 s are warped and blotchy; #4 11.9 s and #5 14.0 s show cloudy patches by the holes; #6 16.1 s is the first even, clean bar; #7 18.9 s and #8 22.4 s are even. Judged from the photo, thickness not measured. Picked #6, 16.1 s.",
+ "testedOn": "2026-12",
+ "verdict": "AmeraLabs Town lifted on supports, 7.7 s. Every pin printed and the longest is almost straight; the lettering is readable. The thin disc and needle on the tower and the small ring did not form - nor did they at 9.8 s.",
  "future": "",
  "buy": "https://tinymakerwifi.com/r/anycubic-ww-clear-005",
  "bottle": "bottles/anycubic-water-wash-clear.png",
  "logo": "logos/anycubic.png",
  "product": "Water-Wash Resin 2.0",
- "hero": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-card-01.jpg",
- "heroMm": 120.0,
- "retest": true,
+ "hero": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-2026-12-19-coupon-005-f1.jpg",
+ "heroMm": 34.0,
+ "retest": false,
  "about": "The clear bottle of the same water-wash resin. Pigment changes how deep the light cures, so it gets its own numbers.",
- "take": "Strip test done: the first even, clean bar came at 16.1 s. The installable profile still carries 14.0 s from the black bottle until a coupon at 16.1 s confirms the new value.",
+ "take": "Tested with the current method: 7.7 s at 0.05 mm, down from the old 14.0 s. A clear resin lets light through, so it needs less time than the black bottle (11.9 s). Longer times close small holes, shorter ones bow the bottom of the part. Details thinner than about 0.2 mm do not form.",
  "densityMeasured": false,
  "steps": [
   {
@@ -30,7 +30,7 @@
    "k": "coupon",
    "s": "Standard coupon",
    "k2": "Coupon",
-   "st": "todo"
+   "st": "done"
   },
   {
    "k": "simple",
@@ -42,13 +42,13 @@
    "k": "complex",
    "s": "Complex model",
    "k2": "Complex",
-   "st": "todo"
+   "st": "done"
   }
  ],
  "stageNote": "",
  "best": {
   "lh": 0.05,
-  "regular": 14.0,
+  "regular": 7.7,
   "base": 35,
   "baseLayers": 4,
   "density": 1.1,
@@ -69,9 +69,79 @@
    "stars": 0,
    "regular": 14.0,
    "base": 35,
-   "txt": "Strip test, centre 14.0 s (same as the black bottle, bars 5.6-22.4 s). Seven bars in the photo, #1 (5.6 s) is missing. #2 7.7 s and #3 9.8 s are warped and blotchy; #4 11.9 s and #5 14.0 s show cloudy patches by the holes; #6 16.1 s is the first even, clean bar; #7 18.9 s and #8 22.4 s are even. Judged from the photo, thickness not measured. Picked #6, 16.1 s.",
+   "txt": "Strip test around 14.0 s. The first even bar came at 16.1 s, but whole models showed that this is far too long for a clear resin: light travels through it and closes the holes.",
    "photo": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-2026-12-03-vat-005-s1.jpg",
    "mm": 0,
+   "credit": null,
+   "post": false,
+   "props": []
+  },
+  {
+   "step": "complex",
+   "kind": "complex",
+   "lh": 0.05,
+   "stars": 0,
+   "regular": 9.8,
+   "base": 35,
+   "txt": "A 16 mm lattice cube on supports at 9.8 s: glassy and clean, but part of the holes closed up inside.",
+   "photo": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-2026-12-13-complex-005-a1.jpg",
+   "mm": 40.0,
+   "credit": null,
+   "post": false,
+   "props": []
+  },
+  {
+   "step": "coupon",
+   "kind": "coupon",
+   "lh": 0.05,
+   "stars": 0,
+   "regular": 9.8,
+   "base": 35,
+   "txt": "AmeraLabs town at 9.8 s: the lettering filled in and the thin pins stuck together. Too much light for a clear resin.",
+   "photo": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-2026-12-13-coupon-005-b1.jpg",
+   "mm": 34.2,
+   "credit": null,
+   "post": false,
+   "props": []
+  },
+  {
+   "step": "complex",
+   "kind": "complex",
+   "lh": 0.05,
+   "stars": 0,
+   "regular": 7.7,
+   "base": 35,
+   "txt": "The same cube at 7.7 s: far fewer closed cells in the middle, and the bottom stayed flat. This is the time that was kept.",
+   "photo": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-2026-12-14-complex-005-c1.jpg",
+   "mm": 28.4,
+   "credit": null,
+   "post": false,
+   "props": []
+  },
+  {
+   "step": "complex",
+   "kind": "complex",
+   "lh": 0.05,
+   "stars": 0,
+   "regular": 5.6,
+   "base": 35,
+   "txt": "The same cube at 5.6 s: more open inside, but the bottom bowed where it meets the supports. A cube at 4.0 s did the same. Too short.",
+   "photo": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-2026-12-16-complex-005-d1.jpg",
+   "mm": 28.0,
+   "credit": null,
+   "post": false,
+   "props": []
+  },
+  {
+   "step": "coupon",
+   "kind": "coupon",
+   "lh": 0.05,
+   "stars": 0,
+   "regular": 7.7,
+   "base": 35,
+   "txt": "The same town at 7.7 s: every pin printed, the longest almost straight, and the lettering is readable. The thinnest details - the disc and needle on the tower, the small ring - did not form, and more light did not bring them back.",
+   "photo": "photos/anycubic-water-wash-clear-anycubic-water-wash-clear-2026-12-19-coupon-005-f1.jpg",
+   "mm": 34.0,
    "credit": null,
    "post": false,
    "props": []
@@ -83,7 +153,7 @@
    "p": {
     "layer_height": 0.05,
     "base_exposure": 35,
-    "regular_exposure": 14.0,
+    "regular_exposure": 7.7,
     "base_layers": 4,
     "transition_layers": 5,
     "slow_lift_distance": 1,
@@ -101,7 +171,7 @@
    "p": {
     "layer_height": 0.1,
     "base_exposure": 35,
-    "regular_exposure": 14.0,
+    "regular_exposure": 10.4,
     "base_layers": 2,
     "transition_layers": 5,
     "slow_lift_distance": 1,
@@ -117,7 +187,7 @@
  ],
  "alt": {
   "lh": 0.1,
-  "regular": 14.0,
+  "regular": 10.4,
   "base": 35,
   "baseLayers": 2,
   "transition": 5
