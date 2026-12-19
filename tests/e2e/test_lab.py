@@ -53,7 +53,7 @@ def printer(tmp_path, pages):
     png = io.BytesIO()
     Image.new('L', (320, 240)).save(png, 'PNG')
     for name in ('TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
-                 'TMLab-plates', 'TMLab-tower', 'my-own-model'):
+                 'TMLab-clear-steps', 'TMLab-tower', 'my-own-model'):
         with zipfile.ZipFile(tmp_path / 'card' / 'models' / (name + '.zip'), 'w') as z:
             for i in range(25):
                 z.writestr('%05d.png' % i, png.getvalue())
@@ -168,7 +168,7 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     lab.answer(stick='yes', thin='ok', win='open')
     lab.go('eval')
     lab.page.locator('#labHost [data-adv="0"]').click()
-    for test, kv, wait in (('fine', dict(crack='none'), 0), ('det', dict(gap='0.3', beam='0.7'), 0), ('bend', dict(mm='1.0', deg='90'), 1), ('plates', dict(m='5'), 0)):
+    for test, kv, wait in (('fine', dict(crack='none'), 0), ('det', dict(gap='0.3', beam='0.7'), 0), ('bend', dict(mm='1.0', deg='90'), 1), ('steps', dict(read='4', yellow='6'), 0)):
         lab.start(test)
         lab.print_()
         if wait:
@@ -178,6 +178,16 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
         lab.see('Judge: ')
         lab.answer(**kv)
         lab.go('eval')
+    lab.start('steps')                                               # once more with another time: both stay
+    lab.go('manual')
+    lab.page.locator('#labHost #mt').fill('9.8')
+    lab.go('mset')
+    lab.print_()
+    lab.see('Judge: ')
+    lab.answer(read='8', yellow='no')
+    lab.go('eval')
+    for line in ('7.7 s: Text readable through 4 mm, yellow from 6 mm', '9.8 s: Text readable through 8 mm, not yellow'):
+        assert line in lab.text()
     lab.start('tall')                                                # 7.7 s x 1.35, half the first layers
     assert '10.4 s' in lab.text() and '0.10 mm layers, first 2 at 35 s' in lab.text()
     for t, v in ((10.4, 'thin'), (11.8, 'ok')):
@@ -217,7 +227,7 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     z = zipfile.ZipFile(d.value.path())
     assert z.testzip() is None
     j = json.loads(z.read('tests.json'))
-    assert [t['test'] for t in j['tests']] == ['strip'] + ['time'] * 4 + ['town', 'fine', 'det', 'bend', 'plates', 'tall', 'mini']
+    assert [t['test'] for t in j['tests']] == ['strip'] + ['time'] * 4 + ['town', 'fine', 'det', 'bend', 'steps', 'steps', 'tall', 'mini']
     assert (j['type'], j['clear'], j['water_washable']) == ('std', True, True)
     assert j['result'] == 7.7 and j['decision'] == 'yes' and j['tests'][3]['note'] == 'corners <b>fine</b>'
     ph = [n for n in z.namelist() if n.startswith('photos/')]
@@ -530,7 +540,7 @@ def test_visi_ekranai_telefone(browser, printer):
 
 
 @pytest.mark.skipif(not GHP.is_dir() or not STLS.is_dir(), reason="needs the published slicer module and the model files")
-@pytest.mark.parametrize('test,name,sup', [('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no')])
+@pytest.mark.parametrize('test,name,sup', [('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no')])
 def test_pjaustymas(browser, tmp_path, test, name, sup):
     """The wizard hands its model to the dashboard's slicer, the user sends it, the test is ready to print."""
     out = tmp_path / 'ghp'
@@ -538,7 +548,7 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     srv = mock_printer.serve(tmp_path / 'card', layer_ms=5, pages=[out, GHP])
     install(srv, out)
     x = Lab(browser, srv)
-    x.new('Sliced', 'std', False)
+    x.new('Sliced', 'std', False, test == 'steps')
     x.strips()
     if test != 'time':
         x.page.evaluate("()=>{const{S}=labUi.test.state();S.found=7.7;S.res.time={st:'done',t:7.7,a:{},ph:[]};S.res.town={st:'done',t:7.7,a:{},ph:[]}}")
@@ -555,7 +565,7 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     assert x.page.locator('#labHost [data-go=ask]').is_enabled()
     n = srv.card.models()[name]
     print(name, n, 'layers')
-    assert n * .05 == pytest.approx(21.2 if sup == 'regular' else 6.5, abs=.4)
+    assert n * .05 == pytest.approx({'time': 21.2, 'det': 6.5, 'steps': 8}[test], abs=.4)
     assert x.errors == []
     x.ctx.close()
     srv.shutdown()
@@ -576,7 +586,7 @@ def test_derva_is_eiles_ir_bibliotekos(lab, printer):
     pick(lab, 'G217')
     s = lab.page.evaluate('labUi.test.state().S')
     assert (s['name'], s['type'], s['clear'], s['buy']) == ('<b>G217</b>', 'tough', True, '')
-    assert s['sel']['clip'] and s['sel']['plates']                   # tough and clear: the tests of both
+    assert s['sel']['clip'] and s['sel']['steps']                    # tough and clear: the tests of both
     lab.go('home')
     assert lab.page.locator('#labHost [data-resin]').count() == 2
     pick(lab, 'Library Resin')
@@ -776,14 +786,14 @@ def test_senas_skaidrus_irasas(lab, printer):
     lab.settled()
     f, = (printer.card.root / 'tmlab').glob('r-*.json')
     r = json.loads(f.read_text('utf-8'))
-    r.update(type='clear', rev=r['rev'] + 1, sel={**r['sel'], 'det': False})
+    r.update(type='clear', rev=r['rev'] + 1, sel={**{k: v for k, v in r['sel'].items() if k != 'steps'}, 'det': False, 'plates': True})
     del r['clear']
     f.write_text(json.dumps(r), 'utf-8')
     lab.open()
     lab.page.wait_for_function('([id, rev]) => labUi.test.state().RECS[id].rev === rev', arg=[r['id'], r['rev']])   # the card is read
     lab.page.locator('#labHost [data-resin]').click()
     s = lab.page.evaluate('labUi.test.state().S')
-    assert (s['type'], s['clear'], s['sel']['det'], s['sel']['plates'], s['res']['strip']['st']) == ('std', True, False, True, 'done')
+    assert (s['type'], s['clear'], s['sel']['det'], s['sel']['steps'], s['res']['strip']['st']) == ('std', True, False, True, 'done')
     assert 'Standard, clear.' in lab.text()
 
 

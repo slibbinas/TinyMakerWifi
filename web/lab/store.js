@@ -33,7 +33,8 @@ function tidy(r){const o=NEW(),s={...o};
  s.t=numOr(r.t,null,RULES.limits.time);s.start=numOr(r.start,s.center,RULES.limits.time);s.found=numOr(r.found,null,RULES.limits.time);
  ORD.forEach(id=>{if(r.sel&&id in r.sel)s.sel[id]=!!r.sel[id];const q=r.res&&r.res[id];if(!q)return;
   s.res[id]=q.st==='wait'&&q.cur?{st:'wait',cur:tidyTest(q.cur)}:{st:'done',...tidyTest(q)}});
- s.prints=(r.prints||[]).map(tidyTest).filter(p=>p.model==='cube'||p.model==='town');s.figs=(r.figs||[]).map(tidyTest).filter(f=>FIG[f.a.fig]);
+ if(r.sel&&'plates' in r.sel&&!('steps' in r.sel))s.sel.steps=!!r.sel.plates;   // four plates until 0.1.5
+ s.prints=(r.prints||[]).map(tidyTest).filter(p=>p.model==='cube'||p.model==='town');s.figs=(r.figs||[]).map(tidyTest).filter(f=>FIG[f.a.fig]);s.clr=(r.clr||[]).map(tidyTest);
  s.later=(r.later||[]).filter(l=>T[l.id]&&/^\d{4}-\d\d-\d\d$/.test(l.d)).map(l=>({id:l.id,d:l.d}));
  if(!T[s.step])s.step=null;if(!FIG[s.fig])s.fig=null;s.cur=r.cur&&s.step?tidyTest(r.cur):null;
  s.run=r.run&&typeof r.run.model==='string'&&s.step?{model:r.run.model.slice(0,64),at:+r.run.at||0,lp:+r.run.lp||0,seen:!!r.run.seen,dry:!!r.run.dry,ended:String(r.run.ended||'')}:null;
@@ -59,7 +60,7 @@ const inTurn=fn=>()=>{working++;const p=queue.then(fn);queue=p.catch(()=>{}).the
 const readCard=async name=>{const r=await fetch('/api/lab/file?name='+name,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{busy:r.status===409});
  const j=await r.json();if(!j||typeof j!=='object')throw new Error('bad file');return j};
 const writeCard=async(name,blob)=>{const f=new FormData();f.append('file',blob,name);return B.api('/api/lab/file',{method:'POST',body:f},60000)};
-const photosOf=r=>{const n=[];const add=c=>c&&(c.ph||[]).forEach(p=>n.push(p.n));r.prints.forEach(add);r.figs.forEach(add);add(r.cur);Object.values(r.res).forEach(q=>{add(q);add(q.cur)});return[...new Set(n)]};
+const photosOf=r=>{const n=[];const add=c=>c&&(c.ph||[]).forEach(p=>n.push(p.n));r.prints.forEach(add);r.figs.forEach(add);r.clr.forEach(add);add(r.cur);Object.values(r.res).forEach(q=>{add(q);add(q.cur)});return[...new Set(n)]};
 
 /* Push everything that is dirty. Returns when the card holds it (or throws with .why). */
 const flush=inTurn(async()=>{

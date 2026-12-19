@@ -1,6 +1,6 @@
 /* ---------- STATE AND SCREENS ---------- */
 let S=null;                       // the open resin, null = the table
-const NEW=()=>({v:1,id:'r-'+uid(),rev:0,upd:0,dev:DEV,scr:'resin',name:'',type:'std',clear:false,ww:false,lh:.05,center:14,base:35,bl:4,start:14,tall:null,known:null,from:'',slug:'',buy:'',own:{},sel:{},res:{},prints:[],figs:[],fig:null,dec:null,later:[],cur:null,run:null,step:null,t:null,found:null,saved:false});
+const NEW=()=>({v:1,id:'r-'+uid(),rev:0,upd:0,dev:DEV,scr:'resin',name:'',type:'std',clear:false,ww:false,lh:.05,center:14,base:35,bl:4,start:14,tall:null,known:null,from:'',slug:'',buy:'',own:{},sel:{},res:{},prints:[],figs:[],clr:[],fig:null,dec:null,later:[],cur:null,run:null,step:null,t:null,found:null,saved:false});
 const nm=r=>r.name||'New resin';
 /* Nothing entered and nothing printed: not worth a place in the list. */
 const blank=r=>!r.name&&!r.prints.length&&!Object.keys(r.res).length;
@@ -14,7 +14,7 @@ const out=(id,a)=>{try{return esc(T[id].out(a)||'')}catch(e){return''}};
 const res=id=>{const r=S.res[id];if(!r||r.st!=='done')return'';
  if(id==='strip')return 'strip no. '+esc(r.a.bar)+', cubes start at '+f1(S.start)+' s';
  if(id==='time'){const n=S.prints.filter(p=>p.model==='cube').length;return (n+(n===1?' cube':' cubes')+', found ')+f1(r.t)+' s'}
- if(id==='town')return 'confirmed '+f1(r.t)+' s';return out(id,r.a)};
+ if(id==='town')return 'confirmed '+f1(r.t)+' s';if(id==='steps'&&S.clr.length>1)return S.clr.map(p=>f1(p.t)+' s: '+out(id,p.a)).join('<br>');return out(id,r.a)};
 const said=a=>a.stick==='no'?'came off':Object.entries(a).filter(([k])=>TXT[k]).map(([k,v])=>TXT[k][v]||'').join(', ');
 const howl=id=>{const h=val(T[id].how);return h?`<h3>What to do</h3><ol class="how">${h.map(x=>`<li>${x}</li>`).join('')}</ol>`:''};
 const timed=()=>S.step==='time'||S.step==='town';
@@ -68,7 +68,7 @@ function model(){const key=modelKey(),m=modelOf(key),on=cardModel(key),l=cards()
 function verd(){const g=[],w=[],d=id=>S.res[id]&&S.res[id].st==='done'&&S.res[id].a,p=S.prints.filter(x=>x.model==='town').at(-1);let x;const o=id=>out(id,x);
  if(p&&p.a.stick==='yes'){if(p.a.thin==='broken')w.push('Thin parts break');else if(p.a.win==='clog')w.push('Small windows fill in');else g.push('Thin parts and windows are fine')}
  if(x=d('fine'))(x.crack==='none'?g:w).push(o('fine'));if(x=d('det'))(x.gap==='no'||x.beam==='no'?w:g).push(o('det'));if(x=d('walls'))(x.wall==='no'?w:g).push(o('walls'));
- if(x=d('bend'))(x.mm==='no'||x.back==='no'?w:g).push(o('bend'));if(x=d('clip'))(+x.n>=10&&x.hold==='yes'?g:w).push(o('clip'));if(x=d('pull'))(x.r==='ok'?g:w).push(o('pull'));if(x=d('plates'))(x.m==='0'?w:g).push(o('plates'));
+ if(x=d('bend'))(x.mm==='no'||x.back==='no'?w:g).push(o('bend'));if(x=d('clip'))(+x.n>=10&&x.hold==='yes'?g:w).push(o('clip'));if(x=d('pull'))(x.r==='ok'?g:w).push(o('pull'));const c=S.clr.filter(p=>S.found&&Math.abs(p.t-S.found)<.05).at(-1)||S.clr.at(-1);if(c)(c.a.read==='no'||c.a.yellow!=='no'?w:g).push(out('steps',c.a));
  S.figs.forEach(f=>(f.a.ok==='yes'?g:w).push(out('mini',f.a)));
  return{good:g,bad:w,h:st('town')!=='done'?'No verdict yet: the time is not confirmed':w.length?'The resin works, with limits':'The resin works'}}
 const good=p=>p.a.stick==='yes'&&(p.model==='cube'?p.a.bottom==='flat':p.a.thin==='ok');
@@ -115,7 +115,7 @@ const GO={
  mset(){S.t=r1(num('#mt',S.t,RULES.limits.time));close();S.cur=null;go('print')},
  eval(){const c=S.cur,id=S.step;c.note=$('#nt').value.trim();
   if(timed()){S.prints.push(c);S.cur=null;S.t=c.t;return go('advice')}
-  finish(id,c);if(id==='tall')S.tall=c.a.v==='thin'?r1(clamp(c.t+S.center*RULES.step*RULES.townStep*RULES.tall,RULES.limits.time)):c.t;if(id==='mini')S.figs.push(c);S.cur=null;if(id==='strip')S.start=stripStart(S.center,+c.a.bar);go('path')},
+  finish(id,c);if(id==='tall')S.tall=c.a.v==='thin'?r1(clamp(c.t+S.center*RULES.step*RULES.townStep*RULES.tall,RULES.limits.time)):c.t;if(id==='mini')S.figs.push(c);if(id==='steps')S.clr.push(c);S.cur=null;if(id==='strip')S.start=stripStart(S.center,+c.a.bar);go('path')},
  back(){S.cur=S.prints.pop();S.t=S.cur.t;go('eval')},
  save(){dlg(`<h2>Save the profile</h2><label>Profile name<input id="pn" maxlength="40" value="${esc(nm(S).slice(0,40))}"></label><p class="sm mut">${S.lh.toFixed(2)} mm, ${f1(S.found)} s, first layers ${S.base} s × ${S.bl}</p>${S.lh===.05?`<label class="ck"><input type="checkbox" id="p10" checked><span>Also for 0.10 mm: ${f1(tall().t)} s, first layers ${S.base} s × ${tall().bl}<br><span class="sm mut">${tallNote(tall())}</span></span></label>`:''}<div class="row">${b('pset','Save')}${b('close','Cancel',1)}</div>`)},
  pset(){saveProfile($('#pn').value.trim(),!!$('#p10')&&$('#p10').checked)},
