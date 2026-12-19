@@ -157,6 +157,17 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
         lab.see('Judge: ')
         lab.answer(**kv)
         lab.go('eval')
+    lab.start('tall')                                                # 7.7 s x 1.35, half the first layers
+    assert '10.4 s' in lab.text() and '0.10 mm layers, first 2 at 35 s' in lab.text()
+    for t, v in ((10.4, 'thin'), (11.8, 'ok')):
+        lab.print_()
+        lab.see('Judge: Town at 0.10 mm')
+        p = printer.card.p['profiles']['tinymakerlab']
+        assert (p['regularExposure'], p['layerHeight'], p['baseLayers']) == (t, .1, 2)
+        lab.answer(v=v)
+        lab.go('eval')
+        if v == 'thin':
+            lab.start('tall')
     lab.start('mini')
     assert 'Naqash Afzal' in lab.text()
     lab.print_()
@@ -168,26 +179,31 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     lab.go('done')
     lab.see('The resin works')
     lab.page.locator('#labHost [data-dec=yes]').click()
+    assert '11.8 s, first layers 35 s × 2 - checked with Town' in lab.text()
     lab.go('save')
     lab.go('pset')
-    lab.page.locator('#labHost dialog', has_text='Saved.').wait_for()
+    lab.page.locator('#labHost dialog', has_text='Saved: 0.05 mm and 0.10 mm.').wait_for()
     lab.go('close')
     p = printer.card.p['profiles']['test-resin']
     assert (p['regularExposure'], p['baseExposure'], p['baseLayers'], p['layerHeight']) == (7.7, 35, 4, .05)
+    p = printer.card.p['profiles']['test-resin-010']
+    assert (p['regularExposure'], p['baseExposure'], p['baseLayers'], p['layerHeight']) == (11.8, 35, 2, .1)
     assert printer.card.p['selected'] == 'fast'                      # the user's own resin is back
     with lab.page.expect_download() as d:
         lab.go('zip')
     z = zipfile.ZipFile(d.value.path())
     assert z.testzip() is None
     j = json.loads(z.read('tests.json'))
-    assert [t['test'] for t in j['tests']] == ['strip'] + ['time'] * 4 + ['town', 'fine', 'bend', 'plates', 'mini']
+    assert [t['test'] for t in j['tests']] == ['strip'] + ['time'] * 4 + ['town', 'fine', 'bend', 'plates', 'tall', 'mini']
     assert j['result'] == 7.7 and j['decision'] == 'yes' and j['tests'][3]['note'] == 'corners <b>fine</b>'
     ph = [n for n in z.namelist() if n.startswith('photos/')]
     assert len(ph) == 2 and max(Image.open(io.BytesIO(z.read(ph[0]))).size) == 1600
     assert json.loads(z.read('profile.json'))['regular_exposure'] == 7.7
+    assert json.loads(z.read('profile-0.10mm.json'))['status'] == 'checked with Town'
     # nothing but the test profile and the final one was ever written, and never a config form
     posts = {(x['path'], x['form'].get('name')) for x in printer.card.log if 'profile/save' in x['path']}
-    assert posts == {('/api/resin-profile/save', 'tinymakerlab'), ('/api/resin-profile/save', 'test-resin')}
+    assert posts == {('/api/resin-profile/save', 'tinymakerlab'), ('/api/resin-profile/save', 'test-resin'),
+                     ('/api/resin-profile/save', 'test-resin-010')}
     assert not [x for x in printer.card.log if x['path'].startswith('/api/config')]
 
 
@@ -350,13 +366,15 @@ def test_derva_is_printerio(lab, printer):
     lab.go('eval')
     lab.page.locator('#labHost [data-adv="0"]').click()
     lab.go('done')
+    assert '9.6 s, first layers 32 s × 2 - calculated, not printed' in lab.text()
     lab.go('save')
     lab.go('pset')
     lab.page.locator('#labHost dialog', has_text='replace its time').wait_for()
     lab.yes()
-    lab.page.locator('#labHost dialog', has_text='Saved.').wait_for()
+    lab.page.locator('#labHost dialog', has_text='Saved: 0.05 mm and 0.10 mm.').wait_for()
     lab.go('close')
     assert printer.card.p['profiles']['resione-m70-high-precision'] == dict(old, regularExposure=7.1)
+    assert printer.card.p['profiles']['resione-m70-high-precision-010'] == dict(old, regularExposure=9.6, layerHeight=.1, baseLayers=2)
     lab.settled()
     lab.open()                                                       # and all of it survives a reload
     lab.go('pick')

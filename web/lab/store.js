@@ -35,7 +35,7 @@ function tidy(r){const o=NEW(),s={...o};
  s.later=(r.later||[]).filter(l=>T[l.id]&&/^\d{4}-\d\d-\d\d$/.test(l.d)).map(l=>({id:l.id,d:l.d}));
  if(!T[s.step])s.step=null;if(!FIG[s.fig])s.fig=null;s.cur=r.cur&&s.step?tidyTest(r.cur):null;
  s.run=r.run&&typeof r.run.model==='string'&&s.step?{model:r.run.model.slice(0,64),at:+r.run.at||0,lp:+r.run.lp||0,seen:!!r.run.seen,dry:!!r.run.dry,ended:String(r.run.ended||'')}:null;
- s.known=numOr(r.known,null,RULES.limits.time);s.from=/^[a-z0-9_-]{1,40}$/.test(r.from)?r.from:'';s.own={};Object.keys(REST_OF).forEach(k=>{const v=r.own&&r.own[k];if(typeof v==='number'&&isFinite(v)&&v>=0)s.own[k]=v});
+ s.tall=numOr(r.tall,null,RULES.limits.time);s.known=numOr(r.known,null,RULES.limits.time);s.from=/^[a-z0-9_-]{1,40}$/.test(r.from)?r.from:'';s.own={};Object.keys(REST_OF).forEach(k=>{const v=r.own&&r.own[k];if(typeof v==='number'&&isFinite(v)&&v>=0)s.own[k]=v});
  s.scr=V[r.scr]&&r.scr!=='home'?r.scr:'path';
  if((['eval','printed','run','ended'].includes(s.scr)&&!s.cur)||(s.scr==='advice'&&!s.prints.length)||(s.scr==='print'&&!s.step))s.scr='path';return s}
 

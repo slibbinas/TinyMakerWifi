@@ -3,6 +3,7 @@
    in one place. How sure each one is:
    - stripsBelow, step: checked on ONE resin so far (a clear water-washable one,
      11.9 -> 9.8 -> 7.7 -> 5.6 s, right answer 7.7 s);
+   - tall: printed with two opaque resins, for clear ones still a guess;
    - baseAdd, townStep: guesses, never checked. */
 const RULES={
  bars:[.4,.55,.7,.85,1,1.15,1.35,1.6],  // the printer's strip test, share of the centre (Interface.ino expTestBarSecs)
@@ -12,6 +13,7 @@ const RULES={
  midGap:1,         // offer the middle only when good and bad are further apart than this, s
  baseAdd:5,        // GUESS: did not stick -> first layers this much longer, s
  townStep:.5,      // GUESS: Town broke or filled in -> this share of a step
+ tall:1.35,        // a 0.10 mm layer needs this many times the 0.05 mm time, and half the first layers
  limits:{time:[1,30],base:[5,60],layers:[1,8]}};   // what the firmware accepts
 const clamp=(v,[a,b])=>Math.min(b,Math.max(a,v));
 const stripStart=(center,bar)=>r1(clamp(center*RULES.bars[Math.max(0,bar-1-RULES.stripsBelow)],RULES.limits.time));

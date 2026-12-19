@@ -19,10 +19,9 @@ function wire(){
   if(d.type){readForm();S.type=d.type;preset();save();return draw()}
   if(d.q){keep(()=>{S.cur.a[d.q]=d.v;if(d.q==='stick'&&d.v==='no')S.cur.a={stick:'no'}});const n=$(`[data-q="${d.q}"][data-v="${d.v}"]`);if(n)n.focus({preventScroll:true});return}
   if(d.del)return keep(()=>{const[p]=S.cur.ph.splice(+d.del,1);dropPhoto(p.n)});
-  if(d.adv){const g=advise(S.prints,S.center).go[+d.adv];if(g.base)S.base=g.base;if(g.end){S.found=g.t;finish(S.step,{t:g.t,base:S.base,a:{},ph:[],note:''});go('path')}else{S.t=g.t;go('print')}}});
+  if(d.adv){const g=advise(S.prints,S.center).go[+d.adv];if(g.base)S.base=g.base;if(g.end){if(S.found!==g.t)S.tall=null;S.found=g.t;finish(S.step,{t:g.t,base:S.base,a:{},ph:[],note:''});go('path')}else{S.t=g.t;go('print')}}});
  root.addEventListener('input',e=>{const k=e.target.dataset.num;if(k){S.cur.a[k]=e.target.value.replace(/\D/g,'').slice(0,3);$('#evb').disabled=!full();save()}});
  root.addEventListener('change',e=>{const t=e.target;
-  if(t.id==='lh'){S.lh=+t.value;save()}
   if(t.id==='nt'&&S&&S.cur){S.cur.note=t.value;save()}
   if(t.id==='ww'){S.ww=t.checked;readForm();preset();save();draw()}
   if(t.id==='cm'){const key=modelKey();if(t.value)SET.models[key]=t.value;else delete SET.models[key];mark(SET);schedule();draw()}

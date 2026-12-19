@@ -48,7 +48,7 @@ const cardModel=key=>{const l=cards(),n=SET.models[key],d=modelOf(key).card;retu
 async function startPrint(){
  const g=guard();if(g)return note(g);
  const model=cardModel(modelKey());if(!model)return note('This model is not on the printer yet.');
- const s=B.status(),dry=!!s.dryRun,o={t:S.t,base:S.base,bl:S.bl,lh:S.lh,own:S.own};
+ const s=B.status(),dry=!!s.dryRun,o=setup();
  if(dry&&await ask('Dry run is on','The printer will only move, nothing will cure. There will be nothing to judge.',[['Start anyway',1],['Cancel',0]])!==1)return;
  if(s.askRefill&&!dry&&await ask('Is the vat full?','The printer counts how much resin is left.',[['Yes, filled full',1],['No',0]])===1)await B.api('/api/vat/refilled',{method:'POST'}).catch(()=>{});
  work('Preparing the printer...');
