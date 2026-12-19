@@ -12,7 +12,7 @@ import mock_printer   # noqa: E402
 
 pytestmark = pytest.mark.stendas
 QUEUE = [dict(slug='resione-ww123', name='Resione WW123', type='standard', wash='water', state='queued', by='admin'),
-         dict(slug='sunlu-14k', name='Sunlu 14K Standard', type='standard', wash='ipa', state='queued', by='user'),
+         dict(slug='sunlu-14k', name='Sunlu 14K Standard', type='standard', wash='alc95', state='queued', by='user'),
          dict(slug='sunlu-toughness', name='SUNLU Toughness', type='tough', wash='ipa', state='testing', by='admin')]
 RUNS = [dict(id='a', name='M70', **{'from': 'm70'}, slug='', done=2, total=6, on=True),
         dict(id='b', name='Resione WW123', **{'from': ''}, slug='resione-ww123', done=1, total=6, on=True)]
@@ -91,6 +91,7 @@ def test_eile_be_jau_turimu(window):
     p = window(QUEUE + [dict(slug='no-name'), None])     # a broken entry must not break the window
     assert 'TinyMakerWiFi has it' in row(p, 'Resione WW123').inner_text()
     assert 'TinyMakerWiFi has it' not in row(p, 'Sunlu 14K Standard').inner_text()
+    assert 'standard · alcohol 95%+' in row(p, 'Sunlu 14K Standard').inner_text()
     assert row(p, 'SUNLU Toughness').count() == 0                       # the printer already has it
 
 

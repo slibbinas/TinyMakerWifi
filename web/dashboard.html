@@ -2157,7 +2157,7 @@ const renderResinQueue=(wrap,runs)=>{
     name.textContent=q.name;
     const sub=document.createElement('span');
     sub.className='rbSub';
-    sub.textContent=[q.type,q.wash==='ipa'?'IPA':q.wash].filter(Boolean).join(' · ');
+    sub.textContent=[({abs:'ABS-like',flex:'flexible',cast:'castable'})[q.type]||q.type,({ipa:'IPA',alc95:'alcohol 95%+'})[q.wash]||q.wash].filter(Boolean).join(' · ');
     main.appendChild(name);main.appendChild(sub);
     if(run&&run.on)main.appendChild(labTesting(run));
     if(q.by==='admin'){
