@@ -1,0 +1,829 @@
+"""TinyMakerLab (web/lab/): the whole wizard on a fake printer (scripts/dev/mock_printer.py),
+from an empty table to the package, and everything that must not happen on a real one."""
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / 'scripts' / 'dev'))
+import mock_printer   # noqa: E402
+
+GHP = Path('C:/PIO-build/ghp-wt')
+STLS = Path('C:/Users/SViktoras/My Drive/3Dprinter/00_TinyMaker/00 STLs Tests/TinyMaker')
+pytestmark = pytest.mark.stendas
+
+
+@pytest.fixture(scope='module')
+def pages(tmp_path_factory):
+    out = tmp_path_factory.mktemp('ghp')
+    subprocess.run([sys.executable, str(REPO / 'scripts' / 'build_lab.py'), '--out', str(out)], check=True, capture_output=True)
+    (out / 'resin').mkdir()
+    (out / 'resin' / 'queue.json').write_text(json.dumps({'v': 1, 'resins': [
+        {'slug': 'resione-ww123', 'name': 'Resione WW123', 'type': 'standard', 'color': 'crystal purple', 'wash': 'water',
+         'buy': 'https://tinymakerwifi.com/r/resione-ww123', 'state': 'queued', 'by': 'admin'},
+        {'slug': 'resione-g217', 'name': '<b>G217</b>', 'type': 'tough', 'color': 'clear', 'wash': 'ipa', 'buy': 'javascript:alert(1)', 'state': 'testing', 'by': 'admin'},
+        {'slug': '../x', 'name': 'bad'}]}))
+    (out / 'resin' / 'manifest.json').write_text(json.dumps({'profiles': [
+        {'name': 'lib-resin', 'display': 'Library Resin', 'file': 'lib-resin.json', 'layerHeight': .05},
+        {'name': 'lib-resin-010', 'display': 'Library Resin', 'file': 'lib-resin-010.json', 'layerHeight': .1}]}))
+    (out / 'resin' / 'lib-resin.json').write_text(json.dumps({'name': 'Library Resin', 'layer_height': .05, 'base_exposure': 60, 'regular_exposure': 15,
+        'base_layers': 4, 'density': 1.145, 'tested_by': 'TinyMakerWiFi', 'buy_url': 'https://tinymakerwifi.com/r/lib'}))
+    return out
+
+
+def install(srv, pages):
+    """The built module is on the card, as after Settings > Update > Install latest."""
+    for f in (pages / 'lib').glob('lab-*.js.gz'):
+        shutil.copy(f, srv.card.root / 'lib')
+
+
+@pytest.fixture
+def printer(tmp_path, pages):
+    srv = mock_printer.serve(tmp_path / 'card', layer_ms=30, pages=[pages, GHP])
+    install(srv, pages)
+    png = io.BytesIO()
+    Image.new('L', (320, 240)).save(png, 'PNG')
+    for name in ('TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
+                 'TMLab-clear-steps', 'TMLab-tower', 'my-own-model'):
+        with zipfile.ZipFile(tmp_path / 'card' / 'models' / (name + '.zip'), 'w') as z:
+            for i in range(25):
+                z.writestr('%05d.png' % i, png.getvalue())
+    yield srv
+    srv.shutdown()
+
+
+class Lab:
+    def __init__(self, browser, srv, size=(1200, 900)):
+        self.srv, self.errors = srv, []
+        self.ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, accept_downloads=True)
+        self.page = self.ctx.new_page()
+        self.page.on('pageerror', lambda e: self.errors.append(str(e)))
+        self.open()
+
+    def open(self):
+        self.page.goto('about:blank')          # the address alone, with its #, would not reload
+        self.page.goto('http://127.0.0.1:%d/#lab' % self.srv.server_port)
+        self.page.wait_for_selector('#labHost h1', timeout=20000)
+
+    def go(self, act):
+        self.page.locator('#labHost [data-go=%s]' % act).first.click()
+
+    def yes(self):
+        self.page.locator('#labHost dialog [data-ans="0"]').click()
+
+    def answer(self, **kv):
+        for k, v in kv.items():
+            if k == 'n':
+                self.page.locator('#labHost [data-num=n]').fill(v)
+            else:
+                self.page.locator('#labHost [data-q=%s][data-v="%s"]' % (k, v)).click()
+
+    def text(self):
+        return self.page.locator('#labHost #main').inner_text()
+
+    def see(self, what):
+        self.page.locator('#labHost #main', has_text=what).wait_for(timeout=15000)
+
+    def settled(self):
+        """Every answer is on the card."""
+        self.page.evaluate('labUi.test.flush()')
+
+    def new(self, name='Test resin', kind='std', ww=True, clear=False):
+        self.go('fresh')
+        self.page.locator('#labHost #nm').fill(name)
+        self.page.locator('#labHost [data-type=%s]' % kind).click()
+        if clear:
+            self.page.locator('#labHost #cl').check()
+        if ww:
+            self.page.locator('#labHost #ww').check()
+        self.go('begin')
+
+    def start(self, test):
+        self.page.locator('#labHost [data-open=%s]' % test).click()
+
+    def print_(self):
+        self.go('ask')
+        self.yes()
+
+    def strips(self, bar='6'):
+        self.start('strip')
+        self.go('ask')
+        self.yes()
+        self.see('8 bars: 5.6-22.4s')
+        self.go('stripdone')
+        self.answer(bar=bar)
+        self.go('eval')
+
+
+@pytest.fixture
+def lab(browser, printer):
+    x = Lab(browser, printer)
+    yield x
+    assert x.errors == []
+    x.ctx.close()
+
+
+def card(srv, name='r-'):
+    return [json.loads(f.read_text('utf-8')) for f in (srv.card.root / 'tmlab').glob(name + '*.json')]
+
+
+def photo(path, size=(2400, 1800)):
+    Image.effect_noise(size, 60).convert('RGB').save(path, 'JPEG', quality=92)
+    return str(path)
+
+
+def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
+    """Empty table -> strips -> four cubes -> Town -> type tests -> figure -> verdict -> profile and ZIP."""
+    assert lab.page.locator('#labHost table').count() == 0          # a new user starts empty
+    lab.new(clear=True)
+    lab.strips()
+    for t, inside, bottom in ((11.9, 'clog', 'flat'), (9.8, 'clog', 'flat'), (7.7, 'part', 'flat'), (5.6, 'open', 'bow')):
+        if t == 11.9:
+            lab.start('time')
+        assert '%.1f s' % t in lab.text()
+        lab.print_()
+        lab.see('Judge: Exact time')
+        assert printer.card.p['selected'] == 'tinymakerlab' or printer.card.p['selected'] == 'fast'
+        assert printer.card.p['profiles']['tinymakerlab']['regularExposure'] == t
+        lab.answer(stick='yes', inside=inside, bottom=bottom)
+        if t == 7.7:
+            lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'a.jpg'))
+            lab.page.wait_for_selector('#labHost .ph img[src^="blob:"]')
+            lab.page.locator('#labHost #nt').fill('corners <b>fine</b>')
+        lab.go('eval')
+        lab.page.locator('#labHost [data-adv="0"]').click()
+    assert 'found 7.7 s' in lab.text()                               # the answer of the real resin this came from
+    lab.start('town')
+    lab.print_()
+    lab.see('Judge: AmeraLabs Town')
+    lab.answer(stick='yes', thin='ok', win='open')
+    lab.go('eval')
+    lab.page.locator('#labHost [data-adv="0"]').click()
+    for test, kv, wait in (('fine', dict(crack='none'), 0), ('det', dict(gap='0.3', beam='0.7'), 0), ('bend', dict(mm='1.0', deg='90'), 1), ('steps', dict(read='4', yellow='6'), 0)):
+        lab.start(test)
+        lab.print_()
+        if wait:
+            lab.see('It can be judged in a day')
+            lab.go('wait')
+            lab.page.locator('#labHost [data-eval=%s]' % test).click()
+        lab.see('Judge: ')
+        lab.answer(**kv)
+        lab.go('eval')
+    lab.start('steps')                                               # once more with another time: both stay
+    lab.go('manual')
+    lab.page.locator('#labHost #mt').fill('9.8')
+    lab.go('mset')
+    lab.print_()
+    lab.see('Judge: ')
+    lab.answer(read='8', yellow='no')
+    lab.go('eval')
+    for line in ('7.7 s: Text readable through 4 mm, yellow from 6 mm', '9.8 s: Text readable through 8 mm, not yellow'):
+        assert line in lab.text()
+    lab.start('tall')                                                # 7.7 s x 1.35, half the first layers
+    assert '10.4 s' in lab.text() and '0.10 mm layers, first 2 at 35 s' in lab.text()
+    for t, v in ((10.4, 'thin'), (11.8, 'ok')):
+        lab.print_()
+        lab.see('Judge: Town at 0.10 mm')
+        p = printer.card.p['profiles']['tinymakerlab']
+        assert (p['regularExposure'], p['layerHeight'], p['baseLayers']) == (t, .1, 2)
+        lab.answer(v=v)
+        lab.go('eval')
+        if v == 'thin':
+            lab.start('tall')
+    lab.start('mini')
+    assert 'Naqash Afzal' in lab.text()
+    lab.print_()
+    lab.see('Judge: Complex figure')
+    lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'b.jpg'))
+    lab.page.wait_for_selector('#labHost .ph img[src^="blob:"]')
+    lab.answer(ok='yes')
+    lab.go('eval')
+    lab.go('done')
+    lab.see('The resin works')
+    assert lab.page.locator('#labHost [data-dec]').count() == 0      # publishing is for the author of the resin page only
+    lab.page.evaluate("()=>{labUi.test.state().SET.owner=true;labUi.test.draw()}")
+    lab.page.locator('#labHost [data-dec=yes]').click()
+    assert '11.8 s, first layers 35 s × 2 - checked with Town' in lab.text()
+    lab.go('save')
+    lab.go('pset')
+    lab.page.locator('#labHost dialog', has_text='Saved: 0.05 mm and 0.10 mm.').wait_for()
+    lab.go('close')
+    p = printer.card.p['profiles']['test-resin']
+    assert (p['regularExposure'], p['baseExposure'], p['baseLayers'], p['layerHeight']) == (7.7, 35, 4, .05)
+    p = printer.card.p['profiles']['test-resin-010']
+    assert (p['regularExposure'], p['baseExposure'], p['baseLayers'], p['layerHeight']) == (11.8, 35, 2, .1)
+    assert printer.card.p['selected'] == 'fast'                      # the user's own resin is back
+    with lab.page.expect_download() as d:
+        lab.go('zip')
+    z = zipfile.ZipFile(d.value.path())
+    assert z.testzip() is None
+    j = json.loads(z.read('tests.json'))
+    assert [t['test'] for t in j['tests']] == ['strip'] + ['time'] * 4 + ['town', 'fine', 'det', 'bend', 'steps', 'steps', 'tall', 'mini']
+    assert (j['type'], j['clear'], j['water_washable']) == ('std', True, True)
+    assert j['result'] == 7.7 and j['decision'] == 'yes' and j['tests'][3]['note'] == 'corners <b>fine</b>'
+    ph = [n for n in z.namelist() if n.startswith('photos/')]
+    assert len(ph) == 2 and max(Image.open(io.BytesIO(z.read(ph[0]))).size) == 1600
+    assert json.loads(z.read('profile.json'))['regular_exposure'] == 7.7
+    assert json.loads(z.read('profile-0.10mm.json'))['status'] == 'checked with Town'
+    # nothing but the test profile and the final one was ever written, and never a config form
+    posts = {(x['path'], x['form'].get('name')) for x in printer.card.log if 'profile/save' in x['path']}
+    assert posts == {('/api/resin-profile/save', 'tinymakerlab'), ('/api/resin-profile/save', 'test-resin'),
+                     ('/api/resin-profile/save', 'test-resin-010')}
+    assert not [x for x in printer.card.log if x['path'].startswith('/api/config')]
+
+
+def test_kitas_irenginys_ir_perkrovimas(lab, printer, browser, tmp_path):
+    """The answers and photos live on the card: a second browser goes on from there."""
+    lab.new('Shared', 'std', False)
+    lab.strips()
+    lab.start('time')
+    lab.print_()
+    lab.see('Judge: Exact time')
+    lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'a.jpg'))
+    lab.answer(stick='yes', inside='clog', bottom='flat')
+    lab.go('eval')
+    lab.settled()
+    lab.open()                                                       # the same browser, reloaded
+    lab.page.locator('#labHost [data-resin]').click()
+    assert 'Shorter: 9.8 s' in lab.text()
+    two = Lab(browser, printer)
+    two.page.locator('#labHost [data-resin]').click()
+    two.see('Shorter: 9.8 s')
+    two.go('back')
+    two.page.wait_for_selector('#labHost .ph img[src^="blob:"]')     # the photo came from the card
+    two.answer(inside='open')
+    two.go('eval')
+    two.settled()
+    # the first browser now holds an older copy and changes it: it must ask, not overwrite
+    lab.go('back')
+    lab.page.locator('#labHost dialog', has_text='Changed on another device').wait_for(timeout=15000)
+    lab.yes()                                                        # keep the printer's
+    lab.see('Time found: 11.9 s')
+    assert card(printer)[0]['prints'][0]['a']['inside'] == 'open' and two.errors == []
+    two.ctx.close()
+
+
+def test_uzdaryta_spausdinant(lab, printer):
+    """The page is closed during the print; the wizard picks the result up later and restores the profile."""
+    lab.new('Closed', 'std', False)
+    lab.strips()
+    printer.card.layer = .12
+    lab.start('time')
+    lab.print_()
+    lab.see('Printing: Exact time')
+    assert printer.card.p['selected'] == 'tinymakerlab'
+    assert card(printer, 'settings')[0]['prev'] == 'fast'            # known to the printer before the start
+    lab.page.goto('about:blank')
+    time.sleep(3.5)
+    assert not printer.card.busy() and printer.card.p['selected'] == 'tinymakerlab'
+    lab.open()
+    lab.page.locator('#labHost [data-resin]').click()
+    lab.see('Judge: Exact time')
+    lab.page.wait_for_timeout(2500)
+    assert printer.card.p['selected'] == 'fast' and printer.card.p['config']['regularExposure'] == 8.0
+
+
+def test_sustabdytas_spaudinys(lab, printer):
+    lab.new('Stopped', 'std', False)
+    lab.strips()
+    printer.card.layer = 5
+    lab.start('time')
+    lab.print_()
+    lab.see('Printing: Exact time')
+    lab.page.wait_for_timeout(2500)
+    printer.card.end('stopped')
+    lab.see('The print was stopped')
+    lab.page.wait_for_timeout(1500)
+    assert printer.card.p['selected'] == 'fast'
+    lab.go('reprint')
+    assert '11.9 s' in lab.text() and card(printer)[0]['prints'] == []
+
+
+def test_nieko_nepaleidzia_be_patvirtinimo(lab, printer):
+    """Cancel, low resin refused, busy, web control off: no print, and the user's profile stays."""
+    lab.new('Careful', 'std', False)
+    lab.strips()
+    lab.page.wait_for_timeout(500)
+    lab.start('time')
+    lab.go('ask')
+    lab.page.locator('#labHost dialog [data-ans="1"]').click()
+    starts = lambda: [x for x in printer.card.log if x['path'] == '/api/print/start']
+    assert starts() == []
+    printer.card.mock['lowResin'] = True
+    lab.page.wait_for_timeout(2500)
+    lab.print_()
+    lab.page.locator('#labHost dialog', has_text='Little resin left').wait_for()
+    lab.page.locator('#labHost dialog [data-ans="1"]').click()
+    lab.page.wait_for_timeout(2500)
+    assert len(starts()) == 1 and 'force' not in starts()[0]['form'] and printer.card.job is None
+    assert printer.card.p['selected'] == 'fast'
+    printer.card.mock.update(lowResin=False, webControl=False)
+    lab.page.wait_for_timeout(2500)
+    lab.print_()
+    lab.page.locator('#labHost dialog', has_text='Web control is off').wait_for()
+    assert len(starts()) == 1
+
+
+def test_letas_printeris_spausdina_testo_laiku(lab, printer):
+    """Slow WiFi: preparing takes longer than the two-second tick, which must not give the old profile back."""
+    lab.new('Slow', 'std', False)
+    lab.strips()
+    lab.page.wait_for_timeout(3000)
+    assert printer.card.p['selected'] == 'fast'
+    printer.card.mock['slow'] = 1.5
+    printer.card.layer = 1
+    lab.start('time')
+    lab.print_()
+    lab.see('Printing: Exact time')
+    assert printer.card.job['config']['regularExposure'] == 11.9 and printer.card.p['selected'] == 'tinymakerlab'
+    printer.card.end('finished')
+    lab.see('Judge: Exact time')
+    lab.page.wait_for_timeout(5000)
+    assert printer.card.p['selected'] == 'fast'
+
+
+def test_neissaugoti_nustatymai(lab, printer):
+    """Tuned numbers that are not in the profile would be lost by switching: ask first."""
+    printer.card.p['config']['regularExposure'] = 9.5
+    lab.new('Tuned', 'std', False)
+    lab.start('strip')
+    lab.go('ask')
+    lab.yes()
+    lab.page.locator('#labHost dialog', has_text='Unsaved print settings').wait_for()
+    lab.page.locator('#labHost dialog [data-ans="1"]').click()
+    assert printer.card.p['config']['regularExposure'] == 9.5 and 'tinymakerlab' not in printer.card.p['profiles']
+
+
+def test_derva_is_printerio(lab, printer):
+    """A resin that already has a profile: the cube starts at its time, the strips are optional,
+    the tests and the saved profile keep its other numbers."""
+    old = dict(mock_printer.FAST, display='Resione M70 High Precision', builtin=False, regularExposure=9.2, baseExposure=32, baseLayers=3,
+               slowLiftDistance=3, greyThreshold=90, preExposureWait=1.5, calFactor=1.07, calSamples=2, buyUrl='https://tinymakerwifi.com/r/m70')
+    printer.card.p['profiles']['resione-m70-high-precision'] = dict(old)
+    lab.go('pick')
+    lab.page.wait_for_selector('#labHost [data-pick]')
+    assert lab.page.locator('#labHost [data-pick]').count() == 4        # M70, two waiting, one published; no factory profile
+    lab.page.locator('#labHost [data-pick]', has_text='M70').click()
+    assert lab.page.locator('#labHost #nm').input_value() == 'Resione M70 High Precision'
+    lab.page.locator('#labHost [data-type=std]').click()
+    lab.go('begin')
+    assert lab.page.locator('#labHost [data-sel=strip]').is_checked() is False
+    lab.start('time')
+    assert '9.2 s' in lab.text()
+    lab.print_()
+    lab.see('Judge: Exact time')
+    test = printer.card.p['profiles']['tinymakerlab']
+    assert {k: test[k] for k in mock_printer.FAST} == {k: old[k] for k in mock_printer.FAST}
+    assert printer.card.p['profiles']['resione-m70-high-precision'] == old          # the tests leave the resin's own profile alone
+    lab.answer(stick='yes', inside='clog', bottom='flat')
+    lab.go('eval')
+    lab.page.locator('#labHost [data-adv="0"]').click()
+    assert '7.1 s' in lab.text()
+    lab.print_()
+    lab.see('Judge: Exact time')
+    lab.answer(stick='yes', inside='open', bottom='flat')
+    lab.go('eval')
+    lab.page.locator('#labHost [data-adv="0"]').click()
+    lab.start('town')
+    lab.print_()
+    lab.see('Judge: AmeraLabs Town')
+    lab.answer(stick='yes', thin='ok', win='open')
+    lab.go('eval')
+    lab.page.locator('#labHost [data-adv="0"]').click()
+    lab.go('done')
+    assert '9.6 s, first layers 32 s × 2 - calculated, not printed' in lab.text()
+    printer.card.p['profiles']['resione-m70-high-precision']['calFactor'] = old['calFactor'] = 1.2   # weighed while the tests went on
+    lab.go('save')
+    lab.go('pset')
+    lab.page.locator('#labHost dialog', has_text='the weighings behind it are cleared').wait_for()
+    lab.yes()
+    lab.page.locator('#labHost dialog', has_text='Saved: 0.05 mm and 0.10 mm.').wait_for()
+    lab.go('close')
+    now, ten = (printer.card.p['profiles']['resione-m70-high-precision' + x] for x in ('', '-010'))
+    assert now.pop('testedBy') == 'Resin lab' and re.fullmatch(r'\d{4}-\d\d', now.pop('testedOn'))
+    old.pop('calSamples')                                            # the firmware drops them with every numbers-in-the-request save
+    assert now == dict(old, regularExposure=7.1)
+    assert ten == dict(old, regularExposure=9.6, layerHeight=.1, baseLayers=2, calFactor=1.07)    # calculated: not "tested by" anybody
+    lab.settled()
+    lab.open()                                                       # and all of it survives a reload
+    lab.go('pick')
+    lab.page.locator('#labHost [data-pick]', has_text='In your list').click()
+    s = lab.page.evaluate('labUi.test.state()')
+    assert (s['S']['known'], s['S']['from'], s['S']['own']['cal_factor'], len(s['RECS'])) == (9.2, 'resione-m70-high-precision', 1.07, 1)
+
+
+def test_kopija_ir_svetimas_tekstas(lab, printer, tmp_path):
+    """A copy moves a resin; whatever is inside a foreign file never becomes markup."""
+    evil = '<img src=x onerror=window.HACK=1>'
+    rec = {'name': evil, 'type': 'std', 'sel': {'strip': True}, 'scr': 'path', 'found': 8, 'base': 900,
+           'res': {'strip': {'st': 'done', 'a': {'bar': evil}}, 'bend': {'st': 'done', 'a': {'mm': evil, 'deg': evil}}},
+           'prints': [{'t': 8, 'base': 35, 'model': 'cube', 'note': evil, 'a': {'stick': 'yes', 'bottom': evil}, 'ph': [{'n': '../../x.jpg'}]}]}
+    f = tmp_path / 'c.json'
+    f.write_text(json.dumps({'kind': 'tinymakerlab', 'v': 1, 'rec': rec}), 'utf-8')
+    lab.page.locator('#labHost #imp').set_input_files(str(f))
+    lab.page.locator('#labHost [data-resin]').click()
+    assert evil in lab.text()
+    lab.settled()
+    r = card(printer)[0]
+    assert r['base'] == 60 and r['prints'][0]['ph'] == [] and lab.page.evaluate('window.HACK') is None
+    with lab.page.expect_download() as d:
+        lab.page.locator('#labHost summary', has_text='Manage').click()
+        lab.go('copy')
+    assert json.loads(Path(d.value.path()).read_text('utf-8'))['rec']['name'] == evil
+    lab.go('remove')
+    lab.yes()
+    lab.page.wait_for_timeout(3000)
+    assert card(printer) == []
+
+
+def test_failas_neprapuola_persipiesus(lab, tmp_path):
+    """The screen redraws while the file picker is open; the photo still arrives."""
+    lab.new('Camera', 'std', False)
+    lab.strips()
+    lab.page.evaluate("""() => {const {S} = labUi.test.state();
+      S.step = 'time'; S.cur = {t: 7.7, base: 35, model: 'cube', a: {}, ph: [], note: ''}; S.scr = 'eval'}""")
+    lab.go('home')
+    lab.page.locator('#labHost [data-resin]').click()
+    old = lab.page.locator('#labHost #ph').element_handle()
+    lab.answer(stick='yes')
+    assert not old.evaluate('e => e.isConnected')
+    old.set_input_files(photo(tmp_path / 'a.jpg'))
+    lab.page.wait_for_selector('#labHost .ph img[src^="blob:"]')
+
+
+def test_kita_kortele_nieko_neistrina(lab, printer):
+    """An empty card (another one, or formatted) does not take the browser's copy with it."""
+    lab.new('Kept', 'std', False)
+    lab.settled()
+    for f in (printer.card.root / 'tmlab').iterdir():
+        f.unlink()
+    lab.open()
+    lab.page.evaluate('labUi.test.pull()')
+    assert 'Kept' in lab.text()
+
+
+def test_laiko_taisykles(lab):
+    """The rule table: what the wizard says after each set of answers."""
+    got = lab.page.evaluate("""() => {const u=labUi.test,c=(t,inside,bottom)=>({t,base:35,model:'cube',a:{stick:'yes',inside,bottom}}),
+      town=(t,thin,win)=>({t,base:35,model:'town',a:{stick:'yes',thin,win}}),no=(t,base)=>({t,base,model:'cube',a:{stick:'no'}}),
+      g=(...p)=>u.advise(p,14).go.map(x=>[x.t,x.base||0,!!x.end]);
+      return{start:u.stripStart(14,6),clog:g(c(11.9,'clog','flat')),open:g(c(9.8,'open','flat')),bow:g(c(5.6,'part','bow')),
+        found:g(c(9.8,'clog','flat'),c(5.6,'open','bow')),both:g(c(8,'clog','bow')),stick:g(no(9.8,35)),stickMax:g(no(9.8,60)),
+        broken:g(town(7.7,'broken','open')),win:g(town(7.7,'ok','clog')),ok:g(town(7.7,'ok','open'))}}""")
+    assert got == {'start': 11.9, 'clog': [[9.8, 0, False]], 'open': [[9.8, 0, True]], 'bow': [[7.7, 0, False]],
+                   'found': [[9.8, 0, True], [7.7, 0, False]], 'both': [[8, 0, False]], 'stick': [[9.8, 40, False]], 'stickMax': [[9.8, 60, False]],
+                   'broken': [[8.8, 0, False]], 'win': [[7.7, 0, True], [6.7, 0, False]], 'ok': [[7.7, 0, True]]}
+
+
+def test_modulis_is_korteles(lab, printer):
+    """The module runs from the card without gh-pages."""
+    printer.RequestHandlerClass.pages = []
+    lab.open()
+    assert lab.page.evaluate("performance.getEntriesByType('resource').some(r=>/[/]lib[/]lab-/.test(r.name)&&!/ghp/.test(r.name))")
+
+
+@pytest.mark.parametrize('empty', [False, True])
+def test_is_interneto_nieko_nepaleidzia(lab, printer, tmp_path, empty):
+    """Opening the wizard never installs or runs what is on gh-pages, with or without a copy on the card."""
+    if empty:
+        for f in (printer.card.root / 'lib').iterdir():
+            f.unlink()
+    (tmp_path / 'bad' / 'lib').mkdir(parents=True)
+    for f in ('lab-version.txt', 'lab-versions.txt'):
+        (tmp_path / 'bad' / f).write_text('9.9.9')
+    (tmp_path / 'bad' / 'lib' / 'lab-9.9.9.js').write_text('window.HACK=1;export const mount=()=>({show(){}})')
+    printer.RequestHandlerClass.pages = [tmp_path / 'bad']
+    if empty:
+        lab.page.goto('about:blank')
+        lab.page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)
+        lab.page.locator('#labMsg', has_text='Install it in Settings > Update').wait_for()
+    else:
+        lab.open()
+    assert lab.page.evaluate('window.HACK') is None
+    assert not [x for x in printer.card.log if x['path'].startswith('/api/lib/lab')]
+
+
+def test_visi_ekranai_telefone(browser, printer):
+    """Every screen draws on a phone without sideways scrolling, without long dashes."""
+    x = Lab(browser, printer, (390, 844))
+    for kind in ('std', 'tough', 'flex'):
+        x.page.locator('#labHost [data-go=fresh]').click()
+        x.page.locator('#labHost #nm').fill('D-' + kind)
+        x.page.locator('#labHost [data-type=%s]' % kind).click()
+        x.page.locator('#labHost #cl').check()
+        x.go('begin')
+        x.go('home')
+    bad = x.page.evaluate("""async () => {const {RECS}=labUi.test.state(),h=document.querySelector('#labHost').shadowRoot,bad=[];
+      const wait=ms=>new Promise(r=>setTimeout(r,ms));
+      for(const r of Object.values(RECS)){const steps=Object.keys(r.sel);
+        for(const s of steps)for(const scr of ['print','run','printed','eval','ended','path','done','advice','resin']){
+          r.step=s;r.t=7.7;r.found=7.7;r.fig=s==='mini'?'bokstas':null;r.scr=scr;r.cur={t:7.7,base:35,model:s,a:s==='mini'?{fig:'bokstas'}:{stick:'yes'},ph:[],note:''};
+          r.prints=[{t:7.7,base:35,model:'cube',a:{stick:'yes',inside:'clog',bottom:'flat'},ph:[],note:''}];
+          h.querySelector('[data-resin="'+r.id+'"]').click();
+          const m=h.querySelector('#main'),t=m.innerText;
+          if(/undefined|NaN|[\\u2013\\u2014\\u2212]|\\[object/.test(t)||t.length<20)bad.push([r.type,s,scr,t.slice(0,200)]);
+          if(document.documentElement.scrollWidth>innerWidth)bad.push([r.type,s,scr,'wide '+document.documentElement.scrollWidth]);
+          r.scr='path';r.cur=null;labUi.test.draw();
+          const b=h.querySelector('[data-go=home]');b.click();}}
+      return bad}""")
+    assert bad == [] and x.errors == []
+    x.ctx.close()
+
+
+@pytest.mark.skipif(not GHP.is_dir() or not STLS.is_dir(), reason="needs the published slicer module and the model files")
+@pytest.mark.parametrize('test,name,sup', [('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no')])
+def test_pjaustymas(browser, tmp_path, test, name, sup):
+    """The wizard hands its model to the dashboard's slicer, the user sends it, the test is ready to print."""
+    out = tmp_path / 'ghp'
+    subprocess.run([sys.executable, str(REPO / 'scripts' / 'build_lab.py'), '--out', str(out), '--models', str(STLS)], check=True, capture_output=True)
+    srv = mock_printer.serve(tmp_path / 'card', layer_ms=5, pages=[out, GHP])
+    install(srv, out)
+    x = Lab(browser, srv)
+    x.new('Sliced', 'std', False, test == 'steps')
+    x.strips()
+    if test != 'time':
+        x.page.evaluate("()=>{const{S}=labUi.test.state();S.found=7.7;S.res.time={st:'done',t:7.7,a:{},ph:[]};S.res.town={st:'done',t:7.7,a:{},ph:[]}}")
+        x.page.locator('#labHost [data-sel=mini]').click()
+    x.start(test)
+    assert x.page.locator('#labHost [data-go=ask]').is_disabled()
+    x.go('slice')
+    x.page.wait_for_selector('#slicerSend:not([disabled])', timeout=180000)
+    assert x.page.locator('input[name=slicerSupType]:checked').get_attribute('value') == sup
+    x.page.locator('#slicerSend').click()
+    x.page.locator('#labBar', has_text=name + ' is on the printer').wait_for(timeout=60000)
+    x.page.locator('#labBar button').click()
+    x.see(name)
+    assert x.page.locator('#labHost [data-go=ask]').is_enabled()
+    n = srv.card.models()[name]
+    print(name, n, 'layers')
+    assert n * .05 == pytest.approx({'time': 21.2, 'det': 6.5, 'steps': 8}[test], abs=.4)
+    assert x.errors == []
+    x.ctx.close()
+    srv.shutdown()
+
+
+def pick(lab, text):
+    lab.go('pick')
+    lab.page.locator('#labHost [data-pick]', has_text=text).click()
+
+
+def test_derva_is_eiles_ir_bibliotekos(lab, printer):
+    """Resins that are not on the printer: waiting for a test, and published ones."""
+    pick(lab, 'WW123')
+    s = lab.page.evaluate('labUi.test.state().S')
+    assert (s['name'], s['type'], s['ww'], s['slug'], s['known'], s['buy']) == \
+        ('Resione WW123', 'std', True, 'resione-ww123', None, 'https://tinymakerwifi.com/r/resione-ww123')
+    lab.go('home')
+    pick(lab, 'G217')
+    s = lab.page.evaluate('labUi.test.state().S')
+    assert (s['name'], s['type'], s['clear'], s['buy']) == ('<b>G217</b>', 'tough', True, '')
+    assert s['sel']['clip'] and s['sel']['steps']                    # tough and clear: the tests of both
+    lab.go('home')
+    assert lab.page.locator('#labHost [data-resin]').count() == 2
+    pick(lab, 'Library Resin')
+    lab.page.wait_for_function("labUi.test.state().S?.from==='lib-resin'")
+    s = lab.page.evaluate('labUi.test.state().S')
+    assert (s['known'], s['base'], s['from'], s['own']['density'], s['buy']) == (15, 60, 'lib-resin', 1.145, 'https://tinymakerwifi.com/r/lib')
+    lab.go('home')
+    pick(lab, 'WW123')                                               # picked again: the same one, not a copy
+    lab.go('home')
+    assert lab.page.locator('#labHost [data-resin]').count() == 3
+    printer.RequestHandlerClass.pages = []                           # no internet: the printer's own resins are still there
+    printer.card.p['profiles']['mine'] = dict(mock_printer.FAST, display='Mine', builtin=False)
+    lab.go('pick')
+    lab.page.wait_for_selector('#labHost [data-pick]')
+    assert lab.page.locator('#labHost [data-pick]').count() == 1
+
+
+def test_durys_is_pulto(lab, printer):
+    """labGo() and labRuns(): what the resin list of the dashboard uses."""
+    printer.card.p['profiles']['mine'] = dict(mock_printer.FAST, display='Mine', builtin=False, regularExposure=9)
+    home = lambda: lab.page.evaluate("openView('home')")
+    assert lab.page.evaluate('labRuns()') == []
+    lab.page.evaluate("labGo({profile:'mine'})")
+    lab.page.wait_for_function("labUi.test.state().S?.from==='mine'")
+    home()
+    lab.page.evaluate("labGo({slug:'resione-ww123'})")
+    lab.page.wait_for_function("labUi.test.state().S?.slug==='resione-ww123'")
+    lab.go('begin')
+    lab.strips()
+    home()
+    runs = {r['name']: r for r in lab.page.evaluate('labRuns()')}
+    assert (runs['Mine']['on'], runs['Mine']['from']) == (False, 'mine')
+    assert (runs['Resione WW123']['on'], runs['Resione WW123']['done'], runs['Resione WW123']['slug']) == (True, 1, 'resione-ww123')
+    lab.page.evaluate("labGo({profile:'mine'})")
+    lab.page.wait_for_function("labUi.test.state().S?.from==='mine'")
+    home()
+    lab.page.evaluate("labGo({slug:'resione-ww123'})")
+    lab.see('1 of ')                                                 # goes on from where it stopped
+    home()
+    lab.page.evaluate("labGo({profile:'gone'})")
+    lab.page.locator('#labHost dialog', has_text='could not be read').wait_for()
+    lab.go('close')
+    home()
+    lab.page.evaluate('labGo({fresh:true})')
+    lab.page.wait_for_selector('#labHost #nm')
+    assert lab.page.locator('#labHost #nm').input_value() == ''
+
+
+def test_tuscia_derva_ir_trynimas(lab, printer):
+    """An empty "New resin" never gets into the list; one in the list goes with its own button."""
+    lab.go('fresh')
+    lab.page.locator('#labHost [data-type=tough]').click()
+    lab.go('home')
+    assert lab.page.locator('#labHost table').count() == 0
+    lab.new('Gone', 'std', False)
+    lab.go('home')
+    lab.settled()
+    assert len(card(printer)) == 1
+    lab.page.locator('#labHost [data-rm]').click()
+    lab.page.locator('#labHost dialog [data-ans="1"]').click()       # Cancel
+    assert lab.page.locator('#labHost [data-resin]').count() == 1
+    lab.page.locator('#labHost [data-rm]').click()
+    lab.yes()
+    lab.page.wait_for_selector('#labHost table', state='detached')
+    lab.page.wait_for_timeout(2500)
+    assert card(printer) == [] and lab.page.evaluate('labRuns()') == []
+
+
+def test_autoriaus_printeris(lab, printer):
+    """?lab=owner once: remembered on the card, so the other devices know it too."""
+    lab.page.goto('about:blank')
+    lab.page.goto('http://127.0.0.1:%d/?lab=owner#lab' % printer.server_port)
+    lab.page.wait_for_function('typeof labUi!=="undefined"&&labUi&&labUi.test.state().SET.owner')
+    lab.settled()
+    assert card(printer, 'settings')[0]['owner'] is True
+
+
+def test_eksportas_is_korteles(lab, printer, tmp_path):
+    """scripts/lab_export.mjs: the card's records become the files of the package, half-done tests included."""
+    pick(lab, 'WW123')
+    lab.go('begin')
+    lab.strips()
+    lab.start('time')
+    lab.print_()
+    lab.see('Judge: Exact time')
+    lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'a.jpg'))
+    lab.page.wait_for_selector('#labHost .ph img[src^="blob:"]')
+    lab.answer(stick='yes', inside='clog', bottom='flat')
+    lab.go('eval')
+    lab.settled()
+    out = tmp_path / 'out'
+    subprocess.run(['node', str(REPO / 'scripts' / 'lab_export.mjs'), str(printer.card.root / 'tmlab'), str(out)], check=True, capture_output=True)
+    d, = out.iterdir()
+    j = json.loads((d / 'tests.json').read_text('utf-8'))
+    assert (j['id'], j['slug'], j['decision']) == (d.name, 'resione-ww123', None)
+    assert [(x['test'], x['regular_exposure']) for x in j['tests']] == [('strip', 14), ('time', 11.9)]
+    assert [x['result'] for x in j['tests']] == ['strip no. 6', 'inside filled, bottom flat']
+    assert j['settings']['transition_layers'] == 5 and j['settings']['density'] == 1.1
+    assert all(x['date'] for x in j['tests']) and (d / j['tests'][1]['photos'][0]).stat().st_size > 10000
+
+
+def test_atidaryta_spausdinant(lab, printer, browser):
+    """While printing the card cannot be read: the copy this browser already ran is used, never gh-pages."""
+    printer.card.layer = 60
+    printer.card.job = {'name': 'my-own-model', 'total': 25, 'at': time.time(), 'dry': False, 'config': {}}
+    lab.open()
+    assert not lab.page.evaluate("performance.getEntriesByType('resource').some(r=>/ghp.lib.lab-/.test(r.name))")
+    lab.page.evaluate("localStorage.setItem('tmLabVer','9.9.9')")      # a newer one was installed, never opened here
+    lab.open()
+    two = browser.new_context()
+    page = two.new_page()
+    page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)
+    page.locator('#labMsg', has_text='If it is printing').wait_for()
+    assert not page.evaluate("performance.getEntriesByType('resource').some(r=>/ghp.lib.lab-/.test(r.name))")
+    printer.card.end('stopped')
+    page.wait_for_timeout(2500)
+    page.evaluate('labGo()')                                         # the print is over: opens without a reload
+    page.wait_for_selector('#labHost h1')
+    two.close()
+
+
+def test_sugadintas_sarasas_nestabdo_pulto(lab):
+    """Whatever is left in the browser's storage, the dashboard itself must start."""
+    for bad in ('[null]', '{"a":1}', 'x', '[1,"a"]'):
+        lab.page.evaluate("v=>localStorage.setItem('tmLabRuns',v)", bad)
+        assert lab.page.evaluate('labRuns()') == []
+
+
+def test_paspaudus_kolbute_nespausdina_kitos(lab, printer):
+    """Between the click on a flask and its resin the previous one cannot be printed."""
+    printer.card.p['profiles']['mine'] = dict(mock_printer.FAST, display='Mine', builtin=False, regularExposure=9)
+    lab.new('Before', 'std', False)
+    lab.strips()
+    lab.start('time')
+    lab.page.evaluate("openView('home')")
+    printer.card.mock['slow'] = 1.5
+    lab.page.evaluate("labGo({profile:'mine'})")
+    lab.page.locator('#labHost dialog[open]', has_text='Opening the resin').wait_for()
+    lab.page.wait_for_function("labUi.test.state().S?.from==='mine'")
+    assert lab.page.locator('#labHost dialog[open]').count() == 0
+
+
+def test_nauja_derva_is_pulto_neuzrakina(lab, printer):
+    """"+ Another resin" in the dashboard: no "Opening the resin..." stays over the page."""
+    lab.page.evaluate("openView('home')")
+    lab.page.evaluate('labGo({fresh:true})')
+    lab.page.wait_for_selector('#labHost #nm')
+    lab.page.wait_for_timeout(500)
+    assert lab.page.locator('#labHost dialog[open]').count() == 0
+    lab.page.locator('#labHost #nm').click(timeout=2000)
+    lab.page.keyboard.type('Typed')
+    assert lab.page.locator('#labHost #nm').input_value() == 'Typed'
+
+
+def test_laukiant_eiles_ankstesne_uzdengta(lab, printer):
+    """A waiting resin needs queue.json from the internet: covered until it is here, and free when it fails."""
+    lab.new('Before', 'std', False)
+    lab.strips()
+    lab.start('time')
+    lab.page.evaluate("openView('home')")
+    held = []
+    lab.page.route('**/resin/queue.json*', lambda r: held.append(r))
+    lab.page.evaluate("labGo({slug:'resione-ww123'})")
+    for _ in range(50):
+        lab.page.wait_for_timeout(100)
+        if held:
+            break
+    lab.page.wait_for_timeout(300)
+    assert held and lab.page.locator('#labHost dialog[open]', has_text='Opening the resin').count() == 1
+    [r.continue_() for r in held]
+    lab.page.wait_for_function("labUi.test.state().S?.slug==='resione-ww123'")
+    assert lab.page.locator('#labHost dialog[open]').count() == 0
+    lab.page.unroute('**/resin/queue.json*')
+    lab.page.route('**/resin/queue.json*', lambda r: r.abort())
+    lab.page.evaluate("labGo({slug:'resione-g217'})")
+    lab.page.locator('#labHost dialog', has_text='could not be read').wait_for()
+    lab.go('close')
+    assert lab.page.locator('#labHost dialog[open]').count() == 0
+
+
+def test_du_irasai_atidaro_pradeta(lab, printer):
+    """Two records of one resin: the begun one opens, as the flask in the dashboard promises."""
+    printer.card.p['profiles']['mine'] = dict(mock_printer.FAST, display='Mine', builtin=False, regularExposure=9)
+    lab.page.evaluate("labGo({profile:'mine'})")
+    lab.page.wait_for_function("labUi.test.state().S?.from==='mine'")
+    lab.page.evaluate("()=>{const{S,RECS}=labUi.test.state(),c=structuredClone(S);c.id='zz-second';c.res.time={st:'done',t:9,a:{},ph:[]};c.scr='path';RECS[c.id]=c}")
+    lab.page.evaluate("openView('home')")
+    lab.page.evaluate("labGo({profile:'mine'})")
+    lab.page.wait_for_function("labUi.test.state().S?.id==='zz-second'", timeout=5000)
+
+
+def test_senas_skaidrus_irasas(lab, printer):
+    """Clear was a type before 0.1.4: such a record keeps its answers and its chosen tests."""
+    lab.new('Old clear', 'std', False, True)
+    lab.strips()
+    lab.go('home')
+    lab.settled()
+    f, = (printer.card.root / 'tmlab').glob('r-*.json')
+    r = json.loads(f.read_text('utf-8'))
+    r.update(type='clear', rev=r['rev'] + 1, sel={**{k: v for k, v in r['sel'].items() if k != 'steps'}, 'det': False, 'plates': True})
+    del r['clear']
+    f.write_text(json.dumps(r), 'utf-8')
+    lab.open()
+    lab.page.wait_for_function('([id, rev]) => labUi.test.state().RECS[id].rev === rev', arg=[r['id'], r['rev']])   # the card is read
+    lab.page.locator('#labHost [data-resin]').click()
+    s = lab.page.evaluate('labUi.test.state().S')
+    assert (s['type'], s['clear'], s['sel']['det'], s['sel']['steps'], s['res']['strip']['st']) == ('std', True, False, True, 'done')
+    assert 'Standard, clear.' in lab.text()
+
+
+@pytest.mark.parametrize('answered', [False, True])
+def test_kortele_naujesne_o_derva_jau_atverta(lab, printer, answered):
+    """The card is still being read when the resin is opened: its newer answers win, or the user is asked."""
+    lab.new('Slow card', 'std', False)
+    lab.strips()
+    lab.go('home')
+    lab.settled()
+    f, = (printer.card.root / 'tmlab').glob('r-*.json')
+    r = json.loads(f.read_text('utf-8'))
+    r.update(rev=r['rev'] + 1, name='From the phone')
+    f.write_text(json.dumps(r), 'utf-8')
+    held, free = [], []
+    lab.page.route('**/api/lab/file?name=r-*', lambda x: x.continue_() if free else held.append(x))
+    lab.open()
+    lab.page.locator('#labHost [data-resin]').click()
+    for _ in range(50):
+        lab.page.wait_for_timeout(100)
+        if held:
+            break
+    assert held and lab.page.evaluate('labUi.test.state().S.name') == 'Slow card'
+    if answered:
+        lab.page.locator('#labHost [data-sel=det]').click()
+    free.append(1)
+    [x.continue_() for x in held]
+    if answered:
+        lab.page.locator('#labHost dialog', has_text='Changed on another device').wait_for()
+        lab.yes()
+    lab.page.wait_for_function("labUi.test.state().S?.name==='From the phone'", timeout=5000)
+    lab.settled()
+    assert json.loads(f.read_text('utf-8'))['name'] == 'From the phone'

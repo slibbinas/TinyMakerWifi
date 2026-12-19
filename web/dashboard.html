@@ -167,6 +167,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   padding:9px 12px;font-size:15px;font-weight:600;cursor:pointer;text-align:left}
 /* Tas pats PILNAS trikampis, kaip akordeono zenklas (V 08-24): mazasis &#9662; savo eiluteje uzima gal trecdali ir dingdavo, o du skirtingi trikampiai tam paciam „po siuo yra sarasas“ verstu klausti, kuo jie skiriasi. 13 px - kaip akordeone, ne 15, kuriuos paveldetu is mygtuko: pilnas ties 15 px atrodytu sunkesnis uz pati uzrasa. Spalva lieka pilka: oranzine pulte reiskia „sita galima spausti“, o cia spaudziamas visas mygtukas. */
 .rbPick .rbCaret{color:var(--muted);font-weight:400;font-size:13px}
+#resinModal .modalCard{max-width:560px}
 .rbRow{display:flex;align-items:center;gap:8px;padding:2px 0}
 .rbRow .rbMain{flex:1 1 auto;width:auto;margin:0;text-align:left;background:transparent;border:1px solid transparent;
   border-radius:8px;padding:10px 12px;color:var(--text);font-size:15px;cursor:pointer}
@@ -177,7 +178,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   padding:8px 0;color:var(--muted);font-size:16px;line-height:1;text-align:center;cursor:pointer}
 .rbIcon:hover:not(:disabled){color:var(--text);background:var(--btnsec)}
 .rbIcon:disabled{opacity:.35;background:transparent}
-.rbIcon.rbDel{color:var(--dangertxt)}
+.rbLab{display:inline-flex;align-items:center;justify-content:center}.rbLab svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rbIcon.rbLab,.rbIcon.rbLab:hover{color:var(--accent)}.rbLab.on svg{fill:currentColor}.rbRow .rbTest{color:var(--accent)}.rbBottle{flex:0 0 30px;width:30px;height:30px;object-fit:contain;border-radius:6px}.rbRow .rbWho{display:inline-block;margin-top:4px;padding:0 7px;border:1px solid var(--accent);border-radius:999px;color:var(--accent);font-size:11px;font-weight:400}@media(max-width:520px){.rbRow{gap:5px}.rbRow .rbIcon{width:34px;padding-left:0;padding-right:0}}.rbIcon.rbDel{color:var(--dangertxt)}
 /* Perziuros pavadinimas, kai jis yra MODELIO vardas, veda i ta modeli SD sarase.
    Zymeklis ir oranzine po pele - tokie patys, kaip visur kitur pulte, kur galima
    spausti; be nuorodos antraste lieka paprastu uzrasu (V 08-27). */
@@ -242,6 +243,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   <button id='connectViewButton' type='button' class='hidden' title='TinyMaker Connect is in preview - under active development'>Connect<span class='navTag'>preview</span></button>
   <button id='configViewButton' type='button'>Settings<span id='cfgBtnDot' class='updDot hidden'></span></button>
   <button id='statsViewButton' type='button'>Statistics</button>
+  <button id='labViewButton' type='button' class='hidden' title='Resin lab - a resin test is under way'>Lab</button>
 </div>
 
 <div id='statusMsg' class='hint'></div>
@@ -554,6 +556,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
       <button id='resinMissingSave' class='button secondary' type='button' style='width:auto;padding:8px 14px;font-size:13px'>Write the current settings into it</button>
     </div>
     <div id='resinModalList'></div>
+    <div id='resinAnotherRow' class='hint hidden'><a href='#' id='resinAnother' title='Test a resin that is not listed, with Resin lab'>+ Another resin</a></div>
     <div class='modalBtns' style='margin-top:14px'>
       <button id='resinModalClose' class='button secondary' type='button'>Close</button>
     </div>
@@ -575,6 +578,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     </div>
   </div>
 </div>
+<!--#include parts/lab-view.html-->
 <section id='configView' class='hidden'>
   <nav class='cfgNav' id='cfgNav'>
     <a href='#' data-pane='print' class='on'>Print</a>
@@ -616,6 +620,8 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   <div class='hint'>A profile is a <b>starting point</b>. This printer's colour screen
     absorbs UV, so manufacturer tables read far too short here - run the exposure
     test with your resin, then save the result.</div>
+  <div id='labLink' class='hint hidden'><a href='#' data-lab>Resin lab</a><span class='navTag'>experimental</span>
+    - a wizard that takes a resin from the first strip test to a finished profile.</div>
   <div class='actions'>
     <button id='resinSaveButton' type='button'>Save</button>
     <button id='resinSaveAsButton' class='button secondary' type='button'>Save as&hellip;</button>
@@ -971,6 +977,25 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     <a href='https://github.com/prusa3d/PrusaSlicer/blob/version_2.9.6/LICENSE' target='_blank' rel='noopener'>AGPL-3.0</a>.
     Sources: <a href='https://github.com/prusa3d/PrusaSlicer/tree/version_2.9.6' target='_blank' rel='noopener'>prusa3d/PrusaSlicer</a>.</div>
   <div class='hint'>3.6 MB is copied to the SD card, so the slicer works without internet. Nothing reboots; copying is refused while printing.</div>
+  </section>
+  <!-- The resin test wizard, installed the same way. Until it is on the card nothing
+       of it shows in the Resin window. -->
+  <section id='labUpdateView' class='card'>
+  <h2>Resin lab module<span id='lbmDot' class='updDot hidden'></span></h2>
+  <div class='grid'>
+    <div><div class='label'>On the printer</div><div class='value' id='lbmInstalled'>-</div></div>
+    <div><div class='label'>Latest</div><div class='value' id='lbmLatest'>-</div></div>
+  </div>
+  <div id='lbmMsg' class='hint'>Checking...</div>
+  <div class='actions'>
+    <button id='lbmInstallLatest' class='spanAll' type='button' disabled>Install latest</button>
+  </div>
+  <div class='configGrid' style='margin-top:10px'>
+    <label id='lbmVerLabel' class='hidden'><span>Install a specific version</span><select id='lbmVersionSelect' disabled></select></label>
+    <button id='lbmInstallSelected' class='button secondary hidden' type='button' disabled style='align-self:end;margin:6px 0 12px'>Install selected</button>
+  </div>
+  <div class='hint'>Guided resin tests: opened with the flask in the Resin window.</div>
+  <div class='hint'>0.4 MB is copied to the SD card, so the tests work without internet. Nothing reboots; copying is refused while printing.</div>
   </section>
   </div>
   <!-- About as a Settings pane (V 07-21): pure identity info only - all the
@@ -2094,6 +2119,95 @@ const renderResinBars=()=>{
   const ec=$('cfgResinName'); if(ec)ec.textContent=cfg;
   resinMarkDirty();
 };
+// ---- TinyMakerLab in the picker --------------------------------------------
+// All of it shows only with the module on the card ('' = it is not there). While
+// printing the card cannot be read, so the last answer is remembered.
+let labCard='',labCardKnown=false;
+const setLabCard=v=>{
+  const was=!!labCard;
+  labCard=/^\d+\.\d+\.\d+$/.test(v||'')?v:'';
+  show('labLink',!!labCard);show('resinAnotherRow',!!labCard);
+  renderLabButton();renderFwBadges();
+  if(resinModalOpen&&was!==!!labCard)renderResinModal();
+};
+const readLabCard=async()=>{
+  try{
+    const c=await api('/api/lib/lab',null,8000);
+    labCardKnown=true;setLabCard(c.version);
+    try{localStorage.setItem('tmLabVer',labCard);}catch(e){}
+  }catch(e){labCardKnown=false;}
+};
+// The flask next to a resin: outlined starts its test, filled goes on with it.
+// A phone has no hover, so a started test is also written out in the row.
+const labStep=run=>run.done+' of '+run.total;
+const labFind=(runs,is)=>runs.find(r=>r.on&&is(r))||runs.find(is);
+const labFlask=(run,where)=>{
+  const b=document.createElement('button');
+  b.type='button';b.className='rbIcon rbLab'+(run&&run.on?' on':'');
+  b.title=run&&run.on?'Continue the test: '+labStep(run)+' done':
+    run&&run.done===run.total?'Open the test result':'Test this resin with Resin lab';
+  b.setAttribute('aria-label',b.title);
+  b.innerHTML="<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M9 3h6M10 3v6L4.6 18.2A1.9 1.9 0 0 0 6.3 21h11.4a1.9 1.9 0 0 0 1.7-2.8L14 9V3'/><path d='M7.5 15h9'/></svg>";
+  b.addEventListener('click',()=>labGo(where));
+  return b;
+};
+const labTesting=run=>{
+  const t=document.createElement('span');
+  t.className='rbSub rbTest';t.textContent='testing: '+labStep(run);
+  return t;
+};
+const renderLabButton=()=>show('labViewButton',!!labCard&&labRuns().some(r=>r.on));
+// Resins nobody has measured yet, published next to the library. No file or no
+// internet simply means no such section.
+let resinQueue=[];
+const loadResinQueue=async()=>{
+  try{
+    const r=await fetch(RESIN_LIB_URL+'queue.json',{cache:'no-store',signal:AbortSignal.timeout(7000)});
+    if(!r.ok)return;
+    resinQueue=((await r.json()).resins||[]).filter(q=>q&&q.slug&&typeof q.name==='string');
+    if(resinModalOpen)renderResinModal();
+  }catch(e){}
+};
+const renderResinQueue=(wrap,runs)=>{
+  if(!labCard)return;
+  const same=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+  const rows=resinQueue.map(q=>({q,run:labFind(runs,r=>r.slug===q.slug)}))
+    .filter(x=>!resinRows.some(p=>same(p.display,x.q.name)||(x.run&&p.name===x.run.from)));
+  if(!rows.length)return;
+  const head=document.createElement('div');
+  head.className='subhead';head.textContent='Waiting for a test';
+  const why=document.createElement('div');
+  why.className='hint';why.style.margin='0 0 4px';
+  why.textContent='Not tested on this printer yet, no ready numbers.';
+  wrap.appendChild(head);wrap.appendChild(why);
+  rows.forEach(({q,run})=>{
+    const row=document.createElement('div');
+    row.className='rbRow';
+    if(/^bottles\/[\w-]+\.(png|jpg|webp)$/.test(q.bottle||'')){
+      const img=document.createElement('img');
+      img.className='rbBottle';img.alt='';img.loading='lazy';img.src=RESIN_LIB_URL+q.bottle;
+      img.addEventListener('error',()=>{img.style.visibility='hidden';});
+      row.appendChild(img);
+    }
+    const main=document.createElement('span');
+    main.className='rbMain';main.style.cursor='default';
+    const name=document.createElement('span');
+    name.textContent=q.name;
+    const sub=document.createElement('span');
+    sub.className='rbSub';
+    sub.textContent=[({abs:'ABS-like',flex:'flexible',cast:'castable'})[q.type]||q.type,({ipa:'IPA',alc95:'alcohol 95%+'})[q.wash]||q.wash].filter(Boolean).join(' · ');
+    main.appendChild(name);main.appendChild(sub);
+    if(run&&run.on)main.appendChild(labTesting(run));
+    if(q.by==='admin'){
+      const who=document.createElement('span');
+      who.className='rbWho';who.textContent='TinyMakerWiFi has it';
+      main.appendChild(who);
+    }
+    row.appendChild(main);
+    row.appendChild(labFlask(run,{slug:q.slug}));
+    wrap.appendChild(row);
+  });
+};
 // ---- picker modal ---------------------------------------------------------
 // Built on the same .modal/.modalCard shell as every other dialog, rather than
 // a bespoke dropdown: a custom popup would be the only widget of its kind in
@@ -2109,6 +2223,8 @@ const openResinModal=(showLib)=>{
   // Opening the Settings picker is the moment someone wants to see the library,
   // so a previous failure gets one more chance right then.
   if(resinModalLib&&(resinLib===null||resinLibState==='fail'))loadResinLib(true);
+  if(!resinQueue.length)loadResinQueue();
+  readLabCard();
 };
 const renderResinModal=()=>{
   const h=$('resinModalHint');
@@ -2130,7 +2246,7 @@ const renderResinModal=()=>{
       'Its values live only in the printer\u2019s settings right now - '+
       'write them back into it, or they go the moment you switch.';
   }
-  const wrap=$('resinModalList');
+  const wrap=$('resinModalList'),runs=labRuns();
   wrap.innerHTML='';
   wrap.style.cssText='display:flex;flex-direction:column;gap:2px;max-height:52vh;overflow-y:auto';
   resinRows.forEach(function(p){
@@ -2145,6 +2261,10 @@ const renderResinModal=()=>{
     sub.className='rbSub';
     sub.textContent=resinSub(p)+(p.testedBy?'  ·  ✓ tested by '+p.testedBy+(p.testedOn?', '+p.testedOn:''):'');
     main.appendChild(name);main.appendChild(sub);
+    // Factory numbers are not a resin, and the wizard's own profile is its tool.
+    const testable=!!labCard&&!p.builtin&&p.name!=='tinymakerlab';
+    const run=testable&&labFind(runs,r=>r.from===p.name);
+    if(run&&run.on)main.appendChild(labTesting(run));
     main.addEventListener('click',()=>{closeResinModal();applyResinProfile(p.name);});
     row.appendChild(main);
     if(p.buyUrl){
@@ -2154,7 +2274,7 @@ const renderResinModal=()=>{
       buy.style.cssText='flex:0 0 auto;color:var(--link);font-size:12.5px;white-space:nowrap;padding:0 4px';
       row.appendChild(buy);
     }
-
+    if(testable)row.appendChild(labFlask(run,{profile:p.name}));
     const edit=document.createElement('button');
     edit.type='button';edit.className='rbIcon';edit.title='Open its settings';edit.textContent='✎';
     edit.addEventListener('click',async()=>{
@@ -2252,6 +2372,7 @@ const renderResinModal=()=>{
       });
     }
   }
+  renderResinQueue(wrap,runs);
 };
 // ---- text prompt ----------------------------------------------------------
 // Our own dialog instead of window.prompt(), which showed "localhost:8899 says"
@@ -2600,13 +2721,16 @@ let publishedVer='',verChecked=false;
 let publishedSlicerVer='',slicerOnCardVer='';
 const slicerUpdAvail=()=>!!(publishedSlicerVer&&slicerOnCardVer
   &&cmpVer(publishedSlicerVer,slicerOnCardVer)>0);
+let publishedLabVer='';
+const labUpdAvail=()=>!!(publishedLabVer&&labCard&&cmpVer(publishedLabVer,labCard)>0);
 const renderFwBadges=()=>{const inst=statusData&&statusData.firmwareVersion;
   const fwAvail=!!(publishedVer&&inst&&cmpVer(publishedVer,inst)>0);
-  const avail=fwAvail||slicerUpdAvail();
+  const avail=fwAvail||slicerUpdAvail()||labUpdAvail();
   show('cfgBtnDot',avail);show('updNavDot',avail);
   /* Trecias to paties kelio taskas: Settings -> Update -> Slicer module. Sitas
      dega TIK del slicerio - kitaip nuvestu prie skyriaus, kuriame nieko naujo. */
   show('slmDot',slicerUpdAvail());
+  show('lbmDot',labUpdAvail());
   show('fwSecDot',fwAvail);
   /* Piliulė antraštėje yra FIRMWARE piliulė - ji rodo tik firmware naujieną,
      kitaip meluotų apie savo pačios versiją. */
@@ -2623,6 +2747,9 @@ const checkPublishedVersion=()=>{if(verChecked)return;verChecked=true;
   fetch('https://slibbinas.github.io/TinyMakerWifi/slicer-version.txt',{cache:'no-store'})
     .then(r=>r.ok?r.text():'').then(t=>{publishedSlicerVer=(t||'').split('\n')[0].trim();
       renderFwBadges();}).catch(()=>{});
+  fetch('https://slibbinas.github.io/TinyMakerWifi/lab-version.txt',{cache:'no-store'})
+    .then(r=>r.ok?r.text():'').then(t=>{publishedLabVer=(t||'').trim();renderFwBadges();}).catch(()=>{});
+  readLabCard();
   api('/api/lib/slicer').then(c=>{slicerOnCardVer=(c&&c.version)||'';renderFwBadges();})
     .catch(()=>{});};
 const openView=view=>{
@@ -2646,10 +2773,13 @@ const openView=view=>{
   show('connectView',view==='connect');
   show('configView',view==='config');
   show('statsView',view==='stats');
+  show('labView',view==='lab');
+  renderLabButton();
   $('homeViewButton').classList.toggle('active',view==='home'||view==='model');
   $('connectViewButton').classList.toggle('active',view==='connect');
   $('configViewButton').classList.toggle('active',view==='config');
   $('statsViewButton').classList.toggle('active',view==='stats');
+  $('labViewButton').classList.toggle('active',view==='lab');
   /* Grizus is kito rodinio perziura persipiesia PATI (V 2026-08-29, testas T-102).
      Connect ir Nustatymai yra atskiri rodiniai, tad ju metu `printPreviewCanvas`
      paslepta, o `openView` dar ir nutraukia vykstanti sluoksniu krovima
@@ -2674,6 +2804,7 @@ const openView=view=>{
   if(view==='connect')loadConnectApp().then(()=>loadConfig()).then(()=>loadConnectTab()).then(()=>tidyConnectHosted()).catch(e=>msg(e.message,true));
   if(view==='config'){loadConfig();loadBootAnims();}
   if(view==='stats'){renderAbout();loadCommunityStats();}
+  if(view==='lab')labOpen();
 };
 
 /* Kol pirmas atsakymas is printerio neatejo, pultas nezino NIEKO: nei ar printeris
@@ -2697,6 +2828,7 @@ const applyStatus=s=>{
     const justConnected=!firstStatusSeen&&!!(s&&s.ok);
     if(justConnected){firstStatusSeen=true;setPageWaiting(false);}
     const was=statusData&&statusData.busy; statusData=s;
+    renderLabButton();
     /* SD-last: zyme sarase keiciasi tik pasikeitus paskutiniam spaudiniui - perpiesiam
        viena karta, ne kas apklausa. */
     {const k=JSON.stringify(s.lastPrint||null);if(k!==lastPrintKey){lastPrintKey=k;if(filesItems.length)renderFiles();}}
@@ -6502,7 +6634,7 @@ const setCfgPane=p=>{
   if(p==='print')loadResinProfiles();      // 0.17 0-16: the Resin card lives here
   if(p==='display')loadBootAnims();
   if(p==='update')loadUpdate();  // Update lives under Settings now (0-17d)
-  if(p==='update'&&window.slmRefresh)slmRefresh();   // 0.17 SL-mod: slicerio versijos
+  if(p==='update'){if(window.slmRefresh)slmRefresh();labRefresh();}   // 0.17 SL-mod: slicerio versijos
   if(p==='about')renderAbout();  // fills the version/build cells
 };
 document.querySelectorAll('#cfgNav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();setCfgPane(a.dataset.pane);}));
@@ -7389,6 +7521,8 @@ $('connectViewButton').addEventListener('click',()=>openView('connect'));
 $('configViewButton').addEventListener('click',()=>openView('config'));
 $('fwVersion').addEventListener('click',e=>{e.preventDefault();openView('config');setCfgPane('update');});
 $('statsViewButton').addEventListener('click',()=>openView('stats'));
+$('labViewButton').addEventListener('click',()=>openView('lab'));
+$('resinAnother').addEventListener('click',e=>{e.preventDefault();labGo({fresh:true});});
 $('modelBackButton').addEventListener('click',()=>openView('home'));
 
 let updInstalledVer='';
@@ -7504,12 +7638,14 @@ var slicerLibBusy=false;
 /* Vienas laukimas - vienas snackas: patikra, siuntimas is GitHub ir irasymas i
    kortele zmogui yra VIENAS darbas („idedu sliceri i printeri"), tad tarpiniu
    pranesimu nera, tik viena juostele ir viena pabaiga (snackbaru taisykle). */
-window.slicerCacheToSD=async(ver,loud)=>{
-  if(!ver||slmBusy)return null;
+const libToCard=async(mod,name,ver,loud)=>{
+  if(!ver)return null;
+  const no=why=>{if(loud)msg(why,true);return null;};
+  if(slmBusy||slicerLibBusy)return no('Another module is being copied to the printer. Try again in a minute.');   // printeris laiko tik vieno modulio sumas (sliceris arba TinyMakerLab)
   /* Fail-closed: kol statuso dar nezinom arba spausdinama - nesiunciam. 3,6 MB
      kunas vidury spaudinio uzblokuotu loop'a, o tai ta pati klaida, kuri buvo
      pagauta su three.js (auditas 08-12). */
-  if(!statusData||statusData.busy)return null;
+  if(!statusData||statusData.busy)return no('Copying is blocked while the printer is printing.');
   /* Praneša apie save. 1,13 MB kelia printerio vienagijis serveris, tad busenos
      apklausa tuo metu negauna atsakymo - be sios zymes pultas parodydavo geltona
      „Printer not answering" (V pastebejo 08-22). Ta pati sarga jau turi visi kiti
@@ -7517,27 +7653,29 @@ window.slicerCacheToSD=async(ver,loud)=>{
   slmBusy=true; slicerLibBusy=true;
   try{
     const q=new URLSearchParams();q.append('ver',ver);
-    const chk=await api('/api/lib/slicer/check',{method:'POST',body:q},20000);
+    const chk=await api('/api/lib/'+mod+'/check',{method:'POST',body:q},20000);
     const files=chk.files||[];
     const missing=files.filter(f=>!f.onCard);
-    if(!missing.length){if(loud)msg('The slicer '+ver+' is already on the printer.');return {total:files.length,copied:0};}
+    if(!missing.length){if(loud)msg(name+' '+ver+' is already on the printer.');return {total:files.length,copied:0};}
     let n=0;
-    if(loud)snackProgress('Copying the slicer to the printer',0,missing.length);
+    const what='Copying '+name.replace(/^The/,'the')+' to the printer';
+    if(loud)snackProgress(what,0,missing.length);
     for(const f of missing){
       const r=await fetch(GHP+'lib/'+f.name,{cache:'no-store'});
       if(!r.ok)throw new Error('GitHub does not have '+f.name);
       const blob=await r.blob();
       const body=new FormData();body.append('file',blob,f.name);
-      await api('/api/lib/slicer',{method:'POST',body},120000);
+      await api('/api/lib/'+mod,{method:'POST',body},120000);
       n++;
-      if(loud)snackProgress('Copying the slicer to the printer',n,missing.length);
+      if(loud)snackProgress(what,n,missing.length);
     }
     return {total:files.length,copied:n};
   }catch(e){
-    if(loud)msg('Could not copy the slicer: '+e.message,true,false,true);
+    if(loud)msg('Could not copy '+name.replace(/^The/,'the')+': '+e.message,true,false,true);
     return null;
   }finally{slmBusy=false; slicerLibBusy=false;}
 };
+window.slicerCacheToSD=(ver,loud)=>libToCard('slicer','The slicer',ver,loud);
 
 const slmRefresh=async()=>{
   const live=!!(statusData&&statusData.slicerOn);
@@ -7619,6 +7757,45 @@ const slmInstall=async ver=>{
 };
 $('slmInstallLatest').addEventListener('click',()=>slmInstall(slmManifest[0]||''));
 $('slmInstallSelected').addEventListener('click',()=>slmInstall($('slmVersionSelect').value));
+// ---- TinyMakerLab module: the same card for the resin test wizard ----------
+let labManifest=[];
+const labRefresh=async()=>{
+  $('lbmMsg').textContent='Checking...';
+  $('lbmInstallLatest').disabled=true;
+  await readLabCard();
+  setText('lbmInstalled',labCard||(labCardKnown?'not on the card':'not readable now'));
+  try{
+    const r=await fetch(GHP+'lab-versions.txt',{cache:'no-store'});
+    if(!r.ok)throw 0;
+    labManifest=(await r.text()).split('\n').map(x=>x.trim()).filter(x=>/^\d+\.\d+\.\d+$/.test(x));
+  }catch(e){labManifest=[];}
+  const some=labManifest.length>0,last=labManifest[0]||'',idle=!!statusData&&!statusData.busy,sel=$('lbmVersionSelect');
+  setText('lbmLatest',last||'-');
+  sel.innerHTML='';
+  labManifest.forEach(v=>{const o=document.createElement('option');o.value=v;
+    o.textContent=v+(v===labCard?' (on the card)':'');sel.appendChild(o);});
+  if(labManifest.includes(labCard))sel.value=labCard;
+  show('lbmVerLabel',some);show('lbmInstallSelected',some);
+  sel.disabled=$('lbmInstallSelected').disabled=!idle;
+  $('lbmInstallLatest').disabled=!idle||!some||last===labCard;
+  $('lbmMsg').textContent=!idle?'Copying is blocked while the printer is printing.'
+    :!some?'Could not get the list of versions from GitHub.'+(labCard?' The version already on the card keeps working.':'')
+    :last===labCard?'Resin lab on the printer is up to date.'
+    :labCard?(cmpVer(last,labCard)>0?'A newer Resin lab is available.':'The version on the card is newer than the published one.')
+    :!labCardKnown?'The card could not be read. Open this page again in a moment.'
+    :'Not installed. Install it to test resins from the Resin window.';
+};
+const labInstall=async ver=>{
+  if(!ver)return;
+  if(labCard&&cmpVer(ver,labCard)<0&&
+     !await uiConfirm('Install the older Resin lab '+ver+'?\nThe printer currently has '+labCard+'.'))return;
+  const res=await libToCard('lab','Resin lab',ver,true);
+  if(!res)return;
+  if(res.copied)msg('Resin lab '+ver+' is on the printer now'+(labUi?' - reload the page to use it.':'.'),false,false,true);
+  labRefresh();
+};
+$('lbmInstallLatest').addEventListener('click',()=>labInstall(labManifest[0]));
+$('lbmInstallSelected').addEventListener('click',()=>labInstall($('lbmVersionSelect').value));
 const installFirmware=async v=>{
   if(v&&updInstalledVer&&cmpVer(v,updInstalledVer)===0){msg('Version '+v+' is already installed.',true);return;}
   let warn='Install '+(v||'the latest firmware')+'? The printer reboots when done.';
@@ -7700,7 +7877,9 @@ refreshSlicerCard();
    bh.addEventListener('click',home);
    bh.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();home();}});
  }}
-openView(location.hash==='#settings'?'config':(location.hash==='#connect'?'connect':'home'));refreshStatus().catch(()=>{}).then(restoreDashPreview);loadConfig();loadResinProfiles();checkPublishedVersion();setInterval(tickLocalStatus,1000);setInterval(()=>{refreshStatus();retryPendingPrintCommand();},2000);
+/*#include parts/lab.js*/
+try{setLabCard(localStorage.getItem('tmLabVer'));}catch(e){}
+openView({'#settings':'config','#connect':'connect','#lab':'lab'}[location.hash]||'home');refreshStatus().catch(()=>{}).then(restoreDashPreview);loadConfig();loadResinProfiles();checkPublishedVersion();setInterval(tickLocalStatus,1000);setInterval(()=>{refreshStatus();retryPendingPrintCommand();},2000);
 // 1-35: the pre-reload page left a note that the firmware changed under us.
 try{const fwUpd=sessionStorage.getItem('tmFwUpd');if(fwUpd){sessionStorage.removeItem('tmFwUpd');msg('Firmware updated - now running '+fwUpd+'.',false,false,false,4000);}}catch(err){}
 </script>

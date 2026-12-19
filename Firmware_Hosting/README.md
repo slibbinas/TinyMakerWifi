@@ -89,6 +89,9 @@ far more often and installing it reboots nothing:
   `slicer-core-X.Y.Z.js.gz`, `slicer-wasm-worker-X.Y.Z.js.gz`, `sla-web-X.Y.Z.js.gz`
   and `sla-web-X.Y.Z.wasm.gz` (~3.6 MB in total).
 
+TinyMakerLab, the resin test wizard, has the same ladder: `lab-version.txt`,
+`lab-versions.txt` and `lib/lab-X.Y.Z.*`, all written by `scripts/build_lab.py`.
+
 The `.gz` copies must be published by us, not produced in the browser: browser
 compression is not byte-reproducible, so no checksum would ever match (learned
 with three.js on 08-12). The sums in `slicer-X.Y.Z.sha256` are the sums of the

@@ -212,6 +212,7 @@ falls back to the plain canvas renderer (3D) or to no slicer at all.
 | `/api/lib/slicer` | GET | which slicer version the card holds, read off the filenames: `{"version":"3.6.2","files":5}`. Needs no internet; 409 while printing |
 | `/api/lib/slicer/check` | POST | `ver=X.Y.Z` - the printer fetches `lib/slicer-X.Y.Z.sha256` and its signature `lib/slicer-X.Y.Z.sha256.sig` from gh-pages, verifies **our signature** over the list (since 1.0.6), keeps the sums in RAM and answers with the file list and which of them are already on the card. Idle-only. 502 `manifest is not signed` / `manifest signature did not verify` when the signature is missing or wrong |
 | `/api/lib/slicer` | POST | multipart upload of ONE file the check above authorised. The filename must be in the RAM list and the bytes must match its sum, or the file is deleted again |
+| `/api/lib/lab`, `/api/lib/lab/check` | GET, POST | the same three calls for TinyMakerLab, the resin test wizard: one file, `lab-X.Y.Z.js.gz`, listed in `lib/lab-X.Y.Z.sha256`. Its signature has its own prefix, so a slicer list never passes for a lab list. Not affected by `slicer_on` |
 
 **The manifest is signed, like the firmware update.** What it authorises is code
 the dashboard later executes on its own origin, and the copy happens
@@ -239,6 +240,23 @@ The two **reads** - `GET /lib/<name>` and `GET /api/lib/slicer` - are open like
 any other GET: they only hand back a file the printer wrote itself, after its
 checksum matched. They are still idle-only, because the card belongs to the
 print.
+
+## TinyMakerLab records
+
+The resin test wizard (`web/lab/`) runs in the browser; the printer only keeps its
+answers and photos in `/tmlab` on the SD card, so any device can open them. The
+firmware does not read them. Names are `[a-z0-9-]{1,48}` plus `.json` (64 KB at
+most) or `.jpg` (900 KB at most); anything else is refused.
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/lab/files` | GET | `{"files":[{"name":"r-x1.json","bytes":812}]}` - the `.json` files, up to 64 |
+| `/api/lab/file?name=` | GET | one file, as stored |
+| `/api/lab/file` | POST | multipart, the filename is the name. Written beside the old copy and swapped in only when whole |
+| `/api/lab/delete` | POST | `name=` - delete one file; `deleted:false` when it was not there |
+
+All four are idle-only (409 while printing). The writes need Web control on and the
+dashboard's own `X-TinyMaker` header.
 
 ## Integrations
 
