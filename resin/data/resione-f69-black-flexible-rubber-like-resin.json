@@ -8,10 +8,9 @@
  "wash": "ipa",
  "bottle": "bottles/resione-f69-flexible.png",
  "ds": {
-  "mono_normal": "5-7.5",
+  "mono_normal": "3.25-4.9",
   "mono_bottom": "40-80",
-  "density": "1.079",
-  "guess": true
+  "density": "1.079"
  },
  "slug": "resione-f69-black-flexible-rubber-like-resin"
 }

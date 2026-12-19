@@ -36,17 +36,22 @@
    "hidden": false
   },
   {
+   "slug": "resione-f69-black-flexible-rubber-like-resin",
+   "sritis": "testing",
+   "hidden": false
+  },
+  {
+   "slug": "resione-g217-clear-non-yellowing-tough-abs-like-resin",
+   "sritis": "testing",
+   "hidden": false
+  },
+  {
    "slug": "resione-abs-high-stiffness-tough-resin",
    "sritis": "queued",
    "hidden": false
   },
   {
    "slug": "resione-anti-impact-durable-nylon-like-resin",
-   "sritis": "queued",
-   "hidden": false
-  },
-  {
-   "slug": "resione-f69-black-flexible-rubber-like-resin",
    "sritis": "queued",
    "hidden": false
   },

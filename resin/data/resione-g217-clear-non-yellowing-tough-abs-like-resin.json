@@ -1,0 +1,17 @@
+{
+ "maker": "Resione",
+ "name": "G217 Clear Non-yellowing Tough ABS Like Resin",
+ "logo": "logos/resione.png",
+ "color": "clear",
+ "buy": "https://tinymakerwifi.com/r/resione-g217",
+ "type": "tough",
+ "wash": "ipa",
+ "bottle": "bottles/resione-g217-clear.png",
+ "ds": {
+  "mono_normal": "2.2-3.3",
+  "mono_bottom": "25-45",
+  "density": "1.116"
+ },
+ "note": "",
+ "slug": "resione-g217-clear-non-yellowing-tough-abs-like-resin"
+}
