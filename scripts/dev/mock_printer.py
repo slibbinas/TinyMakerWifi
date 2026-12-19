@@ -10,7 +10,8 @@ src/Network.ino (409 while printing, 403 without X-TinyMaker, the same field lim
 
 gh-pages is web/lab/out first, then C:/PIO-build/ghp-wt (the slicer module lives there).
 GET /mock/log lists every write; POST /mock/set {"lowResin":true,...} bends the state:
-lowResin, dryRun, webControl, sdReady, stop (end the print as "stopped").
+lowResin, dryRun, webControl, sdReady, stop (end the print as "stopped"),
+slow (seconds every resin profile request takes, as over a weak WiFi).
 """
 import argparse
 import gzip
@@ -61,7 +62,7 @@ class Card:
         if self.file.exists():
             self.p = json.loads(self.file.read_text("utf-8"))
         self.job = None
-        self.mock = {"lowResin": False, "dryRun": False, "webControl": True, "sdReady": True}
+        self.mock = {"lowResin": False, "dryRun": False, "webControl": True, "sdReady": True, "slow": 0}
         self.log, self.rev, self.t0, self.lock = [], 1, time.time(), threading.RLock()
 
     def save(self):
@@ -129,12 +130,18 @@ class H(BaseHTTPRequestHandler):
     def fail(self, code, why):
         self.send({"ok": False, "error": why}, code)
 
+    def lag(self):
+        if self.path.startswith("/api/resin-profile"):
+            time.sleep(self.card.mock["slow"])
+
     def do_GET(self):
+        self.lag()
         with self.card.lock:
             self.get()
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.lag()
         with self.card.lock:
             self.post(body)
 
@@ -230,7 +237,7 @@ class H(BaseHTTPRequestHandler):
                 return self.fail(404, "model not found")
             if c.mock["lowResin"] and "force" not in form:
                 return self.send({"ok": True, "warning": "low_resin", "vatRemainingMl": 2.0})
-            c.job = {"name": form["name"], "total": n, "at": time.time(), "dry": c.mock["dryRun"]}
+            c.job = {"name": form["name"], "total": n, "at": time.time(), "dry": c.mock["dryRun"], "config": dict(c.p["config"])}
             return self.send({"ok": True, "queued": True})
         if p in ("/upload", "/api/files/local"):
             name = re.sub(r"[^A-Za-z0-9_-]", "", re.sub(r"\.(zip|sl1)$", "", files["file"][0]))

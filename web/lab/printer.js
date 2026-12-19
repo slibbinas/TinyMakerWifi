@@ -24,9 +24,15 @@ async function setProfile(o){
  if(now.selected!==TEST)await B.api('/api/resin-profile/select',{method:'POST',body:form({name:TEST})},15000);
  await refresh();return true}
 let restoring=false,restoreAt=0;
+/* From the first profile request until the print has started (or failed) the profile is
+   ours: the two-second tick must not give the old one back in the middle of it. */
+let starting=false;
+async function claim(){if(starting)return false;starting=true;for(let i=0;restoring&&i<150;i++)await pause(100);return true}
+/* Last look before the start: whatever happened meanwhile, never print with another time. */
+async function ours(){if((await B.api('/api/resin-profile')).selected!==TEST)throw new Error(L('The resin profile on the printer changed meanwhile. Nothing was started, try again.','Dervos profilis printeryje tuo metu pasikeitė. Niekas nepaleista, bandyk dar kartą.'))}
 /* Give the user's resin back. Safe to call any time; does nothing while printing. */
 async function restoreProfile(){
- if(restoring||!SET.prev||guard()||Date.now()<restoreAt)return;restoring=true;
+ if(restoring||starting||!SET.prev||guard()||Date.now()<restoreAt)return;restoring=true;
  try{const p=await B.api('/api/resin-profile');
   if(p.selected===TEST&&SET.prev!==TEST)await B.api('/api/resin-profile/select',{method:'POST',body:form({name:SET.prev})},15000);
   SET.prev='';mark(SET);schedule();await refresh()}
@@ -43,29 +49,32 @@ async function startPrint(){
  if(dry&&await ask(L('Dry run is on','Įjungtas bandymas be šviesos'),L('The printer will only move, nothing will cure. There will be nothing to judge.','Printeris tik judės, niekas nesukietės. Vertinti nebus ko.'),[[L('Start anyway','Vis tiek pradėti'),1],[L('Cancel','Atšaukti'),0]])!==1)return;
  if(s.askRefill&&!dry&&await ask(L('Is the vat full?','Ar vonelė pilna?'),L('The printer counts how much resin is left.','Printeris skaičiuoja, kiek dervos liko.'),[[L('Yes, filled full','Taip, pripildyta'),1],[L('No','Ne'),0]])===1)await B.api('/api/vat/refilled',{method:'POST'}).catch(()=>{});
  work(L('Preparing the printer...','Ruošiamas printeris...'));
+ if(!await claim())return;
  try{
   if(!await setProfile(o)){done();return}
   S.cur={t:S.t,base:S.base,model:T[S.step].model||S.step,a:S.step==='mini'?{fig:S.fig}:{},ph:[],note:'',at:Date.now()};
   S.run={model,at:Date.now(),lp:(s.lastPrint&&s.lastPrint.at)||0,seen:false,dry,ended:''};S.scr='run';mark(S);await flush();
   const url=f=>'/api/print/start?name='+encodeURIComponent(model)+(f?'&force=1':'');
-  let r=null;try{r=await B.api(url(0),{method:'POST'},15000)}catch(e){if(!await started(model))throw e}
+  let r=null;await ours();try{r=await B.api(url(0),{method:'POST'},15000)}catch(e){if(!await started(model))throw e}
   if(r&&r.warning==='low_resin'){done();
    if(await ask(L('Little resin left','Mažai dervos'),L('By the printer\'s count there is ','Printerio skaičiavimu, vonelėje liko ')+dot(r.vatRemainingMl)+' ml.',[[L('Start anyway','Vis tiek pradėti'),1],[L('Cancel','Atšaukti'),0]])!==1)throw new Error('');
-   try{await B.api(url(1),{method:'POST'},15000)}catch(e){if(!await started(model))throw e}}
+   await ours();try{await B.api(url(1),{method:'POST'},15000)}catch(e){if(!await started(model))throw e}}
   S.run.at=Date.now();done();B.refreshStatus();go('run')}
- catch(e){done();S.run=null;S.cur=null;S.scr='print';draw();restoreAt=0;restoreProfile();if(e.message)note(e.message)}}
+ catch(e){done();S.run=null;S.cur=null;S.scr='print';draw();starting=false;restoreAt=0;restoreProfile();if(e.message)note(e.message)}
+ finally{starting=false}}
 /* The answer got lost on the way: did the print start all the same? */
 async function started(model){for(let i=0;i<4;i++){await pause(1500);await B.refreshStatus().catch(()=>{});const s=B.status();if(s&&s.busy&&s.model===model)return true}return false}
 
 async function startStrip(){
- const g=guard();if(g)return note(g);work(L('Preparing the printer...','Ruošiamas printeris...'));
+ const g=guard();if(g)return note(g);work(L('Preparing the printer...','Ruošiamas printeris...'));if(!await claim())return;
  try{if(!await setProfile({t:S.center,base:S.base,bl:S.bl,lh:S.lh})){done();return}
   S.cur={t:S.center,base:S.base,model:'strip',a:{},ph:[],note:'',at:Date.now()};S.run=null;done();go('run')}
- catch(e){done();note(e.message);restoreAt=0;restoreProfile()}}
+ catch(e){done();note(e.message);starting=false;restoreAt=0;restoreProfile()}
+ finally{starting=false}}
 
 /* Every two seconds: where is the running test? */
 function tick(){
- const s=B.status();if(!s)return;
+ const s=B.status();if(!s||starting)return;
  const r=Object.values(RECS).find(x=>x.run&&!x.run.ended);
  if(r){const u=r.run;
   if(s.busy){if(s.model===u.model&&!u.seen){u.seen=true;mark(r)}}

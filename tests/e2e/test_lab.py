@@ -284,6 +284,24 @@ def test_nieko_nepaleidzia_be_patvirtinimo(lab, printer):
     assert len(starts()) == 1
 
 
+def test_letas_printeris_spausdina_testo_laiku(lab, printer):
+    """Slow WiFi: preparing takes longer than the two-second tick, which must not give the old profile back."""
+    lab.new('Slow', 'std', False)
+    lab.strips()
+    lab.page.wait_for_timeout(3000)
+    assert printer.card.p['selected'] == 'fast'
+    printer.card.mock['slow'] = 1.5
+    printer.card.layer = 1
+    lab.start('time')
+    lab.print_()
+    lab.see('Printing: Exact time')
+    assert printer.card.job['config']['regularExposure'] == 11.9 and printer.card.p['selected'] == 'tinymakerlab'
+    printer.card.end('finished')
+    lab.see('Judge: Exact time')
+    lab.page.wait_for_timeout(5000)
+    assert printer.card.p['selected'] == 'fast'
+
+
 def test_neissaugoti_nustatymai(lab, printer):
     """Tuned numbers that are not in the profile would be lost by switching: ask first."""
     printer.card.p['config']['regularExposure'] = 9.5
