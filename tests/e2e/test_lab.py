@@ -89,10 +89,12 @@ class Lab:
         """Every answer is on the card."""
         self.page.evaluate('labUi.test.flush()')
 
-    def new(self, name='Test resin', kind='clear', ww=True):
+    def new(self, name='Test resin', kind='std', ww=True, clear=False):
         self.go('fresh')
         self.page.locator('#labHost #nm').fill(name)
         self.page.locator('#labHost [data-type=%s]' % kind).click()
+        if clear:
+            self.page.locator('#labHost #cl').check()
         if ww:
             self.page.locator('#labHost #ww').check()
         self.go('begin')
@@ -134,7 +136,7 @@ def photo(path, size=(2400, 1800)):
 def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     """Empty table -> strips -> four cubes -> Town -> type tests -> figure -> verdict -> profile and ZIP."""
     assert lab.page.locator('#labHost table').count() == 0          # a new user starts empty
-    lab.new()
+    lab.new(clear=True)
     lab.strips()
     for t, inside, bottom in ((11.9, 'clog', 'flat'), (9.8, 'clog', 'flat'), (7.7, 'part', 'flat'), (5.6, 'open', 'bow')):
         if t == 11.9:
@@ -158,7 +160,7 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     lab.answer(stick='yes', thin='ok', win='open')
     lab.go('eval')
     lab.page.locator('#labHost [data-adv="0"]').click()
-    for test, kv, wait in (('fine', dict(crack='none'), 0), ('bend', dict(mm='1.0', deg='90'), 1), ('plates', dict(m='5'), 0)):
+    for test, kv, wait in (('fine', dict(crack='none'), 0), ('det', dict(gap='0.3', beam='0.7'), 0), ('bend', dict(mm='1.0', deg='90'), 1), ('plates', dict(m='5'), 0)):
         lab.start(test)
         lab.print_()
         if wait:
@@ -207,7 +209,8 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     z = zipfile.ZipFile(d.value.path())
     assert z.testzip() is None
     j = json.loads(z.read('tests.json'))
-    assert [t['test'] for t in j['tests']] == ['strip'] + ['time'] * 4 + ['town', 'fine', 'bend', 'plates', 'tall', 'mini']
+    assert [t['test'] for t in j['tests']] == ['strip'] + ['time'] * 4 + ['town', 'fine', 'det', 'bend', 'plates', 'tall', 'mini']
+    assert (j['type'], j['clear'], j['water_washable']) == ('std', True, True)
     assert j['result'] == 7.7 and j['decision'] == 'yes' and j['tests'][3]['note'] == 'corners <b>fine</b>'
     ph = [n for n in z.namelist() if n.startswith('photos/')]
     assert len(ph) == 2 and max(Image.open(io.BytesIO(z.read(ph[0]))).size) == 1600
@@ -493,10 +496,11 @@ def test_nepasirasytas_modulis_neveikia(lab, printer, tmp_path, empty):
 def test_visi_ekranai_telefone(browser, printer):
     """Every screen draws on a phone without sideways scrolling, without long dashes."""
     x = Lab(browser, printer, (390, 844))
-    for kind in ('std', 'tough', 'clear', 'flex'):
+    for kind in ('std', 'tough', 'flex'):
         x.page.locator('#labHost [data-go=fresh]').click()
         x.page.locator('#labHost #nm').fill('D-' + kind)
         x.page.locator('#labHost [data-type=%s]' % kind).click()
+        x.page.locator('#labHost #cl').check()
         x.go('begin')
         x.go('home')
     bad = x.page.evaluate("""async () => {const {RECS}=labUi.test.state(),h=document.querySelector('#labHost').shadowRoot,bad=[];
@@ -561,7 +565,8 @@ def test_derva_is_eiles_ir_bibliotekos(lab, printer):
     lab.go('home')
     pick(lab, 'G217')
     s = lab.page.evaluate('labUi.test.state().S')
-    assert (s['name'], s['type'], s['buy']) == ('<b>G217</b>', 'clear', '')
+    assert (s['name'], s['type'], s['clear'], s['buy']) == ('<b>G217</b>', 'tough', True, '')
+    assert s['sel']['clip'] and s['sel']['plates']                   # tough and clear: the tests of both
     lab.go('home')
     assert lab.page.locator('#labHost [data-resin]').count() == 2
     pick(lab, 'Library Resin')
@@ -749,3 +754,21 @@ def test_du_irasai_atidaro_pradeta(lab, printer):
     lab.page.evaluate("openView('home')")
     lab.page.evaluate("labGo({profile:'mine'})")
     lab.page.wait_for_function("labUi.test.state().S?.id==='zz-second'", timeout=5000)
+
+
+def test_senas_skaidrus_irasas(lab, printer):
+    """Clear was a type before 0.1.4: such a record keeps its answers and its chosen tests."""
+    lab.new('Old clear', 'std', False, True)
+    lab.strips()
+    lab.go('home')
+    lab.settled()
+    f, = (printer.card.root / 'tmlab').glob('r-*.json')
+    r = json.loads(f.read_text('utf-8'))
+    r.update(type='clear', rev=r['rev'] + 1, sel={**r['sel'], 'det': False})
+    del r['clear']
+    f.write_text(json.dumps(r), 'utf-8')
+    lab.open()
+    lab.page.locator('#labHost [data-resin]').click()
+    s = lab.page.evaluate('labUi.test.state().S')
+    assert (s['type'], s['clear'], s['sel']['det'], s['sel']['plates'], s['res']['strip']['st']) == ('std', True, False, True, 'done')
+    assert 'Standard, clear.' in lab.text()

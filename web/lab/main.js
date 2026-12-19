@@ -24,7 +24,7 @@ function wire(){
  root.addEventListener('input',e=>{const k=e.target.dataset.num;if(k){S.cur.a[k]=e.target.value.replace(/\D/g,'').slice(0,3);$('#evb').disabled=!full();save()}});
  root.addEventListener('change',e=>{const t=e.target;
   if(t.id==='nt'&&S&&S.cur){S.cur.note=t.value;save()}
-  if(t.id==='ww'){S.ww=t.checked;readForm();preset();save();draw()}
+  if(t.id==='ww'||t.id==='cl'){S[t.id==='cl'?'clear':'ww']=t.checked;readForm();preset();save();draw()}
   if(t.id==='cm'){const key=modelKey();if(t.value)SET.models[key]=t.value;else delete SET.models[key];mark(SET);schedule();draw()}
   if(t.dataset.sel){S.sel[t.dataset.sel]=t.checked;save();draw()}});
  $('#dlg').addEventListener('cancel',e=>{e.preventDefault();if(!$('#dlg').dataset.work)close()})}

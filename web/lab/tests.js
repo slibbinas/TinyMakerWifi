@@ -8,7 +8,6 @@ const UNKNOWN='duration not known yet';
 const TYPES={
  std:{n:'Standard',d:'M70, 14K',s:'What matters most: fine detail',on:['fine','det','bend','mini']},
  tough:{n:'Tough',d:'tough, ABS-like, nylon-like',s:'What matters most: it must not snap when bent',on:['det','bend','clip','mini']},
- clear:{n:'Clear',d:'transparent resins',s:'Light goes deeper, may turn yellow',on:['bend','plates','mini']},
  flex:{n:'Rubber',d:'flexible, F69',s:'What matters most: it must spring back',on:['bend','pull','walls']}};
 const T={
  strip:{n:'Strips',et:1,must:1,img:'strip',q:'From how many seconds does the resin cure at all?',time:'about 1 min',how:['Take the plate off and pour resin in','The printer lights 8 strips by itself, no model needed','Rinse the film with the strips and count the holes: strip no. 3 has 3 holes']},
@@ -47,10 +46,12 @@ function suggest(){const ok=S.figs.filter(f=>f.a.ok==='yes').map(f=>f.a.fig),fin
  if(ok.includes('bokstas'))return{k:'apolonas',w:'The Tower already worked, the hardest one is next.'};
  if(fine==='off'||S.figs.some(f=>f.a.fig==='bokstas'&&f.a.ok==='no'))return{k:'kolona',w:fine==='off'?'The beams of the fine cube broke, so start with the easiest one.':'The Tower failed, try an easier one.'};
  return{k:'bokstas',w:'It is printed with every resin, so the results can be compared.'}}
-const fits=id=>{if(T[id].must)return true;if(id==='mini')return S.type!=='flex';return{fine:S.type!=='flex',det:true,walls:S.type==='flex',bend:true,clip:S.type==='tough',pull:S.type==='flex',plates:S.type==='clear',tall:S.lh===.05}[id]};
+const fits=id=>{if(T[id].must)return true;if(id==='mini')return S.type!=='flex';return{fine:S.type!=='flex',det:true,walls:S.type==='flex',bend:true,clip:S.type==='tough',pull:S.type==='flex',plates:S.clear,tall:S.lh===.05}[id]};
 /* A resin picked from the printer already has a time: its strips are optional. */
 const must=id=>!!T[id].must&&!(id==='strip'&&S.known);
-const preset=()=>{S.sel={};ORD.forEach(id=>S.sel[id]=must(id)||TYPES[S.type].on.includes(id)||(id==='fine'&&S.ww&&S.type!=='flex')||(id==='tall'&&S.type==='clear'))};
+const preset=()=>{S.sel={};ORD.forEach(id=>S.sel[id]=must(id)||TYPES[S.type].on.includes(id)||(id==='fine'&&S.ww&&S.type!=='flex')||(['plates','tall'].includes(id)&&S.clear))};
+/* The type with what comes on top of it, in words. */
+const kindTx=r=>TYPES[r.type].n+(r.clear?', clear':'')+(r.ww?', water-washable':'');
 /* The 0.10 mm profile of a resin tested at 0.05 mm: worked out, until Town has been printed
    with it. S.tall = the time tried or suggested after a try; a new 0.05 mm time clears it. */
 const tall=()=>{const t=S.tall||r1(clamp(S.found*RULES.tall,RULES.limits.time)),r=S.res.tall;
