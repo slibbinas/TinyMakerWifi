@@ -1,7 +1,23 @@
 {
   "_doc": "Where each resin's Buy link actually goes. The printer never sees this: profiles carry https://tinymakerwifi.com/r/<slug> (the firmware accepts a link only from our own domain), and the worker resolves it here. Value is the shop URL, or {\"url\": \"...\", \"geo\": {\"US\": \"...\"}} when the same resin is bought in different places depending on the buyer. Changing a partner is an edit here - no firmware release, no reinstalled profile. A slug missing from this file simply shows no link.",
-  "anycubic-ww": "https://www.awin1.com/cread.php?awinmid=69360&awinaffid=3097071&clickref=dashboard&ued=https%3A%2F%2Fstore.anycubic.com%2Fproducts%2Fwater-wash-resin",
-  "anycubic-ww-005": "https://www.awin1.com/cread.php?awinmid=69360&awinaffid=3097071&clickref=dashboard&ued=https%3A%2F%2Fstore.anycubic.com%2Fproducts%2Fwater-wash-resin",
+  "anycubic-ww": {
+    "url": "https://eu.anycubic3d.com/products/water-wash-resin?ref=tinymakerwifi",
+    "geo": {
+      "US": "https://us.anycubic3d.com/products/water-wash-resin",
+      "GB": "https://uk.anycubic3d.com/products/water-wash-resin",
+      "CA": "https://ca.anycubic.com/products/water-wash-resin-2-0",
+      "AU": "https://www.anycubic.au/products/water-wash-resin"
+    }
+  },
+  "anycubic-ww-005": {
+    "url": "https://eu.anycubic3d.com/products/water-wash-resin?ref=tinymakerwifi",
+    "geo": {
+      "US": "https://us.anycubic3d.com/products/water-wash-resin",
+      "GB": "https://uk.anycubic3d.com/products/water-wash-resin",
+      "CA": "https://ca.anycubic.com/products/water-wash-resin-2-0",
+      "AU": "https://www.anycubic.au/products/water-wash-resin"
+    }
+  },
   "sunlu-tough": "https://store.sunlu.com/products/sunlu-high-toughness-and-high-temperature-uv-resin-1000g?sca_ref=12349708.pfGn2RPKtG&utm_source=sunluaffiliate&utm_medium=sunluaffiliate",
   "sunlu-tough-010": "https://store.sunlu.com/products/sunlu-high-toughness-and-high-temperature-uv-resin-1000g?sca_ref=12349708.pfGn2RPKtG&utm_source=sunluaffiliate&utm_medium=sunluaffiliate",
   "sunlu-tough-white": "https://store.sunlu.com/products/sunlu-high-toughness-and-high-temperature-uv-resin-1000g?sca_ref=12349708.pfGn2RPKtG&utm_source=sunluaffiliate&utm_medium=sunluaffiliate",
@@ -17,6 +33,22 @@
   "sunlu-abs-like": "https://store.sunlu.com/products/moq-6bottles-abs-like-resin-1000g?sca_ref=12349708.pfGn2RPKtG&utm_source=sunluaffiliate&utm_medium=sunluaffiliate",
   "sunlu-nylon": "https://store.sunlu.com/products/sunlu-pa-like-abs-like-plant-based-3d-printer-rapid-resin-405nm-lcd-uv-curing-resin-standard-photopolymer-resin-for-lcd-3d-printing?sca_ref=12349708.pfGn2RPKtG&utm_source=sunluaffiliate&utm_medium=sunluaffiliate",
   "sunlu-standard-plus": "https://store.sunlu.com/products/over-6-bottles-bundle-sunlu-standard-plus-resin-1000g?sca_ref=12349708.pfGn2RPKtG&utm_source=sunluaffiliate&utm_medium=sunluaffiliate",
-  "anycubic-ww-clear": "https://www.awin1.com/cread.php?awinmid=69360&awinaffid=3097071&clickref=dashboard&ued=https%3A%2F%2Fstore.anycubic.com%2Fproducts%2Fwater-wash-resin",
-  "anycubic-ww-clear-005": "https://www.awin1.com/cread.php?awinmid=69360&awinaffid=3097071&clickref=dashboard&ued=https%3A%2F%2Fstore.anycubic.com%2Fproducts%2Fwater-wash-resin"
+  "anycubic-ww-clear": {
+    "url": "https://eu.anycubic3d.com/products/water-wash-resin?ref=tinymakerwifi",
+    "geo": {
+      "US": "https://us.anycubic3d.com/products/water-wash-resin",
+      "GB": "https://uk.anycubic3d.com/products/water-wash-resin",
+      "CA": "https://ca.anycubic.com/products/water-wash-resin-2-0",
+      "AU": "https://www.anycubic.au/products/water-wash-resin"
+    }
+  },
+  "anycubic-ww-clear-005": {
+    "url": "https://eu.anycubic3d.com/products/water-wash-resin?ref=tinymakerwifi",
+    "geo": {
+      "US": "https://us.anycubic3d.com/products/water-wash-resin",
+      "GB": "https://uk.anycubic3d.com/products/water-wash-resin",
+      "CA": "https://ca.anycubic.com/products/water-wash-resin-2-0",
+      "AU": "https://www.anycubic.au/products/water-wash-resin"
+    }
+  }
 }
