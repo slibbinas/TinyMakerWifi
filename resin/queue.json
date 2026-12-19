@@ -1,0 +1,115 @@
+{
+ "v": 1,
+ "resins": [
+  {
+   "slug": "resione-g217-clear-non-yellowing-tough-abs-like-resin",
+   "name": "Resione G217",
+   "type": "tough",
+   "color": "clear",
+   "wash": "ipa",
+   "buy": "https://tinymakerwifi.com/r/resione-g217",
+   "state": "testing",
+   "by": "admin",
+   "bottle": "bottles/resione-g217-clear.png"
+  },
+  {
+   "slug": "resione-f69-black-flexible-rubber-like-resin",
+   "name": "Resione F69",
+   "type": "flex",
+   "color": "black",
+   "wash": "ipa",
+   "buy": "https://tinymakerwifi.com/r/resione-f69",
+   "state": "testing",
+   "by": "admin",
+   "bottle": "bottles/resione-f69-flexible.png"
+  },
+  {
+   "slug": "resione-ww123-water-washable-resin",
+   "name": "Resione WW123",
+   "type": "standard",
+   "color": "crystal purple",
+   "wash": "water",
+   "buy": "https://tinymakerwifi.com/r/resione-ww123",
+   "state": "queued",
+   "by": "admin",
+   "bottle": "bottles/resione-ww123-crystal-purple-2.png"
+  },
+  {
+   "slug": "resione-abs-high-stiffness-tough-resin",
+   "name": "Resione ABS+",
+   "type": "abs",
+   "color": "black",
+   "wash": "ipa",
+   "buy": "https://tinymakerwifi.com/r/resione-abs-plus",
+   "state": "queued",
+   "by": "admin",
+   "bottle": "bottles/resione-abs-plus.png"
+  },
+  {
+   "slug": "resione-anti-impact-durable-nylon-like-resin",
+   "name": "Resione Nylon-like",
+   "type": "tough",
+   "color": "white-grey",
+   "wash": "ipa",
+   "buy": "https://tinymakerwifi.com/r/resione-anti-impact",
+   "state": "queued",
+   "by": "admin",
+   "bottle": "bottles/resione-anti-impact-nylon-like.png"
+  },
+  {
+   "slug": "resione-th-tgm-durable-miniature-resin",
+   "name": "Resione TH-TGM",
+   "type": "tough",
+   "color": "matte grey",
+   "wash": "ipa",
+   "buy": "https://tinymakerwifi.com/r/resione-th-tgm",
+   "state": "queued",
+   "by": "admin",
+   "bottle": "bottles/resione-th-tgm-durable-miniature.png"
+  },
+  {
+   "slug": "sunlu-14k-standard",
+   "name": "Sunlu 14K Standard",
+   "type": "standard",
+   "color": "Maple",
+   "wash": "ipa",
+   "buy": "https://tinymakerwifi.com/r/sunlu-14k",
+   "state": "queued",
+   "by": "admin",
+   "bottle": "bottles/sunlu-14k-standard.png"
+  },
+  {
+   "slug": "sunlu-abs-like",
+   "name": "Sunlu ABS-Like",
+   "type": "abs",
+   "color": "dark grey",
+   "wash": "alc95",
+   "buy": "https://tinymakerwifi.com/r/sunlu-abs-like",
+   "state": "queued",
+   "by": "admin",
+   "bottle": "bottles/sunlu-abs-like.png"
+  },
+  {
+   "slug": "sunlu-nylon-like",
+   "name": "Sunlu Nylon-Like",
+   "type": "tough",
+   "color": "grey",
+   "wash": "alc95",
+   "buy": "https://tinymakerwifi.com/r/sunlu-nylon",
+   "state": "queued",
+   "by": "admin",
+   "bottle": "bottles/sunlu-nylon-like.png"
+  },
+  {
+   "slug": "sunlu-standard-plus",
+   "name": "Sunlu Standard Plus",
+   "type": "standard",
+   "color": "dark grey",
+   "wash": "ipa",
+   "buy": "https://tinymakerwifi.com/r/sunlu-standard-plus",
+   "state": "queued",
+   "by": "admin",
+   "bottle": "bottles/sunlu-standard-plus.png"
+  }
+ ]
+}
