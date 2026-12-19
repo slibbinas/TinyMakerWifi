@@ -61,7 +61,7 @@ def row(p, name):
 
 def test_kolbute_tik_prie_savo_dervu(window):
     p = window()
-    assert row(p, 'Resione M70 High Precision').locator('.rbLab').get_attribute('title') == 'Test this resin with TinyMakerLab'
+    assert row(p, 'Resione M70 High Precision').locator('.rbLab').get_attribute('title') == 'Test this resin with Resin lab'
     assert row(p, 'TinyMakerLab').locator('.rbLab').count() == 0
     assert p.locator('#resinModalList .rbLab').count() == 2              # none at the built-in one either
     assert p.get_by_text('Waiting for a test').count() == 0             # nothing published: no section, no error
@@ -158,13 +158,13 @@ def test_naujesne_ir_senesne_versija(window):
     assert on_card(window.card) == ['lab-0.1.0.js.gz']                  # nothing installs itself
     update(p)
     assert p.locator('#lbmDot').is_visible() and p.locator('#cfgBtnDot').is_visible()
-    assert p.locator('#lbmMsg').inner_text() == 'A newer TinyMakerLab is available.'
+    assert p.locator('#lbmMsg').inner_text() == 'A newer Resin lab is available.'
     p.locator('#lbmInstallLatest').click()
     p.locator('#lbmMsg', has_text='is up to date').wait_for()
     assert not p.locator('#lbmDot').is_visible()
     p.locator('#lbmVersionSelect').select_option('0.1.0')
     p.locator('#lbmInstallSelected').click()
-    p.get_by_text('Install the older TinyMakerLab 0.1.0?').wait_for()
+    p.get_by_text('Install the older Resin lab 0.1.0?').wait_for()
     p.locator('#confirmModal button', has_text='OK').click()
     p.locator('#lbmMsg', has_text='A newer').wait_for()
     assert on_card(window.card) == ['lab-0.1.0.js.gz']

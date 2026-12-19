@@ -242,7 +242,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   <button id='connectViewButton' type='button' class='hidden' title='TinyMaker Connect is in preview - under active development'>Connect<span class='navTag'>preview</span></button>
   <button id='configViewButton' type='button'>Settings<span id='cfgBtnDot' class='updDot hidden'></span></button>
   <button id='statsViewButton' type='button'>Statistics</button>
-  <button id='labViewButton' type='button' class='hidden' title='TinyMakerLab - a resin test is under way'>Lab</button>
+  <button id='labViewButton' type='button' class='hidden' title='Resin lab - a resin test is under way'>Lab</button>
 </div>
 
 <div id='statusMsg' class='hint'></div>
@@ -555,7 +555,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
       <button id='resinMissingSave' class='button secondary' type='button' style='width:auto;padding:8px 14px;font-size:13px'>Write the current settings into it</button>
     </div>
     <div id='resinModalList'></div>
-    <div id='resinAnotherRow' class='hint hidden'><a href='#' id='resinAnother' title='Test a resin that is not listed, with TinyMakerLab'>+ Another resin</a></div>
+    <div id='resinAnotherRow' class='hint hidden'><a href='#' id='resinAnother' title='Test a resin that is not listed, with Resin lab'>+ Another resin</a></div>
     <div class='modalBtns' style='margin-top:14px'>
       <button id='resinModalClose' class='button secondary' type='button'>Close</button>
     </div>
@@ -619,7 +619,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   <div class='hint'>A profile is a <b>starting point</b>. This printer's colour screen
     absorbs UV, so manufacturer tables read far too short here - run the exposure
     test with your resin, then save the result.</div>
-  <div id='labLink' class='hint hidden'><a href='#' data-lab>TinyMakerLab</a><span class='navTag'>experimental</span>
+  <div id='labLink' class='hint hidden'><a href='#' data-lab>Resin lab</a><span class='navTag'>experimental</span>
     - a wizard that takes a resin from the first strip test to a finished profile.</div>
   <div class='actions'>
     <button id='resinSaveButton' type='button'>Save</button>
@@ -980,7 +980,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   <!-- The resin test wizard, installed the same way. Until it is on the card nothing
        of it shows in the Resin window. -->
   <section id='labUpdateView' class='card'>
-  <h2>TinyMakerLab module<span id='lbmDot' class='updDot hidden'></span></h2>
+  <h2>Resin lab module<span id='lbmDot' class='updDot hidden'></span></h2>
   <div class='grid'>
     <div><div class='label'>On the printer</div><div class='value' id='lbmInstalled'>-</div></div>
     <div><div class='label'>Latest</div><div class='value' id='lbmLatest'>-</div></div>
@@ -2144,7 +2144,7 @@ const labFlask=(run,where)=>{
   const b=document.createElement('button');
   b.type='button';b.className='rbIcon rbLab'+(run&&run.on?' on':'');
   b.title=run&&run.on?'Continue the test: '+labStep(run)+' done':
-    run&&run.done===run.total?'Open the test result':'Test this resin with TinyMakerLab';
+    run&&run.done===run.total?'Open the test result':'Test this resin with Resin lab';
   b.setAttribute('aria-label',b.title);
   b.innerHTML="<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M9 3h6M10 3v6L4.6 18.2A1.9 1.9 0 0 0 6.3 21h11.4a1.9 1.9 0 0 0 1.7-2.8L14 9V3'/><path d='M7.5 15h9'/></svg>";
   b.addEventListener('click',()=>labGo(where));
@@ -7779,18 +7779,18 @@ const labRefresh=async()=>{
   $('lbmInstallLatest').disabled=!idle||!some||last===labCard;
   $('lbmMsg').textContent=!idle?'Copying is blocked while the printer is printing.'
     :!some?'Could not get the list of versions from GitHub.'+(labCard?' The version already on the card keeps working.':'')
-    :last===labCard?'TinyMakerLab on the printer is up to date.'
-    :labCard?(cmpVer(last,labCard)>0?'A newer TinyMakerLab is available.':'The version on the card is newer than the published one.')
+    :last===labCard?'Resin lab on the printer is up to date.'
+    :labCard?(cmpVer(last,labCard)>0?'A newer Resin lab is available.':'The version on the card is newer than the published one.')
     :!labCardKnown?'The card could not be read. Open this page again in a moment.'
     :'Not installed. Install it to test resins from the Resin window.';
 };
 const labInstall=async ver=>{
   if(!ver)return;
   if(labCard&&cmpVer(ver,labCard)<0&&
-     !await uiConfirm('Install the older TinyMakerLab '+ver+'?\nThe printer currently has '+labCard+'.'))return;
-  const res=await libToCard('lab','TinyMakerLab',ver,true);
+     !await uiConfirm('Install the older Resin lab '+ver+'?\nThe printer currently has '+labCard+'.'))return;
+  const res=await libToCard('lab','Resin lab',ver,true);
   if(!res)return;
-  if(res.copied)msg('TinyMakerLab '+ver+' is on the printer now'+(labUi?' - reload the page to use it.':'.'),false,false,true);
+  if(res.copied)msg('Resin lab '+ver+' is on the printer now'+(labUi?' - reload the page to use it.':'.'),false,false,true);
   labRefresh();
 };
 $('lbmInstallLatest').addEventListener('click',()=>labInstall(labManifest[0]));
