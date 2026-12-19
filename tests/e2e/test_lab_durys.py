@@ -79,6 +79,14 @@ def test_nuotrauka_tik_is_savo_aplanko(window):
     assert row(p, 'Sunlu 14K Standard').locator('.rbBottle').count() == 0
 
 
+def test_baigtas_testas_atidaro_rezultata(window):
+    p = window(QUEUE, [dict(RUNS[0], done=6, on=False), None])          # a broken entry is skipped
+    m70 = row(p, 'Resione M70 High Precision')
+    assert m70.locator('.rbLab').get_attribute('title') == 'Open the test result'
+    assert m70.locator('.rbLab.on').count() == 0 and 'testing' not in m70.inner_text()
+    assert not p.locator('#labViewButton').is_visible()
+
+
 def test_eile_be_jau_turimu(window):
     p = window(QUEUE + [dict(slug='no-name'), None])     # a broken entry must not break the window
     assert 'TinyMakerWiFi has it' in row(p, 'Resione WW123').inner_text()
