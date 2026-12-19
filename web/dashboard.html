@@ -554,6 +554,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
       <button id='resinMissingSave' class='button secondary' type='button' style='width:auto;padding:8px 14px;font-size:13px'>Write the current settings into it</button>
     </div>
     <div id='resinModalList'></div>
+    <div class='hint'>New resin? <a href='#' data-lab>Test it with TinyMakerLab</a><span class='navTag'>experimental</span></div>
     <div class='modalBtns' style='margin-top:14px'>
       <button id='resinModalClose' class='button secondary' type='button'>Close</button>
     </div>
@@ -575,6 +576,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     </div>
   </div>
 </div>
+<!--#include parts/lab-view.html-->
 <section id='configView' class='hidden'>
   <nav class='cfgNav' id='cfgNav'>
     <a href='#' data-pane='print' class='on'>Print</a>
@@ -616,6 +618,8 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   <div class='hint'>A profile is a <b>starting point</b>. This printer's colour screen
     absorbs UV, so manufacturer tables read far too short here - run the exposure
     test with your resin, then save the result.</div>
+  <div class='hint'><a href='#' data-lab>TinyMakerLab</a><span class='navTag'>experimental</span>
+    - a wizard that takes a resin from the first strip test to a finished profile.</div>
   <div class='actions'>
     <button id='resinSaveButton' type='button'>Save</button>
     <button id='resinSaveAsButton' class='button secondary' type='button'>Save as&hellip;</button>
@@ -2646,6 +2650,7 @@ const openView=view=>{
   show('connectView',view==='connect');
   show('configView',view==='config');
   show('statsView',view==='stats');
+  show('labView',view==='lab');
   $('homeViewButton').classList.toggle('active',view==='home'||view==='model');
   $('connectViewButton').classList.toggle('active',view==='connect');
   $('configViewButton').classList.toggle('active',view==='config');
@@ -2674,6 +2679,7 @@ const openView=view=>{
   if(view==='connect')loadConnectApp().then(()=>loadConfig()).then(()=>loadConnectTab()).then(()=>tidyConnectHosted()).catch(e=>msg(e.message,true));
   if(view==='config'){loadConfig();loadBootAnims();}
   if(view==='stats'){renderAbout();loadCommunityStats();}
+  if(view==='lab')labOpen();
 };
 
 /* Kol pirmas atsakymas is printerio neatejo, pultas nezino NIEKO: nei ar printeris
@@ -7505,7 +7511,7 @@ var slicerLibBusy=false;
    kortele zmogui yra VIENAS darbas („idedu sliceri i printeri"), tad tarpiniu
    pranesimu nera, tik viena juostele ir viena pabaiga (snackbaru taisykle). */
 window.slicerCacheToSD=async(ver,loud)=>{
-  if(!ver||slmBusy)return null;
+  if(!ver||slmBusy||slicerLibBusy)return null;   // printeris laiko tik vieno modulio sumas (lab.js kopijuoja tuo paciu keliu)
   /* Fail-closed: kol statuso dar nezinom arba spausdinama - nesiunciam. 3,6 MB
      kunas vidury spaudinio uzblokuotu loop'a, o tai ta pati klaida, kuri buvo
      pagauta su three.js (auditas 08-12). */
@@ -7700,7 +7706,8 @@ refreshSlicerCard();
    bh.addEventListener('click',home);
    bh.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();home();}});
  }}
-openView(location.hash==='#settings'?'config':(location.hash==='#connect'?'connect':'home'));refreshStatus().catch(()=>{}).then(restoreDashPreview);loadConfig();loadResinProfiles();checkPublishedVersion();setInterval(tickLocalStatus,1000);setInterval(()=>{refreshStatus();retryPendingPrintCommand();},2000);
+/*#include parts/lab.js*/
+openView({'#settings':'config','#connect':'connect','#lab':'lab'}[location.hash]||'home');refreshStatus().catch(()=>{}).then(restoreDashPreview);loadConfig();loadResinProfiles();checkPublishedVersion();setInterval(tickLocalStatus,1000);setInterval(()=>{refreshStatus();retryPendingPrintCommand();},2000);
 // 1-35: the pre-reload page left a note that the firmware changed under us.
 try{const fwUpd=sessionStorage.getItem('tmFwUpd');if(fwUpd){sessionStorage.removeItem('tmFwUpd');msg('Firmware updated - now running '+fwUpd+'.',false,false,false,4000);}}catch(err){}
 </script>

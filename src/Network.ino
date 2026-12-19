@@ -1209,7 +1209,7 @@ bool sdMoveToTrash(const String &name, bool &full) {
 bool printerOwnedRootEntry(const String &name) {
   if (name.startsWith(".tm_")) return true;
   static const char *const owned[] = {
-    "resin", "lib", "bootanim", "links.json", "tinymaker-resume.txt", "tinymaker-backup.json"
+    "resin", "lib", "tmlab", "bootanim", "links.json", "tinymaker-resume.txt", "tinymaker-backup.json"
   };
   for (const char *o : owned) if (name.equalsIgnoreCase(o)) return true;
   return false;
@@ -4567,17 +4567,23 @@ struct SlicerSum { char name[48]; uint8_t sha[32]; bool onCard; };
 static SlicerSum slicerSums[SLICER_MAX_FILES];
 static uint8_t   slicerSumCount = 0;
 static String    slicerSumVer;       // which version the sums in RAM belong to
+// TinyMakerLab (1.3) travels the same signed road as the slicer, so it shares
+// these handlers: /api/lib/lab* is the lab, /api/lib/slicer* the slicer. One
+// list at a time sits in RAM; checking the other module simply replaces it.
+static bool      slicerSumLab = false;   // the sums in RAM are the lab's
+static bool libReqIsLab() { return server.uri().startsWith("/api/lib/lab"); }
+static bool libNameIsLab(const String &n) { return n.startsWith("lab-"); }
 static uint32_t  slicerSumAt = 0;    // kada tos sumos parsiustos (kesui)
 // A failed check is remembered too, like otaCheckLatest does: the dashboard
 // runs this path on its own, and each failed try blocks the loop for seconds.
-static String    slicerFailVer;      // version whose last check failed
+static String    slicerFailVer;      // version whose last check failed ("lab:" in front = the lab's)
 static String    slicerFailMsg;      // and the error it got
 static uint32_t  slicerFailAt = 0;
 
 // Only the shapes we publish. Anything else never becomes a path.
 static bool slicerNameOk(const String &n) {
   if (n.length() < 8 || n.length() > 46) return false;
-  if (!(n.startsWith("slicer-") || n.startsWith("sla-web-"))) return false;
+  if (!(n.startsWith("slicer-") || n.startsWith("sla-web-") || libNameIsLab(n))) return false;
   if (!n.endsWith(".gz")) return false;
   for (size_t i = 0; i < n.length(); i++) {
     char c = n[i];
@@ -4617,8 +4623,9 @@ static bool slicerHexByte(const String &s, size_t at, uint8_t &out) {
   return true;
 }
 
-// Every slicer file on the card that the new manifest does not name. Without
-// this the card would collect another 3.6 MB per released version.
+// Every file of THIS module on the card that the new manifest does not name.
+// Without this the card would collect another 3.6 MB per released version. The
+// other module's files are not in the list either - they must stay.
 static void slicerPruneOld() {
   File dir = SD.open("/lib");
   if (!dir) return;
@@ -4637,7 +4644,7 @@ static void slicerPruneOld() {
     bool isDir = e.isDirectory();
     e.close();
     String name(nm);
-    if (isDir || !slicerNameOk(name)) continue;
+    if (isDir || !slicerNameOk(name) || libNameIsLab(name) != slicerSumLab) continue;
     if (slicerSumIndex(name) < 0) doomed[n++] = name;
   }
   dir.close();
@@ -4659,6 +4666,8 @@ void handleApiLibSlicerStatus() {
   if (!dir) { sendApiOk("\"version\":\"\",\"files\":0"); return; }
   String ver = "";
   uint8_t files = 0;
+  const bool lab = libReqIsLab();
+  const uint8_t setFiles = lab ? 1 : SLICER_SET_FILES;   // the lab is one file
   while (true) {
     File e = dir.openNextFile();
     if (!e) break;
@@ -4668,7 +4677,14 @@ void handleApiLibSlicerStatus() {
     bool isDir = e.isDirectory();
     e.close();
     String name(nm);
-    if (isDir || !(name.startsWith("slicer-") || name.startsWith("sla-web-"))) continue;
+    if (isDir) continue;
+    if (lab) {                         // lab-X.Y.Z.js.gz
+      if (!libNameIsLab(name) || !name.endsWith(".js.gz") || !slicerNameOk(name)) continue;
+      files++;
+      ver = name.substring(4, name.length() - 6);
+      continue;
+    }
+    if (!(name.startsWith("slicer-") || name.startsWith("sla-web-"))) continue;
     files++;
     // The wasm carries the version the whole set is pinned to; the loaders are
     // named after it, so one file is enough to name the set.
@@ -4681,9 +4697,9 @@ void handleApiLibSlicerStatus() {
   // leave the wasm on the card and nothing else, and the dashboard would then
   // say "3.1.1 on the printer" for a slicer that cannot start without internet
   // (auditas 08-22). The published set is five files; fewer means not installed.
-  if (files < SLICER_SET_FILES) ver = "";
+  if (files < setFiles) ver = "";
   sendApiOk("\"version\":\"" + ver + "\",\"files\":" + String(files) +
-            ",\"complete\":" + String(files >= SLICER_SET_FILES ? "true" : "false"));
+            ",\"complete\":" + String(files >= setFiles ? "true" : "false"));
 }
 
 // Atsakymas pultui: ka rinkinys turi ir ko kortelej dar nera. Bendras kesuotam
@@ -4756,7 +4772,8 @@ static int slicerFetchSmall(const String &url, String &out, uint32_t maxLen) {
 // builds the same message. CRs are dropped before hashing on both sides, so a
 // list stored with CRLF somewhere on the way still verifies; the list is parsed
 // line by line, so CRs carry no meaning in it.
-static bool slicerListSigOk(const String &ver, String body, String sig) {
+// The lab's list carries its own prefix: a slicer list can never pass for one.
+static bool slicerListSigOk(const String &ver, String body, String sig, bool lab) {
   body.replace("\r", "");
   sig.trim();
   unsigned char h[32];
@@ -4764,7 +4781,7 @@ static bool slicerListSigOk(const String &ver, String body, String sig) {
   char hex[65];
   for (int i = 0; i < 32; i++) sprintf(hex + i * 2, "%02x", h[i]);
   hex[64] = 0;
-  return sigOkAnyKey("tinymaker-slicer-sig-v1\n" + ver + "\n" + String(hex), sig);
+  return sigOkAnyKey(String(lab ? "tinymaker-lab-sig-v1\n" : "tinymaker-slicer-sig-v1\n") + ver + "\n" + String(hex), sig);
 }
 
 // POST /api/lib/slicer/check  (ver=X.Y.Z)
@@ -4774,7 +4791,8 @@ static bool slicerListSigOk(const String &ver, String body, String sig) {
 void handleApiLibSlicerCheck() {
   if (rejectIfWebControlOff()) return;
   if (rejectIfBusy()) return;                 // TLS handshake blocks the loop
-  if (!slicerModuleOn) { sendApiError(409, "slicer module is off"); return; }
+  const bool lab = libReqIsLab();
+  if (!lab && !slicerModuleOn) { sendApiError(409, "slicer module is off"); return; }
   if (!sdCardReady()) { sendApiError(503, "sd card unavailable"); return; }
   if (WiFi.status() != WL_CONNECTED) { sendApiError(503, "no internet"); return; }
   String ver = server.arg("ver");
@@ -4785,12 +4803,13 @@ void handleApiLibSlicerCheck() {
   // o si kelia paleidzia AUTOMATIKA, ne zmogus, tad kartojimosi tikimybe
   // didesne nei OTA (auditas 08-22). otaCheckLatest kesuoja del lygiai tos
   // pacios priezasties - ir sekme, ir nesekme.
-  if (slicerSumCount && slicerSumVer == ver && slicerSumAt &&
+  const String failKey = (lab ? "lab:" : "") + ver;
+  if (slicerSumCount && slicerSumLab == lab && slicerSumVer == ver && slicerSumAt &&
       millis() - slicerSumAt < 60000UL) {
     slicerAnswerFiles(ver);
     return;
   }
-  if (slicerFailAt && slicerFailVer == ver && millis() - slicerFailAt < 60000UL) {
+  if (slicerFailAt && slicerFailVer == failKey && millis() - slicerFailAt < 60000UL) {
     sendApiError(502, slicerFailMsg.c_str());
     return;
   }
@@ -4805,7 +4824,7 @@ void handleApiLibSlicerCheck() {
   // list or forged files no longer match the signature. The URLs are built here,
   // never taken from the answer.
   String url = OTA_VERSION_URL;
-  url = url.substring(0, url.lastIndexOf('/') + 1) + "lib/slicer-" + ver + ".sha256";
+  url = url.substring(0, url.lastIndexOf('/') + 1) + (lab ? "lib/lab-" : "lib/slicer-") + ver + ".sha256";
   String body, sig;
   const char *err = nullptr;
   int code = slicerFetchSmall(url, body, SLICER_MANIFEST_MAX);
@@ -4820,10 +4839,10 @@ void handleApiLibSlicerCheck() {
     if (code < 0) err = "manifest signature unreachable";
     else if (code == 404) err = "manifest is not signed";
     else if (code != 200 || !sig.length()) err = "bad manifest signature";
-    else if (!slicerListSigOk(ver, body, sig)) err = "manifest signature did not verify - refusing these files";
+    else if (!slicerListSigOk(ver, body, sig, lab)) err = "manifest signature did not verify - refusing these files";
   }
   if (err) {
-    slicerFailVer = ver;
+    slicerFailVer = failKey;
     slicerFailMsg = err;
     slicerFailAt = millis();
     sendApiError(502, err);
@@ -4833,6 +4852,7 @@ void handleApiLibSlicerCheck() {
 
   slicerSumCount = 0;
   slicerSumVer = "";
+  slicerSumLab = lab;
   int at = 0;
   while (at < (int)body.length() && slicerSumCount < SLICER_MAX_FILES) {
     int nl = body.indexOf('\n', at);
@@ -4842,7 +4862,7 @@ void handleApiLibSlicerCheck() {
     if (line.length() < 67) continue;
     String name = line.substring(64);
     name.trim();
-    if (!slicerNameOk(name)) continue;
+    if (!slicerNameOk(name) || libNameIsLab(name) != lab) continue;
     SlicerSum &e = slicerSums[slicerSumCount];
     bool ok = true;
     for (int i = 0; i < 32 && ok; i++) ok = slicerHexByte(line, i * 2, e.sha[i]);
@@ -4853,7 +4873,7 @@ void handleApiLibSlicerCheck() {
     slicerSumCount++;
   }
   if (!slicerSumCount) {
-    slicerFailVer = ver;
+    slicerFailVer = failKey;
     slicerFailMsg = "manifest empty";
     slicerFailAt = millis();
     sendApiError(502, "manifest empty");
@@ -4885,7 +4905,11 @@ void handleApiLibSlicerUploadData() {
   if (up.status == UPLOAD_FILE_START) {
     // Same gate as the three.js path: without it any LAN device could drop a JS
     // module that the dashboard then imports on its own origin (audit 08-12).
-    slicerUpBad = printerBusy() || !sdCardReady() || !slicerModuleOn ||
+    // The list in RAM must be the module's that this address names, or the sums
+    // of one module would open the other's door (the slicer can be switched off).
+    const bool lab = libReqIsLab();
+    slicerUpBad = printerBusy() || !sdCardReady() || (!lab && !slicerModuleOn) ||
+                  lab != slicerSumLab ||
                   !webDashboardRuntimeEnabled() || !requestFromOwnUi();
     slicerUpLen = 0;
     slicerUpSeen = true;
@@ -4956,7 +4980,7 @@ void handleApiLibSlicerUploadDone() {
             "\",\"complete\":" + String(all ? "true" : "false"));
 }
 
-// GET /lib/<name> - the slicer module out of the card. Stored gzipped, served
+// GET /lib/<name> - the slicer (or lab) module out of the card. Stored gzipped, served
 // under the plain name because the module asks for its satellites by relative
 // name (new URL('./', import.meta.url)). A missing file answers 404 and the
 // dashboard quietly falls back to gh-pages, exactly as it does today.
@@ -4983,6 +5007,151 @@ void handleLibSlicerFile() {
     if ((int)client.write(buf, n) != n || !client.connected()) break;
   }
   f.close();
+}
+
+// ---- TinyMakerLab data (1.3) ----------------------------------------------
+// The resin test wizard runs in the browser; the printer only keeps its answers
+// and photos, so they outlive the browser and any device can open them. A dumb
+// file store on purpose: one folder, two file types, nothing here knows what a
+// resin test is - the wizard can change without a reflash.
+//   GET  /api/lab/files            {"files":[{"name":"x.json","bytes":N}]} (.json only)
+//   GET  /api/lab/file?name=x.jpg  the file
+//   POST /api/lab/file             multipart, the filename is the name; replaces
+//   POST /api/lab/delete?name=x    delete one
+// All idle-only: the card belongs to the print.
+#define LAB_DIR      "/tmlab"
+#define LAB_TMP      "/tmlab/up.tmp"    // not a name labNameOk() lets in
+#define LAB_JSON_MAX 65536u
+#define LAB_JPG_MAX  900000u
+#define LAB_LIST_MAX 64
+
+// [a-z0-9-]{1,48} + .json / .jpg - anything else never becomes a path.
+static bool labNameOk(const String &n) {
+  int ext = n.endsWith(".json") ? 5 : (n.endsWith(".jpg") ? 4 : 0);
+  int stem = (int)n.length() - ext;
+  if (!ext || stem < 1 || stem > 48) return false;
+  for (int i = 0; i < stem; i++) {
+    char c = n[i];
+    if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false;
+  }
+  return true;
+}
+
+void handleApiLabFiles() {
+  if (rejectIfBusy()) return;
+  if (!sdCardReady()) { sendApiError(503, "sd card unavailable"); return; }
+  String out = "\"files\":[";
+  out.reserve(LAB_LIST_MAX * 80);
+  File dir = SD.open(LAB_DIR);
+  // A browser drops its copy of a record the list no longer names, so a card
+  // that could not be read must never look like an empty one.
+  bool failed = !dir && SD.exists(LAB_DIR);
+  uint8_t n = 0;
+  while (dir && n < LAB_LIST_MAX) {
+    File e = dir.openNextFile();
+    if (!e) break;
+    char nm[101];
+    nm[0] = 0;
+    e.getName(nm, sizeof(nm));
+    bool isDir = e.isDirectory();
+    uint32_t sz = e.size();
+    e.close();
+    String name(nm);
+    if (isDir || !name.endsWith(".json") || !labNameOk(name)) continue;
+    if (n++) out += ",";
+    out += "{\"name\":\"" + name + "\",\"bytes\":" + String(sz) + "}";
+  }
+  if (dir) { failed = dir.getError(); dir.close(); }
+  if (failed) { sendApiError(503, "sd card read failed"); return; }
+  out += "]";
+  sendApiOk(out);
+}
+
+void handleApiLabFile() {
+  if (rejectIfBusy()) return;
+  String name = server.arg("name");
+  if (!labNameOk(name)) { sendApiError(400, "bad name"); return; }
+  if (!sdCardReady()) { sendApiError(503, "sd card unavailable"); return; }
+  File f = SD.open((String(LAB_DIR) + "/" + name).c_str());
+  if (!f) { sendApiError(404, "not found"); return; }
+  // The bytes came from a browser: never let another one guess a type for them.
+  server.sendHeader("X-Content-Type-Options", "nosniff");
+  server.sendHeader("Cache-Control", "no-store");
+  server.setContentLength(f.size());
+  server.send(200, name.endsWith(".jpg") ? "image/jpeg" : "application/json", "");
+  uint8_t buf[512];
+  int n;
+  WiFiClient client = server.client();
+  while ((n = f.read(buf, sizeof(buf))) > 0) {
+    if ((int)client.write(buf, n) != n || !client.connected()) break;
+  }
+  f.close();
+}
+
+static File     labUp;
+static bool     labUpBad = false, labUpSeen = false;
+static uint32_t labUpLen = 0, labUpMax = 0;
+static String   labUpName;
+void handleApiLabUploadData() {
+  HTTPUpload &up = server.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    labUpSeen = true;
+    labUpLen = 0;
+    labUpName = up.filename;
+    labUpMax = labUpName.endsWith(".jpg") ? LAB_JPG_MAX : LAB_JSON_MAX;
+    labUpBad = printerBusy() || !labNameOk(labUpName) || !webDashboardRuntimeEnabled() ||
+               !requestFromOwnUi() || !sdCardReady();
+    if (labUpBad) return;
+    if (!SD.exists(LAB_DIR)) SD.mkdir(LAB_DIR);
+    // Written beside the old copy, which stays until this one is whole: the
+    // answers of a week must survive a browser closed mid-upload.
+    SD.remove(LAB_TMP);
+    labUp = SD.open(LAB_TMP, FILE_WRITE);
+    if (!labUp || labUp.size() != 0) labUpBad = true;
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    if (labUpBad || !labUp) return;
+    labUpLen += up.currentSize;
+    if (labUpLen > labUpMax) { labUpBad = true; return; }
+    if (labUp.write(up.buf, up.currentSize) != up.currentSize) labUpBad = true;
+  } else if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
+    bool opened = (bool)labUp;
+    if (labUp && !labUp.close()) labUpBad = true;   // the size and the last block are written here
+    const bool aborted = up.status == UPLOAD_FILE_ABORTED;
+    if (opened && (labUpBad || !labUpLen || aborted)) {
+      labUpBad = true;
+      SD.remove(LAB_TMP);
+      opened = false;
+    }
+    // After an abort WebServer never calls the Done handler, so the flags would
+    // wait for the next, unrelated request.
+    if (aborted) { labUpSeen = false; labUpBad = false; }
+    if (!opened) return;
+    String path = String(LAB_DIR) + "/" + labUpName;
+    SD.remove(path.c_str());                    // SdFat rename refuses an existing name
+    if (!SD.rename(LAB_TMP, path.c_str())) labUpBad = true;
+  }
+}
+
+void handleApiLabUploadDone() {
+  // Own gates: a POST without a file never reaches the callback above.
+  bool bad = labUpBad, seen = labUpSeen;
+  uint32_t len = labUpLen;
+  labUpBad = false; labUpSeen = false;
+  if (rejectIfWebControlOff()) return;
+  if (rejectIfBusy()) return;
+  if (!seen) { sendApiError(400, "no file in request"); return; }
+  if (bad) { sendApiError(400, "could not store the file - bad name, too big, or the card is full"); return; }
+  sendApiOk("\"bytes\":" + String(len));
+}
+
+void handleApiLabDelete() {
+  if (rejectIfWebControlOff()) return;
+  if (rejectIfBusy()) return;
+  String name = server.arg("name");
+  if (!labNameOk(name)) { sendApiError(400, "bad name"); return; }
+  if (!sdCardReady()) { sendApiError(503, "sd card unavailable"); return; }
+  bool gone = SD.remove((String(LAB_DIR) + "/" + name).c_str());
+  sendApiOk(String("\"deleted\":") + (gone ? "true" : "false"));
 }
 
 // GET /api/boot-anim/file?name=<slug> - stream an installed TMB1 animation for
@@ -5930,6 +6099,14 @@ void network_setup() {
   server.on("/api/lib/slicer", HTTP_GET, handleApiLibSlicerStatus);
   server.on("/api/lib/slicer/check", HTTP_POST, handleApiLibSlicerCheck);
   server.on("/api/lib/slicer", HTTP_POST, handleApiLibSlicerUploadDone, handleApiLibSlicerUploadData);
+  // TinyMakerLab: the module through the same handlers, its data beside it.
+  server.on("/api/lib/lab", HTTP_GET, handleApiLibSlicerStatus);
+  server.on("/api/lib/lab/check", HTTP_POST, handleApiLibSlicerCheck);
+  server.on("/api/lib/lab", HTTP_POST, handleApiLibSlicerUploadDone, handleApiLibSlicerUploadData);
+  server.on("/api/lab/files", HTTP_GET, handleApiLabFiles);
+  server.on("/api/lab/file", HTTP_GET, handleApiLabFile);
+  server.on("/api/lab/file", HTTP_POST, handleApiLabUploadDone, handleApiLabUploadData);
+  server.on("/api/lab/delete", HTTP_POST, handleApiLabDelete);
   server.on("/api/boot-anim/select", HTTP_POST, handleApiBootAnimSelect);
   server.on("/api/boot-anim/delete", HTTP_POST, handleApiBootAnimDelete);
   server.on("/api/boot-anim/preview", HTTP_POST, handleApiBootAnimPreview);

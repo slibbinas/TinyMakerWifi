@@ -8,6 +8,7 @@ Pultas testuojamas automatiškai stende: tikras pultas, demo netikras printeris 
 | `test_navigacija` | Meniu, logotipas, nustatymų skiltys, klaviatūra, Statistics, About |
 | `test_pradzia` | Būsenos laukeliai, dervos langas, Set VAT full, Dry run, „Getting started“, pagalbos langai |
 | `test_sd` | SD sąrašas, modelio peržiūra, eilutės veiksmai, suskleidimas, trynimas, įkėlimas |
+| `test_lab` | TinyMakerLab: visa eiga iki ZIP, kitas įrenginys, uždarytas langas, atsisakymai paleisti, laiko taisyklės, parašo patikra. Savas netikras printeris (`scripts/dev/mock_printer.py`); pjaustymo testams reikia modelių failų, CI jie praleidžiami |
 | `test_spausdinimas` | Start, Pause, Resume, Stop, sausas spaudinys, užraktai spausdinant, tęsimas po elektros dingimo |
 | `test_nustatymai` | Print reikšmės ir ribos, dervos profiliai (Save, Save as, Rename, Discard), vonelės svoris, Reset, Network ir Notifications jungikliai, įkrovos animacija, atsarginė kopija ir atkūrimas, Update |
 | `test_telefonas` | Telefono dydžio langas: slicerio langas ir visų vaizdų plotis |

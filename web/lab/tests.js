@@ -1,0 +1,65 @@
+/* ---------- TEXTS AND TESTS ----------
+   Records keep only the codes (o[0] of every answer), never the words. */
+const ORD=['strip','time','town','fine','det','walls','bend','clip','pull','plates','mini'];
+const G=()=>S.type==='flex';
+const mmo=a=>a.map(v=>[v,v,'']);
+const REST=['Wash and dry it','Cure for 5 min','Let it rest for a day'];
+const UNKNOWN='duration not known yet';
+const TYPES={
+ std:{n:'Standard',d:'M70, 14K',s:'What matters most: fine detail',on:['fine','det','bend','mini']},
+ tough:{n:'Tough',d:'tough, ABS-like, nylon-like',s:'What matters most: it must not snap when bent',on:['det','bend','clip','mini']},
+ clear:{n:'Clear',d:'transparent resins',s:'Light goes deeper, may turn yellow',on:['bend','plates','mini']},
+ flex:{n:'Rubber',d:'flexible, F69',s:'What matters most: it must spring back',on:['bend','pull','walls']}};
+const T={
+ strip:{n:'Strips',et:1,must:1,img:'strip',q:'From how many seconds does the resin cure at all?',time:'about 1 min',how:['Take the plate off and pour resin in','The printer lights 8 strips by itself, no model needed','Rinse the film with the strips and count the holes: strip no. 3 has 3 holes']},
+ time:{n:'Exact time',et:1,must:1,img:'cube',model:'cube',q:'What is the shortest time with the cube still flat?',time:'2 h each, usually 3-4 cubes'},
+ town:{n:'AmeraLabs Town',et:1,must:1,img:'town',model:'town',q:'Do thin parts survive at this time?',time:'about 1 h 50 min'},
+ fine:{n:'Fine cube',et:2,img:'fine',q:'Does the resin survive washing and drying?',time:'about 1 h 50 min',how:['Look at it right after taking it off','Wash it the same way as the big cube, and look again','Look once more when it is dry'],
+  f:[{k:'crack',t:'When did you first see a crack or a broken beam?',o:[['none','Intact','never'],['off','Right off the plate',''],['wash','After washing',''],['dry','After drying','']]}],
+  out:a=>({none:'Good for very thin parts too',off:'Not for parts this thin',wash:'The time is right, washing is the problem: wash shorter',dry:'The time is right, drying is the problem'})[a.crack],
+  later:()=>S.ww?[7]:null,laterN:'Fine cube: has it cracked'},
+ det:{n:'Detail plate',et:2,raw:1,img:'det',q:'How narrow a slot stays open, and how thin a beam still flexes?',time:UNKNOWN,how:['Wash it and hold it against a lamp: which slots are open','Cure for 5 min','Bend each hook about 1 mm with a finger and let go'],
+  f:[{k:'gap',t:'Narrowest open slot, mm',o:mmo(['0.2','0.3','0.4','0.5','0.6']).concat([['no','None','']])},{k:'beam',t:'Thinnest beam that flexes without breaking, mm',hide:G,o:mmo(['0.5','0.7','0.9','1.1','1.3']).concat([['no','None','']])}],
+  out:a=>'Slots '+(a.gap==='no'?'all filled in':'from '+a.gap+' mm')+(a.beam?', beam '+(a.beam==='no'?'all break':'from '+a.beam+' mm'):'')},
+ walls:{n:'Thin walls',et:2,raw:1,img:'walls',q:'Does a thin soft wall stay straight?',time:UNKNOWN,how:['Look at it right after taking it off','Wash it briefly, rubber swells, and look again','Look once more when it is dry'],
+  f:[{k:'wall',t:'Thinnest wall that stayed straight, mm',o:mmo(['0.4','0.6','0.8','1.0','1.5','2.0']).concat([['no','None','']])}],out:a=>a.wall==='no'?'Walls warp, wash shorter':'Walls from '+a.wall+' mm'},
+ bend:{n:'Bending',et:3,img:'bend',wait:1,q:'What kind of material is it: brittle, flexible or tough?',time:'about 1 h 45 min',how:()=>REST.concat(G()?'Fold each strip by 180° and let go':'Bend each strip along the angle scale next to it'),
+  f:[{k:'mm',t:()=>G()?'Thickest strip that did not crack, mm':'Thickest strip that survived 90°, mm',o:mmo(['0.4','0.5','0.75','1.0','1.5']).concat([['no','None','']])},{k:'deg',t:'At what angle did the 1.5 mm strip break?',o:[['30','Within 30°',''],['60','Within 60°',''],['90','Within 90°',''],['no','Did not break','']],hide:G},{k:'back',t:'Did the strips spring back?',hide:()=>!G(),o:[['yes','Yes',''],['no','They stayed bent','']]}],
+  out:a=>a.mm==='no'?'Even the thinnest strip breaks':G()?'Folds up to '+a.mm+' mm thick, '+(a.back==='yes'?'springs back':'stays bent'):'Survives 90° up to '+a.mm+' mm thick'+(a.deg==='no'?', 1.5 mm did not break':', 1.5 mm broke within '+a.deg+'°')},
+ clip:{n:'Clip',et:3,img:'clip',wait:1,q:'Does the resin survive repeated flexing?',time:UNKNOWN,how:REST.concat('Snap the clip onto the rod and off, 10 times'),
+  f:[{k:'n',t:'How many times without a crack?',num:1,ph:'0 - 10'},{k:'hold',t:'Does it still hold afterwards?',o:[['yes','It holds',''],['no','It does not','']]}],out:a=>('Survived '+a.n+' times, ')+(a.hold==='yes'?'still holds':'no longer holds')},
+ pull:{n:'Stretching',et:3,raw:1,img:'pull',wait:1,q:'Have the time and the curing spoiled the rubber?',time:UNKNOWN,how:REST.concat('Stretch it until the gap between the grooves grows from 10 to 20 mm, and let go'),
+  f:[{k:'r',t:'What happened when you let go?',o:[['ok','Back to 10 mm',''],['long','Stayed longer',''],['torn','It tore','']]}],out:a=>({ok:'Springs back, time and curing are right',long:'Stays stretched: change the curing and repeat',torn:'Tears: change the time or the curing and repeat'})[a.r]},
+ plates:{n:'Clear plates',et:3,raw:1,img:'plates',q:'Does the resin turn yellow when cured?',time:UNKNOWN,how:['Wash all 4 plates','Do not cure the first one, cure the others for 2, 5 and 15 min','Photograph them all on a white background'],
+  f:[{k:'m',t:'The longest cured plate that is not yellow yet?',o:[['0','Only the uncured one',''],['2','2 min',''],['5','5 min',''],['15','15 min','']]}],out:a=>a.m==='0'?'Turns yellow after only 2 min of curing':'Cure up to '+a.m+' min, longer turns it yellow',later:()=>[7,30],laterN:'Plates: has the yellow gone'},
+ mini:{n:'Complex figure',et:4,img:()=>FIG[S.fig||suggest().k].img,q:'Can the resin print a real, complex thing?',time:'4-5 h',how:['Wash and dry it','Look at the thin places and the faces','Photograph it: a good figure becomes the cover of this resin'],
+  f:[{k:'ok',t:'How did it turn out?',o:[['yes','Well','good enough to show'],['part','With flaws','some parts broke or filled in'],['no','It failed','the cube stays on the cover']]}],out:a=>FIG[a.fig].n+': '+({yes:'it worked',part:'with flaws',no:'it failed'})[a.ok]}};
+/* Other people's models: never bundled, only named. A link only where we know it. */
+const FIG={kolona:{n:'Column of people',lv:'Easiest',d:'For dark resins: the shape shows through the gaps',img:'kolona',by:'caomengge, CC BY 4.0'},
+ bokstas:{n:'Tower of Agony',lv:'Medium',d:'Faces, fingers, folds. The one resins are compared on',img:'mini',by:'Naqash Afzal',url:'https://makerworld.com/en/models/3101093'},
+ apolonas:{n:'Apollo and Daphne',lv:'Hardest',d:'Thin leaves. For when the Tower already works',img:'apolonas',by:'Andrew, CC BY 4.0'}};
+const STAGES={1:['Time','required for every resin'],2:['Fine detail','picked by resin type'],3:['Material','picked by resin type'],4:['Finale','the last print and the verdict']};
+const COL={strip:'Strips',time:'Time',town:'Town',fine:'Fine cube',det:'Detail',walls:'Walls',bend:'Bending',clip:'Clip',pull:'Stretching',plates:'Yellowing',mini:'Figure'};
+const TXT={inside:{open:'inside open',part:'inside partly filled',clog:'inside filled'},bottom:{flat:'bottom flat',bow:'bottom bent'},thin:{ok:'thin parts fine',broken:'thin parts break'},win:{open:'windows open',clog:'windows filled'}};
+function suggest(){const ok=S.figs.filter(f=>f.a.ok==='yes').map(f=>f.a.fig),fine=S.res.fine&&S.res.fine.a&&S.res.fine.a.crack;
+ if(ok.includes('bokstas'))return{k:'apolonas',w:'The Tower already worked, the hardest one is next.'};
+ if(fine==='off'||S.figs.some(f=>f.a.fig==='bokstas'&&f.a.ok==='no'))return{k:'kolona',w:fine==='off'?'The beams of the fine cube broke, so start with the easiest one.':'The Tower failed, try an easier one.'};
+ return{k:'bokstas',w:'It is printed with every resin, so the results can be compared.'}}
+const fits=id=>{if(T[id].must)return true;if(id==='mini')return S.type!=='flex';return{fine:S.type!=='flex',det:true,walls:S.type==='flex',bend:true,clip:S.type==='tough',pull:S.type==='flex',plates:S.type==='clear'}[id]};
+const preset=()=>{S.sel={};ORD.forEach(id=>S.sel[id]=!!T[id].must||TYPES[S.type].on.includes(id)||(id==='fine'&&S.ww&&S.type!=='flex'))};
+const route=()=>ORD.filter(id=>fits(id)&&S.sel[id]);
+const st=id=>S.res[id]?S.res[id].st:'todo',next=()=>route().find(id=>st(id)==='todo');
+
+/* ---------- MODELS ----------
+   file: our own STL on gh-pages (lab/models/<file>.stl.gz), card: the name the slicer gets.
+   sup 'no' = flat on the plate, printed as it stands; 'regular' = lifted on supports with
+   a raft. Town and the figures are not ours: the user brings the file. */
+const LIFT={sup:'regular',raft:'3',place:'lift'},FLAT={sup:'no',raft:'0',place:'auto'};
+const MODELS={
+ time:{file:'TM_test_S16',card:'TMLab-cube',...LIFT},fine:{file:'TM_test_Dmax20',card:'TMLab-fine-cube',...LIFT},
+ town:{card:'TMLab-town',size:30,by:'AmeraLabs',url:'https://ameralabs.com/blog/town-calibration-part/',...LIFT},
+ det:{file:'TM_detales',card:'TMLab-detail',...FLAT},walls:{file:'TM_sieneles',card:'TMLab-walls',...FLAT},
+ bend:{file:'TM_lenkimas',card:'TMLab-bending',...FLAT},clip:{file:'TM_spaustukas',card:'TMLab-clip',...FLAT},
+ pull:{file:'TM_tempimas',card:'TMLab-stretch',...FLAT},plates:{file:'TM_ploksteles',card:'TMLab-plates',...FLAT}};
+const modelKey=()=>S.step==='mini'?'mini-'+S.fig:S.step;
+const modelOf=key=>key.startsWith('mini-')?{card:'TMLab-'+{kolona:'column',bokstas:'tower',apolonas:'apollo'}[key.slice(5)],by:FIG[key.slice(5)].by,url:FIG[key.slice(5)].url,...LIFT}:MODELS[key];
