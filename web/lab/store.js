@@ -40,8 +40,9 @@ function tidy(r){const o=NEW(),s={...o};
  if((['eval','printed','run','ended'].includes(s.scr)&&!s.cur)||(s.scr==='advice'&&!s.prints.length)||(s.scr==='print'&&!s.step))s.scr='path';return s}
 
 const setSync=(s,t)=>{sync={s,t:t||''};const e=root&&$('#sync');if(e)e.textContent=syncText()};
-const syncText=()=>({idle:'',ok:'saved on the printer',work:'saving to the printer...',wait:'saved in this browser, goes to the printer when it is free',
- err:'saved in this browser only: '+sync.t})[sync.s]||'';
+/* Said only when the answers are not on the printer: that they are is how it should be. */
+const syncText=()=>({wait:'Saved in this browser only, goes to the printer when it is free.',
+ err:'Saved in this browser only: '+sync.t})[sync.s]||'';
 /* Why the card cannot be used right now; '' = it can. */
 const cardBusy=()=>{const s=B.status();return!s||s.busy?'wait':!s.sdReady?'no SD card':''};
 const save=()=>{if(S)mark(S);schedule()};
