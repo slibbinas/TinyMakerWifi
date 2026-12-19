@@ -700,3 +700,52 @@ def test_paspaudus_kolbute_nespausdina_kitos(lab, printer):
     lab.page.locator('#labHost dialog[open]', has_text='Opening the resin').wait_for()
     lab.page.wait_for_function("labUi.test.state().S?.from==='mine'")
     assert lab.page.locator('#labHost dialog[open]').count() == 0
+
+
+def test_nauja_derva_is_pulto_neuzrakina(lab, printer):
+    """"+ Another resin" in the dashboard: no "Opening the resin..." stays over the page."""
+    lab.page.evaluate("openView('home')")
+    lab.page.evaluate('labGo({fresh:true})')
+    lab.page.wait_for_selector('#labHost #nm')
+    lab.page.wait_for_timeout(500)
+    assert lab.page.locator('#labHost dialog[open]').count() == 0
+    lab.page.locator('#labHost #nm').click(timeout=2000)
+    lab.page.keyboard.type('Typed')
+    assert lab.page.locator('#labHost #nm').input_value() == 'Typed'
+
+
+def test_laukiant_eiles_ankstesne_uzdengta(lab, printer):
+    """A waiting resin needs queue.json from the internet: covered until it is here, and free when it fails."""
+    lab.new('Before', 'std', False)
+    lab.strips()
+    lab.start('time')
+    lab.page.evaluate("openView('home')")
+    held = []
+    lab.page.route('**/resin/queue.json*', lambda r: held.append(r))
+    lab.page.evaluate("labGo({slug:'resione-ww123'})")
+    for _ in range(50):
+        lab.page.wait_for_timeout(100)
+        if held:
+            break
+    lab.page.wait_for_timeout(300)
+    assert held and lab.page.locator('#labHost dialog[open]', has_text='Opening the resin').count() == 1
+    [r.continue_() for r in held]
+    lab.page.wait_for_function("labUi.test.state().S?.slug==='resione-ww123'")
+    assert lab.page.locator('#labHost dialog[open]').count() == 0
+    lab.page.unroute('**/resin/queue.json*')
+    lab.page.route('**/resin/queue.json*', lambda r: r.abort())
+    lab.page.evaluate("labGo({slug:'resione-g217'})")
+    lab.page.locator('#labHost dialog', has_text='could not be read').wait_for()
+    lab.go('close')
+    assert lab.page.locator('#labHost dialog[open]').count() == 0
+
+
+def test_du_irasai_atidaro_pradeta(lab, printer):
+    """Two records of one resin: the begun one opens, as the flask in the dashboard promises."""
+    printer.card.p['profiles']['mine'] = dict(mock_printer.FAST, display='Mine', builtin=False, regularExposure=9)
+    lab.page.evaluate("labGo({profile:'mine'})")
+    lab.page.wait_for_function("labUi.test.state().S?.from==='mine'")
+    lab.page.evaluate("()=>{const{S,RECS}=labUi.test.state(),c=structuredClone(S);c.id='zz-second';c.res.time={st:'done',t:9,a:{},ph:[]};c.scr='path';RECS[c.id]=c}")
+    lab.page.evaluate("openView('home')")
+    lab.page.evaluate("labGo({profile:'mine'})")
+    lab.page.wait_for_function("labUi.test.state().S?.id==='zz-second'", timeout=5000)

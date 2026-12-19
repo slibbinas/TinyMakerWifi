@@ -142,17 +142,18 @@ async function pickResin(){work('Reading the resins...');let l,q,m;
  if(!h)return note('There are no resins to pick. Use New resin.');
  dlg(`<h2>Pick a resin</h2><div class="pick">${h}</div><div class="row">${b('close','Cancel',1)}</div>`)}
 const kindOf=r=>/clear|transparent/i.test(r.color||'')?'clear':r.type==='flex'?'flex':['tough','abs'].includes(r.type)?'tough':'std';
-const begun=k=>{close();const r=Object.values(RECS).find(k);if(r)resume(r);return!!r};
-function useProfile(p){if(begun(r=>r.from===p.name))return;
+/* Of two records of one resin the one begun and not finished, like labFind in the dashboard. */
+const begun=k=>{const l=Object.values(RECS).filter(k),r=l.find(x=>sum(x).on)||l[0];if(r){close();resume(r)}return!!r};
+function useProfile(p){if(begun(r=>r.from===p.name))return;close();
  const t=r1(clamp(+p.regularExposure,RULES.limits.time));S={...NEW(),name:String(p.display||p.name).slice(0,40),lh:+p.layerHeight>.06?.1:.05,base:Math.round(clamp(+p.baseExposure,RULES.limits.base)),bl:Math.round(clamp(+p.baseLayers,RULES.limits.layers)),known:t,start:t,from:p.name,buy:BUY.test(p.buyUrl)?p.buyUrl:'',own:ownOf(p)};preset();save();draw();top()}
-function useQueue(q){if(begun(r=>r.slug===q.slug))return;
+function useQueue(q){if(begun(r=>r.slug===q.slug))return;close();
  S={...NEW(),name:q.name.slice(0,40),type:kindOf(q),ww:q.wash==='water',slug:q.slug,buy:BUY.test(q.buy)?q.buy:''};preset();save();draw();top()}
 async function useLibrary(e){if(begun(r=>r.from===e.name))return;work('Reading the resin...');
  const j=await webJson(/^[a-z0-9_-]+\.json$/.test(e.file)?e.file:e.name+'.json');done();if(!j||!(+j.regular_exposure>0))return note('Could not download this resin. Check the internet connection and try again.');
  useProfile({...Object.fromEntries(Object.entries(j).map(([k,v])=>[camel(k),v])),name:e.name,display:j.name||e.display})}
 /* The dashboard opened the wizard for one resin (labGo in web/parts/lab.js). */
 async function enter(w){
- if(w.fresh)return GO.fresh();if(w.slug?begun(r=>r.slug===w.slug):begun(r=>r.from===w.profile))return;
+ if(w.fresh){done();return GO.fresh()}if(w.slug?begun(r=>r.slug===w.slug):begun(r=>r.from===w.profile))return;
  try{const r=w.slug?(await waiting()).find(x=>x.slug===w.slug):(await onPrinter()).find(x=>x.name===w.profile);if(!r)throw new Error('This resin could not be read. Pick it from the list.');w.slug?useQueue(r):useProfile(r)}
  catch(e){S=null;draw();note(e.message)}}
 /* One profile; false = the user did not want to replace the one that is there. */
