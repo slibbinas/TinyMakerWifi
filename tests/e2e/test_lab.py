@@ -346,7 +346,7 @@ def test_derva_is_printerio(lab, printer):
     """A resin that already has a profile: the cube starts at its time, the strips are optional,
     the tests and the saved profile keep its other numbers."""
     old = dict(mock_printer.FAST, display='Resione M70 High Precision', builtin=False, regularExposure=9.2, baseExposure=32, baseLayers=3,
-               slowLiftDistance=3, greyThreshold=90, preExposureWait=1.5, calFactor=1.07, buyUrl='https://tinymakerwifi.com/r/m70')
+               slowLiftDistance=3, greyThreshold=90, preExposureWait=1.5, calFactor=1.07, calSamples=2, buyUrl='https://tinymakerwifi.com/r/m70')
     printer.card.p['profiles']['resione-m70-high-precision'] = dict(old)
     lab.go('pick')
     lab.page.wait_for_selector('#labHost [data-pick]')
@@ -383,12 +383,13 @@ def test_derva_is_printerio(lab, printer):
     printer.card.p['profiles']['resione-m70-high-precision']['calFactor'] = old['calFactor'] = 1.2   # weighed while the tests went on
     lab.go('save')
     lab.go('pset')
-    lab.page.locator('#labHost dialog', has_text='replace its time').wait_for()
+    lab.page.locator('#labHost dialog', has_text='the weighings behind it are cleared').wait_for()
     lab.yes()
     lab.page.locator('#labHost dialog', has_text='Saved: 0.05 mm and 0.10 mm.').wait_for()
     lab.go('close')
     now, ten = (printer.card.p['profiles']['resione-m70-high-precision' + x] for x in ('', '-010'))
     assert now.pop('testedBy') == 'TinyMakerLab' and re.fullmatch(r'\d{4}-\d\d', now.pop('testedOn'))
+    old.pop('calSamples')                                            # the firmware drops them with every numbers-in-the-request save
     assert now == dict(old, regularExposure=7.1)
     assert ten == dict(old, regularExposure=9.6, layerHeight=.1, baseLayers=2, calFactor=1.07)    # calculated: not "tested by" anybody
     lab.settled()
@@ -660,3 +661,42 @@ def test_eksportas_is_korteles(lab, printer, tmp_path):
     assert [x['result'] for x in j['tests']] == ['strip no. 6', 'inside filled, bottom flat']
     assert j['settings']['transition_layers'] == 5 and j['settings']['density'] == 1.1
     assert all(x['date'] for x in j['tests']) and (d / j['tests'][1]['photos'][0]).stat().st_size > 10000
+
+
+def test_atidaryta_spausdinant(lab, printer, browser):
+    """While printing the card cannot be read: the copy this browser already ran is used, never gh-pages."""
+    printer.card.layer = 60
+    printer.card.job = {'name': 'my-own-model', 'total': 25, 'at': time.time(), 'dry': False, 'config': {}}
+    lab.open()
+    assert not lab.page.evaluate("performance.getEntriesByType('resource').some(r=>/ghp.lib.lab-/.test(r.name))")
+    two = browser.new_context()
+    page = two.new_page()
+    page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)
+    page.locator('#labMsg', has_text='If it is printing').wait_for()
+    assert not page.evaluate("performance.getEntriesByType('resource').some(r=>/ghp.lib.lab-/.test(r.name))")
+    printer.card.end('stopped')
+    page.wait_for_timeout(2500)
+    page.evaluate('labGo()')                                         # the print is over: opens without a reload
+    page.wait_for_selector('#labHost h1')
+    two.close()
+
+
+def test_sugadintas_sarasas_nestabdo_pulto(lab):
+    """Whatever is left in the browser's storage, the dashboard itself must start."""
+    for bad in ('[null]', '{"a":1}', 'x', '[1,"a"]'):
+        lab.page.evaluate("v=>localStorage.setItem('tmLabRuns',v)", bad)
+        assert lab.page.evaluate('labRuns()') == []
+
+
+def test_paspaudus_kolbute_nespausdina_kitos(lab, printer):
+    """Between the click on a flask and its resin the previous one cannot be printed."""
+    printer.card.p['profiles']['mine'] = dict(mock_printer.FAST, display='Mine', builtin=False, regularExposure=9)
+    lab.new('Before', 'std', False)
+    lab.strips()
+    lab.start('time')
+    lab.page.evaluate("openView('home')")
+    printer.card.mock['slow'] = 1.5
+    lab.page.evaluate("labGo({profile:'mine'})")
+    lab.page.locator('#labHost dialog[open]', has_text='Opening the resin').wait_for()
+    lab.page.wait_for_function("labUi.test.state().S?.from==='mine'")
+    assert lab.page.locator('#labHost dialog[open]').count() == 0

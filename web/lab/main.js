@@ -41,4 +41,4 @@ export async function mount(host,bridge){
 /* The lab view was opened (again); want: the resin it was opened for, see enter().
    ?lab=owner in the address, once, marks the printer of the resin page's author: the
    verdict then also asks whether to publish. */
-async function show(want){hideBar();if(!cardBusy())await B.loadFiles();tick();await pull();if(!SET.owner&&/[?&]lab=owner\b/.test(location.search)){SET.owner=true;mark(SET);schedule()}if(want)await enter(want);else if(S&&S.scr==='print')draw()}
+async function show(want){hideBar();if(want)work('Opening the resin...');if(!cardBusy())await B.loadFiles();tick();await pull();if(!SET.owner&&/[?&]lab=owner\b/.test(location.search)){SET.owner=true;mark(SET);schedule()}if(want)await enter(want);else if(S&&S.scr==='print')draw()}

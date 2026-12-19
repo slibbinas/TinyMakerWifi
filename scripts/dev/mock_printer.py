@@ -167,7 +167,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(f.read_bytes(), kind=kind) if f else self.fail(404, "not found")
         if p.startswith("/lib/"):
             f = c.root / "lib" / (Path(p).name + ".gz")
-            return self.send(f.read_bytes(), kind="text/javascript", Content_Encoding="gzip") if f.is_file() else self.fail(404, "not found")
+            return self.send(f.read_bytes(), kind="text/javascript", Content_Encoding="gzip", Cache_Control="max-age=604800, immutable") if f.is_file() else self.fail(404, "not found")
         if p == "/mock/log":
             return self.send(c.log)
         if p == "/api/status":

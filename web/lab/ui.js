@@ -159,10 +159,11 @@ async function enter(w){
 async function saveOne(id,name,o,same){
  const about={...(o.ok?{tested_by:'TinyMakerLab',tested_on:new Date().toLocaleDateString('sv').slice(0,7)}:{}),...(o.buy?{buy_url:o.buy}:{})};
  const post=m=>B.api('/api/resin-profile/save',{method:'POST',body:form({...profileForm(id,name,o),...about,...m})},15000),what='<b>'+esc(name)+'</b>, '+o.lh.toFixed(2)+' mm: ';work('Saving...');
+ const was=same&&(await onPrinter()).find(x=>x.name===id);
  try{await post({mode:'new'})}catch(e){if(!/exists/.test(e.message))throw e;done();
-  if(await ask('This profile exists',what+(same?'replace its time and first layers with the new ones?':'replace it? Its weighing results will be lost.'),[['Replace',1],['Cancel',0]])!==1)return false;work('Saving...');
+  if(await ask('This profile exists',what+(same?'replace its time and first layers with the new ones?'+(was&&was.calSamples>0?' The resin use correction stays, the weighings behind it are cleared.':''):'replace it? Its weighing results will be lost.'),[['Replace',1],['Cancel',0]])!==1)return false;work('Saving...');
   /* The same resin: what was set or weighed since the test began stays. */
-  const p=same&&(await onPrinter()).find(x=>x.name===id);if(p){o={...o,own:ownOf(p)};if(!o.buy&&BUY.test(p.buyUrl))about.buy_url=p.buyUrl}await post({})}
+  if(was){o={...o,own:ownOf(was)};if(!o.buy&&BUY.test(was.buyUrl))about.buy_url=was.buyUrl}await post({})}
  const p=((await B.api('/api/resin-profile')).profiles||[]).find(x=>x.name===id);if(p&&!matches(p,o))throw new Error('The printer stored other numbers than the ones sent.');
  return true}
 async function saveProfile(name,both){
