@@ -1,6 +1,6 @@
 """Build the TinyMakerLab module (the resin test wizard) from web/lab/.
 
-One ES module with everything inside (styles, pictures, both languages):
+One ES module with everything inside (styles, pictures):
   <out>/lib/lab-X.Y.Z.js        loaded straight from gh-pages
   <out>/lib/lab-X.Y.Z.js.gz     the copy the printer keeps on its SD card
   <out>/lib/lab-X.Y.Z.sha256    what the printer checks that copy against

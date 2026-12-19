@@ -43,10 +43,9 @@ def printer(tmp_path, pages):
 
 
 class Lab:
-    def __init__(self, browser, srv, lang='en', size=(1200, 900)):
+    def __init__(self, browser, srv, size=(1200, 900)):
         self.srv, self.errors = srv, []
         self.ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, accept_downloads=True)
-        self.ctx.add_init_script("try{localStorage.setItem('tmLabLang','%s')}catch(e){}" % lang)
         self.page = self.ctx.new_page()
         self.page.on('pageerror', lambda e: self.errors.append(str(e)))
         self.open()
@@ -344,9 +343,10 @@ def test_failas_neprapuola_persipiesus(lab, tmp_path):
     lab.strips()
     lab.page.evaluate("""() => {const {S} = labUi.test.state();
       S.step = 'time'; S.cur = {t: 7.7, base: 35, model: 'cube', a: {}, ph: [], note: ''}; S.scr = 'eval'}""")
-    lab.page.locator('#labHost [data-lang=en]').click()
+    lab.go('home')
+    lab.page.locator('#labHost [data-resin]').click()
     old = lab.page.locator('#labHost #ph').element_handle()
-    lab.page.locator('#labHost [data-lang=en]').click()
+    lab.answer(stick='yes')
     assert not old.evaluate('e => e.isConnected')
     old.set_input_files(photo(tmp_path / 'a.jpg'))
     lab.page.wait_for_selector('#labHost .ph img[src^="blob:"]')
@@ -403,10 +403,9 @@ def test_nepasirasytas_modulis_neveikia(lab, printer, tmp_path, empty):
     assert lab.page.evaluate('window.HACK') is None
 
 
-@pytest.mark.parametrize('lang', ['en', 'lt'])
-def test_abi_kalbos_ir_telefonas(browser, printer, lang):
-    """Every screen draws in both languages on a phone without sideways scrolling, without long dashes."""
-    x = Lab(browser, printer, lang, (390, 844))
+def test_visi_ekranai_telefone(browser, printer):
+    """Every screen draws on a phone without sideways scrolling, without long dashes."""
+    x = Lab(browser, printer, (390, 844))
     for kind in ('std', 'tough', 'clear', 'flex'):
         x.page.locator('#labHost [data-go=fresh]').click()
         x.page.locator('#labHost #nm').fill('D-' + kind)
@@ -423,9 +422,9 @@ def test_abi_kalbos_ir_telefonas(browser, printer, lang):
           const m=h.querySelector('#main'),t=m.innerText;
           if(/undefined|NaN|[\\u2013\\u2014\\u2212]|\\[object/.test(t)||t.length<20)bad.push([r.type,s,scr,t.slice(0,200)]);
           if(document.documentElement.scrollWidth>innerWidth)bad.push([r.type,s,scr,'wide '+document.documentElement.scrollWidth]);
-          r.scr='path';r.cur=null;h.querySelector('[data-resin]')||labUi.test.state();
-          const l=h.querySelector('[data-lang=%s]');l.click();const b=h.querySelector('[data-go=home]');b.click();}}
-      return bad}""" % lang)
+          r.scr='path';r.cur=null;labUi.test.draw();
+          const b=h.querySelector('[data-go=home]');b.click();}}
+      return bad}""")
     assert bad == [] and x.errors == []
     x.ctx.close()
 

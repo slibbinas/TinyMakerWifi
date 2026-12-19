@@ -6,7 +6,7 @@ header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 h1{margin:0;font-size:22px;color:var(--accent)}h2{font-size:18px;margin:0 0 4px}h3{font-size:15px;margin:18px 0 8px}
 p{margin:6px 0}a{color:var(--link)}.mut{color:var(--muted)}.sm{font-size:13px}#sync:empty{display:none}
 .tag{border:1px solid var(--line2);border-radius:99px;padding:1px 9px;font-size:12px;color:var(--muted)}
-.lang{margin-left:auto;display:flex;gap:4px}.lang button{min-height:32px;padding:4px 10px;font-size:13px;background:none;border-color:var(--line2);color:var(--muted)}.lang button[aria-pressed=true]{color:var(--text);border-color:var(--accent)}
+
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
 button,.btn{font-family:inherit;font-size:15px;line-height:1.2;font-weight:600;min-height:44px;padding:10px 18px;border-radius:8px;border:1px solid transparent;background:var(--accent);color:#fff;cursor:pointer}
 button.sec,.btn.sec{background:none;border-color:var(--line2);color:var(--text)}button:disabled{opacity:.4;cursor:default}

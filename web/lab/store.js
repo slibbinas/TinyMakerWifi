@@ -39,10 +39,10 @@ function tidy(r){const o=NEW(),s={...o};
  if((['eval','printed','run','ended'].includes(s.scr)&&!s.cur)||(s.scr==='advice'&&!s.prints.length)||(s.scr==='print'&&!s.step))s.scr='path';return s}
 
 const setSync=(s,t)=>{sync={s,t:t||''};const e=root&&$('#sync');if(e)e.textContent=syncText()};
-const syncText=()=>({idle:'',ok:L('saved on the printer','išsaugota printeryje'),work:L('saving to the printer...','saugoma į printerį...'),wait:L('saved in this browser, goes to the printer when it is free','išsaugota naršyklėje, į printerį keliaus, kai jis bus laisvas'),
- err:L('saved in this browser only: ','išsaugota tik naršyklėje: ')+sync.t})[sync.s]||'';
+const syncText=()=>({idle:'',ok:'saved on the printer',work:'saving to the printer...',wait:'saved in this browser, goes to the printer when it is free',
+ err:'saved in this browser only: '+sync.t})[sync.s]||'';
 /* Why the card cannot be used right now; '' = it can. */
-const cardBusy=()=>{const s=B.status();return!s||s.busy?'wait':!s.sdReady?L('no SD card','nėra SD kortelės'):''};
+const cardBusy=()=>{const s=B.status();return!s||s.busy?'wait':!s.sdReady?'no SD card':''};
 const save=()=>{if(S)mark(S);schedule()};
 function mark(r){r.upd=Date.now();if(r.id!=='settings'){r.dev=DEV;RECS[r.id]=r}DIRTY[r.id]=1;put('rec',{id:r.id,rec:r,srev:SREV[r.id]||0,dirty:1})}
 const schedule=()=>{clearTimeout(pushT);pushT=setTimeout(()=>flush().catch(()=>{}),1200)};
@@ -77,8 +77,8 @@ const flush=inTurn(async()=>{
 /* The card holds a newer copy than the one we started from. Returns true = write ours. */
 async function settle(id,there){
  if(id==='settings'){SET={...SET,models:{...(there.models||{}),...SET.models},prev:SET.prev||String(there.prev||'')};SREV[id]=+there.rev||0;return true}
- const mine=RECS[id],k=await ask(L('Changed on another device','Pakeista kitame įrenginyje'),esc(mine.name||L('This resin','Ši derva'))+': '+L('the printer has newer answers than this browser. Which ones stay?','printeryje yra naujesni atsakymai nei šioje naršyklėje. Kuriuos paliekam?'),
-  [[L('The ones on the printer','Esančius printeryje'),'there'],[L('The ones in this browser','Esančius šioje naršyklėje'),'mine']]);
+ const mine=RECS[id],k=await ask('Changed on another device',esc(mine.name||'This resin')+': '+'the printer has newer answers than this browser. Which ones stay?',
+  [['The ones on the printer','there'],['The ones in this browser','mine']]);
  if(k===null)throw Object.assign(new Error('later'),{busy:true});       // closed without an answer: nothing is written, asked again
  if(k==='mine'){SREV[id]=+there.rev||0;return true}
  adopt(id,there);if(S&&S.id===id){S=RECS[id];draw()}return false}
@@ -88,7 +88,7 @@ function adopt(id,there){const r=tidy({...there,id});RECS[id]=r;SREV[id]=r.rev;d
 const pull=inTurn(async()=>{
  if(cardBusy()){if(cardBusy()==='wait')setSync('wait');return false}
  let list;try{list=(await B.api('/api/lab/files',null,15000)).files}catch(e){setSync('err',e.message);return false}
- if(!Array.isArray(list)){setSync('err',L('this firmware cannot store the tests','šis firmware testų saugoti nemoka'));return false}
+ if(!Array.isArray(list)){setSync('err','this firmware cannot store the tests');return false}
  const names=list.map(f=>f.name),homeNow=!S;let changed=false;
  for(const n of names){const id=n.replace(/\.json$/,'');if(id!=='settings'&&!/^r-[a-z0-9]+$/.test(id)||DEL[n])continue;
   try{const there=await readCard(n);if(!there)continue;const rev=+there.rev||0;
@@ -110,7 +110,7 @@ function addPhoto(blob){const name=S.id+'-p'+uid()+'.jpg',p={name,blob,up:false}
 const photo=p=>`<img data-ph="${p.n}" alt="">`;
 const photoBlob=async n=>{if(PH[n])return PH[n].blob;const r=await fetch('/api/lab/file?name='+n);if(!r.ok)throw new Error('HTTP '+r.status);const blob=await r.blob();PH[n]={name:n,blob,up:true};put('ph',PH[n]);return blob};
 /* Photos of other devices sit on the card; while it prints they stay blank. */
-async function fillPhotos(){for(const i of root.querySelectorAll('img[data-ph]')){const n=i.dataset.ph;try{if(!urls[n])urls[n]=URL.createObjectURL(await photoBlob(n));i.src=urls[n]}catch(e){i.title=L('The photo is on the printer, readable when it is free','Nuotrauka printeryje, bus matoma, kai jis bus laisvas')}}}
+async function fillPhotos(){for(const i of root.querySelectorAll('img[data-ph]')){const n=i.dataset.ph;try{if(!urls[n])urls[n]=URL.createObjectURL(await photoBlob(n));i.src=urls[n]}catch(e){i.title='The photo is on the printer, readable when it is free'}}}
 
 async function loadStore(){await openDb();
  for(const x of await all('rec')||[]){SREV[x.id]=x.srev;if(x.dirty)DIRTY[x.id]=1;if(x.id==='settings')SET={...SET,...x.rec};else RECS[x.id]=tidy(x.rec)}

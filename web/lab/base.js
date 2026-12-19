@@ -8,12 +8,8 @@ const pic=k=>`<img src="${IMG[k]}" alt="">`;
 const val=x=>typeof x==='function'?x():x;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 
-/* Two languages, one source: L(english, lithuanian). */
-let LANG='en';
-const L=(e,l)=>LANG==='lt'?l:e;
-const dot=s=>LANG==='lt'?String(s).replace('.',','):String(s);   // 0.5 -> 0,5
-const f1=x=>dot(r1(x).toFixed(1));
-const day=iso=>new Date(iso+'T12:00:00').toLocaleDateString(LANG==='lt'?'lt-LT':undefined);
+const f1=x=>r1(x).toFixed(1);
+const day=iso=>new Date(iso+'T12:00:00').toLocaleDateString();
 
 let B=null;                       // the dashboard's bridge (web/parts/lab.js)
 let root=null;                    // our shadow root
