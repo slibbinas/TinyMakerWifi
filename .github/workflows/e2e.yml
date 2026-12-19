@@ -12,6 +12,8 @@ on:
       - 'web/**'
       - 'tests/e2e/**'
       - 'scripts/dev/demo_shim.js'
+      - 'scripts/dev/mock_printer.py'
+      - 'scripts/build_lab.py'
       - 'scripts/dev/build_demo.py'
       - 'scripts/assemble_dashboard.py'
       - '.github/workflows/e2e.yml'
@@ -21,6 +23,8 @@ on:
       - 'web/**'
       - 'tests/e2e/**'
       - 'scripts/dev/demo_shim.js'
+      - 'scripts/dev/mock_printer.py'
+      - 'scripts/build_lab.py'
       - 'scripts/dev/build_demo.py'
       - 'scripts/assemble_dashboard.py'
   workflow_dispatch:

@@ -112,6 +112,7 @@ var RESIN={ok:true,selected:'fast',profiles:[
 var UPDATE={ok:true,installed:'0.15.4',latest:'0.15.4',state:0,hasUpdate:false,allowed:true};
 
 var uploadedSeq=0;
+var LAB={};    // TinyMakerLab files: name -> File
 var REAL={};   // uploaded model name -> object URLs of its layer PNGs, in order
 var DEMO_URLS=null,demoLoad=null;   // the preset models' layers, fetched once
 function demoReady(){
@@ -395,6 +396,16 @@ function route(path,opt){
       if(cur)return jresp({ok:false,error:'a profile with that name exists'},409);
       cur={name:sn,builtin:false,edited:false,overlay:false,density:CONFIG.resinDensity,calFactor:1.0,calFixedMl:0.0,calSamples:0};
       RESIN.profiles.push(cur);}
+    // Values in the request (a library profile, TinyMakerLab): stored as sent, not applied.
+    if(bodyVal('base_exposure')){
+      if(!cur){cur={name:sn,builtin:false,edited:false,overlay:false,calSamples:0};RESIN.profiles.push(cur);}
+      cur.display=bodyVal('display')||cur.display||sn;
+      var F={layer_height:'layerHeight',base_exposure:'baseExposure',regular_exposure:'regularExposure',base_layers:'baseLayers',
+        transition_layers:'transitionLayers',slow_lift_distance:'slowLiftDistance',fast_lift_distance:'fastLiftDistance',
+        slow_lift_feedrate:'slowLiftFeedrate',fast_lift_feedrate:'fastLiftFeedrate',drop_back_feedrate:'dropBackFeedrate',
+        density:'density',cal_factor:'calFactor',cal_fixed_ml:'calFixedMl'};
+      for(var fk in F)if(bodyVal(fk)!=='')cur[F[fk]]=Number(bodyVal(fk));
+      return jresp({ok:true,selected:RESIN.selected});}
     if(!cur)return jresp({ok:false,error:'profile not found'},404);
     cur.display=bodyVal('display')||cur.display||sn;
     ['layerHeight','baseExposure','regularExposure','baseLayers','transitionLayers','slowLiftDistance',
@@ -426,6 +437,17 @@ function route(path,opt){
   if(path.indexOf('/api/lib/slicer/check')===0||
      (path.indexOf('/api/lib/slicer')===0&&(opt.method||'GET')!=='GET'))
     return jresp({ok:false,error:'Demo mode: no SD card to copy the slicer to'},400);
+  // TinyMakerLab: "installed" in the published version (build_demo.py points its address
+  // at gh-pages), its records live until the page is closed.
+  if(path.indexOf('/api/lib/lab/check')===0)return jresp({ok:false,error:'Demo mode: no SD card to copy to'},400);
+  if(path.indexOf('/api/lib/lab')===0)return realFetch(GHP+'lab-version.txt').then(function(r){return r.ok?r.text():'';})
+    .then(function(v){return jresp({ok:true,version:v.trim()});});
+  if(path.indexOf('/api/lab/files')===0)return jresp({ok:true,files:Object.keys(LAB).filter(function(n){return /json$/.test(n);})
+    .map(function(n){return {name:n,bytes:LAB[n].size};})});
+  if(path.indexOf('/api/lab/delete')===0){delete LAB[bodyVal('name')];return jresp({ok:true,deleted:true});}
+  if(path.indexOf('/api/lab/file')===0){
+    if(opt.method==='POST'){var lf=opt.body.get('file');LAB[lf.name]=lf;return jresp({ok:true,bytes:lf.size});}
+    var lg=LAB[q(path,'name')];return lg?new Response(lg):jresp({ok:false,error:'not found'},404);}
   if(path.indexOf('/api/lib/slicer')===0)return jresp({ok:true,complete:false,version:''});
   if(path.indexOf('/api/version')===0)return jresp({api:'0.1',server:'1.5.0',text:'Prusa SLA (TinyMaker demo)'});
   return jresp({ok:true});}

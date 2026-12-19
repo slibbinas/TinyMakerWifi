@@ -49,6 +49,9 @@ assert n == 1, f"expected exactly one firmwareVersion literal in the shim, patch
 shim, n = re.subn(r"installed:'\d+\.\d+\.\d+',latest:'\d+\.\d+\.\d+'",
                   f"installed:'{FW}',latest:'{FW}'", shim)
 assert n == 1, f"expected exactly one UPDATE installed/latest literal in the shim, patched {n}"
+# The wizard runs from the printer's card; the demo has none, so it comes from gh-pages.
+assert html.count("'/lib/lab-'") == 1, "the wizard's address moved in web/parts/lab.js"
+html = html.replace("'/lib/lab-'", "GHP+'lib/lab-'")
 marker = "<title>TinyMaker</title>"
 assert marker in html, "title marker not found"
 # The demo is reachable both as tinymakerwifi.com/demo/ and on github.io; the
