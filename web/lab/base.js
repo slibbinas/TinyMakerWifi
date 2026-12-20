@@ -11,6 +11,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 const f1=x=>r1(x).toFixed(1);
 const day=iso=>new Date(iso+'T12:00:00').toLocaleDateString();
 
+const link=(u,t)=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
 let B=null;                       // the dashboard's bridge (web/parts/lab.js)
 let root=null;                    // our shadow root
 const $=s=>root.querySelector(s);
