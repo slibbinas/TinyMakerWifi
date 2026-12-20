@@ -6,6 +6,7 @@ One ES module with everything inside (styles, pictures):
   <out>/lib/lab-X.Y.Z.sha256    what the printer checks that copy against
   <out>/lab-version.txt         the published version
   <out>/lab-versions.txt        every published version, newest first (the dashboard's picker)
+  <out>/lab/models/*.zip        ready layers from web/lab/models (the grey test)
 The .sha256 still has to be signed: scripts/sign_slicer.py --lab X.Y.Z
 
   python scripts/build_lab.py                     into web/lab/out (git-ignored)
@@ -20,12 +21,13 @@ import gzip
 import hashlib
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "web" / "lab"
-PARTS = ["base", "rules", "tests", "store", "printer", "ui", "zip", "main"]
+PARTS = ["base", "rules", "tests", "store", "printer", "ui", "guide", "zip", "main"]
 DASHES = "\u2013\u2014\u2212"
 
 
@@ -77,10 +79,15 @@ def main() -> int:
     vers = sorted(vers, key=lambda v: [int(x) for x in v.split(".")], reverse=True)
     listed.write_bytes(("\n".join(vers) + "\n").encode())
     print(f"lab-{ver}: {len(raw)} B, {len(packed)} B gzipped -> {lib}")
+    dst = out / "lab" / "models"
+    dst.mkdir(parents=True, exist_ok=True)
+    ready = {p.stem for p in (SRC / "models").glob("*.zip")}
+    if ready != set(re.findall(r"zip:1,card:'([\w-]+)'", js)):
+        sys.exit(f"web/lab/models does not match the zip models of tests.js: {sorted(ready)}")
+    for n in ready:
+        shutil.copyfile(SRC / "models" / f"{n}.zip", dst / f"{n}.zip")
     if a.models:
         names = sorted(set(re.findall(r"file:'(\w+)'", js)))
-        dst = out / "lab" / "models"
-        dst.mkdir(parents=True, exist_ok=True)
         for n in names:
             data = gz((Path(a.models) / f"{n}.stl").read_bytes())
             (dst / f"{n}.stl.gz").write_bytes(data)

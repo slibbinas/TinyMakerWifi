@@ -52,7 +52,7 @@ def printer(tmp_path, pages):
     install(srv, pages)
     png = io.BytesIO()
     Image.new('L', (320, 240)).save(png, 'PNG')
-    for name in ('TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
+    for name in ('TMLab-first-layers', 'TMLab-wait', 'TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
                  'TMLab-clear-steps', 'TMLab-tower', 'my-own-model'):
         with zipfile.ZipFile(tmp_path / 'card' / 'models' / (name + '.zip'), 'w') as z:
             for i in range(25):
@@ -97,12 +97,14 @@ class Lab:
         """Every answer is on the card."""
         self.page.evaluate('labUi.test.flush()')
 
-    def new(self, name='Test resin', kind='std', ww=True, clear=False):
+    def new(self, name='Test resin', kind='std', ww=True, clear=False, thick=False):
         self.go('fresh')
         self.page.locator('#labHost #nm').fill(name)
         self.page.locator('#labHost [data-type=%s]' % kind).click()
         if clear:
             self.page.locator('#labHost #cl').check()
+        if thick:
+            self.page.locator('#labHost #th').check()
         if ww:
             self.page.locator('#labHost #ww').check()
         self.go('begin')
@@ -114,7 +116,8 @@ class Lab:
         self.go('ask')
         self.yes()
 
-    def strips(self, bar='6'):
+    def strips(self, bar='6', base=True):
+        """base: the first layers are taken as tested at 35 s; test_pirmi_sluoksniai does it for real."""
         self.start('strip')
         self.go('ask')
         self.yes()
@@ -122,6 +125,20 @@ class Lab:
         self.go('stripdone')
         self.answer(bar=bar)
         self.go('eval')
+        if base:
+            self.page.evaluate("()=>{const{S}=labUi.test.state();S.res.base={st:'done',t:S.start,base:35,model:'base',a:{},ph:[],note:''};labUi.test.draw()}")
+
+    def weigh(self, **kv):
+        for k, v in kv.items():
+            self.page.locator('#labHost [data-w=%s]' % k).fill(v)
+
+    def adv(self):
+        self.page.locator('#labHost [data-adv="0"]').click()
+
+    def settle_time(self, t=7.8):
+        """Strips, first layers and cubes done."""
+        self.page.evaluate("""t=>{const{S}=labUi.test.state(),d=o=>({st:'done',t,base:35,model:'',a:{},ph:[],note:'',...o});
+          S.found=t;S.res.strip=d({a:{bar:'6'}});S.res.base=d();S.res.time=d();S.scr='path';labUi.test.draw()}""", t)
 
 
 @pytest.fixture
@@ -520,6 +537,7 @@ def test_visi_ekranai_telefone(browser, printer):
         x.page.locator('#labHost #nm').fill('D-' + kind)
         x.page.locator('#labHost [data-type=%s]' % kind).click()
         x.page.locator('#labHost #cl').check()
+        x.page.locator('#labHost #th').check()
         x.go('begin')
         x.go('home')
     bad = x.page.evaluate("""async () => {const {RECS}=labUi.test.state(),h=document.querySelector('#labHost').shadowRoot,bad=[];
@@ -528,6 +546,8 @@ def test_visi_ekranai_telefone(browser, printer):
         for(const s of steps)for(const scr of ['print','run','printed','eval','ended','path','done','advice','resin']){
           r.step=s;r.t=7.7;r.found=7.7;r.fig=s==='mini'?'bokstas':null;r.scr=scr;r.cur={t:7.7,base:35,model:s,a:s==='mini'?{fig:'bokstas'}:{stick:'yes'},ph:[],note:''};
           r.prints=[{t:7.7,base:35,model:'cube',a:{stick:'yes',inside:'clog',bottom:'flat'},ph:[],note:''}];
+          r.bases=[{t:7.7,base:49,model:'base',a:{stick:'no'},ph:[],note:''},{t:7.7,base:60,model:'base',a:{stick:'yes',off:'hand',slot:'open'},ph:[],note:''}];
+          if(r.cur)r.cur.w={b:'74.4',a:'71.7',raw:1.43};if(s==='grey')r.cur&&(r.cur.a={g:'8',m:'9'});if(s==='rest')r.cur.a={s:'1',w:'rough'};r.rests=[{t:7.7,base:35,model:'rest',a:{s:'0',w:'rough'},ph:[],note:''},{t:7.7,base:35,model:'rest',a:{s:'1',w:'same'},ph:[],note:''}];
           h.querySelector('[data-resin="'+r.id+'"]').click();
           const m=h.querySelector('#main'),t=m.innerText;
           if(/undefined|NaN|[\\u2013\\u2014\\u2212]|\\[object/.test(t)||t.length<20)bad.push([r.type,s,scr,t.slice(0,200)]);
@@ -540,7 +560,7 @@ def test_visi_ekranai_telefone(browser, printer):
 
 
 @pytest.mark.skipif(not GHP.is_dir() or not STLS.is_dir(), reason="needs the published slicer module and the model files")
-@pytest.mark.parametrize('test,name,sup', [('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no')])
+@pytest.mark.parametrize('test,name,sup', [('base', 'TMLab-first-layers', 'no'), ('rest', 'TMLab-wait', 'no'), ('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no')])
 def test_pjaustymas(browser, tmp_path, test, name, sup):
     """The wizard hands its model to the dashboard's slicer, the user sends it, the test is ready to print."""
     out = tmp_path / 'ghp'
@@ -548,9 +568,9 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     srv = mock_printer.serve(tmp_path / 'card', layer_ms=5, pages=[out, GHP])
     install(srv, out)
     x = Lab(browser, srv)
-    x.new('Sliced', 'std', False, test == 'steps')
-    x.strips()
-    if test != 'time':
+    x.new('Sliced', 'std', False, test == 'steps', test == 'rest')
+    x.strips(base=test != 'base')
+    if test not in ('base', 'rest', 'time'):
         x.page.evaluate("()=>{const{S}=labUi.test.state();S.found=7.7;S.res.time={st:'done',t:7.7,a:{},ph:[]};S.res.town={st:'done',t:7.7,a:{},ph:[]}}")
         x.page.locator('#labHost [data-sel=mini]').click()
     x.start(test)
@@ -565,7 +585,7 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     assert x.page.locator('#labHost [data-go=ask]').is_enabled()
     n = srv.card.models()[name]
     print(name, n, 'layers')
-    assert n * .05 == pytest.approx({'time': 21.2, 'det': 6.5, 'steps': 8}[test], abs=.4)
+    assert n * .05 == pytest.approx({'base': 5, 'rest': 2.5, 'time': 21.2, 'det': 6.5, 'steps': 8}[test], abs=.4)
     assert x.errors == []
     x.ctx.close()
     srv.shutdown()
@@ -615,7 +635,7 @@ def test_durys_is_pulto(lab, printer):
     lab.page.evaluate("labGo({slug:'resione-ww123'})")
     lab.page.wait_for_function("labUi.test.state().S?.slug==='resione-ww123'")
     lab.go('begin')
-    lab.strips()
+    lab.strips(base=False)
     home()
     runs = {r['name']: r for r in lab.page.evaluate('labRuns()')}
     assert (runs['Mine']['on'], runs['Mine']['from']) == (False, 'mine')
@@ -827,3 +847,267 @@ def test_kortele_naujesne_o_derva_jau_atverta(lab, printer, answered):
     lab.page.wait_for_function("labUi.test.state().S?.name==='From the phone'", timeout=5000)
     lab.settled()
     assert json.loads(f.read_text('utf-8'))['name'] == 'From the phone'
+
+
+def test_pirmi_sluoksniai(lab, printer):
+    """First layers: fell off -> longer, too tight -> back to the middle, then taken; everything after prints with it."""
+    lab.new('Pads')
+    lab.strips(base=False)
+    assert 'First layers' in lab.page.locator('#labHost .step.cur').inner_text()
+    lab.start('base')
+    for secs, kv, head in ((35, dict(stick='no'), 'Longer: 49 s'), (49, dict(stick='yes', off='tool', slot='open'), 'Shorter: 42 s'),
+                           (42, dict(stick='yes', off='hand', slot='open'), 'First layers: 42 s')):
+        assert '%d s' % secs in lab.text()
+        lab.print_()
+        lab.see('Judge: First layers, %d s' % secs)
+        p = printer.card.p['profiles']['tinymakerlab']
+        assert (p['baseExposure'], p['regularExposure'], p['greyThreshold']) == (secs, 11.9, 144)
+        lab.answer(**kv)
+        lab.go('eval')
+        lab.see(head)
+        lab.settled()
+        lab.open()                                                   # a reload keeps the tries and the advice
+        lab.page.locator('#labHost [data-resin]').click()
+        lab.see(head)
+        lab.adv()
+    assert 'found 42 s' in lab.text()
+    lab.start('time')
+    lab.print_()
+    lab.see('Judge: Exact time')
+    assert printer.card.p['profiles']['tinymakerlab']['baseExposure'] == 42
+    j = lab.page.evaluate("()=>{const{S}=labUi.test.state();return JSON.parse(new TextDecoder().decode(labUi.test.contents().list.find(x=>x[0]==='tests.json')[1]))}")
+    assert [(t['base_exposure'], t['result']) for t in j['tests'] if t['test'] == 'base'] == [
+        (35, 'fell off'), (49, 'too tight'), (42, 'held')]
+
+
+def test_pirmu_sluoksniu_taisykles(lab):
+    """The search always ends, inside 5-60 s, and never repeats a time it already knows to be bad."""
+    ask = lambda tries, flex=False: lab.page.evaluate('([t,f])=>labUi.test.adviseBase(t,f)', [tries, flex])
+    no, tool, clog, ok = dict(stick='no'), dict(stick='yes', off='tool', slot='open'), dict(stick='yes', off='hand', slot='clog'), dict(stick='yes', off='hand', slot='open')
+    for bad in (no, tool, clog):
+        tries = [dict(base=35, a=bad)]
+        for _ in range(12):
+            a = ask(tries)['go'][0]
+            assert 5 <= a['base'] <= 60
+            if a.get('end') or a['base'] == tries[-1]['base']:
+                break
+            assert a['base'] not in [t['base'] for t in tries]
+            tries.append(dict(base=a['base'], a=bad))
+        else:
+            raise AssertionError(tries)
+    for edge in range(6, 60):                                         # holds from `edge`, always a little too tight
+        tries = [dict(base=35, a=tool if 35 >= edge else no)]
+        for _ in range(12):
+            a = ask(tries)['go'][0]
+            if a.get('end'):
+                break
+            tries.append(dict(base=a['base'], a=tool if a['base'] >= edge else no))
+        assert a.get('end') and edge <= a['base'] <= edge + 1, (edge, tries, a)
+    assert ask([dict(base=35, a=ok)])['go'][0] == {'l': 'Take 35 s', 'base': 35, 'end': 1}
+    assert ask([dict(base=35, a=dict(stick='yes'))], True)['go'][0]['end'] == 1    # rubber: only whether it holds
+
+
+def test_pilki_krastai_ir_sverimas(lab, printer):
+    """Town weighed, the grey print sent by itself and printed with every grey pixel, the plate weighed: all of it in the profile."""
+    lab.new('Weighed', 'tough')
+    lab.settle_time()
+    lab.start('town')
+    lab.weigh(now='50')
+    assert 'An empty vat weighs 56.56 g' in lab.text()
+    lab.weigh(now='74,4', dens='1.10')
+    assert 'In the vat: 16.2 ml' in lab.text()
+    lab.print_()
+    lab.see('Judge: AmeraLabs Town')
+    assert [x['form'] for x in printer.card.log if x['path'] == '/api/vat/weight'] == [{'grams': '74.4'}]
+    lab.page.wait_for_timeout(2500)                                  # the count is read before the user's resin goes back
+    assert printer.card.p['selected'] == 'fast' and printer.card.p['raw'] == -1
+    lab.weigh(a='75')
+    assert 'cannot weigh more than before' in lab.text()
+    lab.weigh(a='60')
+    assert 'Too far apart' in lab.text()
+    lab.weigh(a='71.7')
+    assert 'Used 2.7 g = 2.45 ml. The printer counted 1.43 ml.' in lab.text()
+    lab.answer(stick='yes', thin='ok', win='open')
+    assert lab.page.locator('#labHost [data-w=a]').input_value() == '71.7'
+    lab.go('eval')
+    lab.adv()
+
+    lab.start('det')
+    assert lab.page.locator('#labHost [data-w=now]').input_value() == '71.7'    # nothing printed since Town
+    lab.print_()
+    lab.see('Judge: Detail plate')
+    assert printer.card.p['profiles']['tinymakerlab']['greyThreshold'] == 144
+    lab.page.wait_for_timeout(2500)
+    lab.weigh(a='67.7')
+    lab.answer(gap='0.3', beam='0.7')
+    lab.go('eval')
+    lab.start('grey')
+    assert lab.page.locator('#labHost [data-w]').count() == 0 and 'TMLab-grey-edges' not in printer.card.models()
+    lab.print_()                                                     # sends the model, then prints
+    lab.see('Judge: Grey edges')
+    assert printer.card.models()['TMLab-grey-edges'] == 52
+    p = printer.card.p['profiles']['tinymakerlab']
+    assert (p['greyThreshold'], p['density'], p['regularExposure']) == (0, 1.1, 7.8)
+    assert p['calFactor'] == 1.218
+    lab.answer(g='8', m='9')
+    assert 'Grey threshold: 128.' in lab.text() and 'the bottom one decides' in lab.text()
+    lab.go('eval')
+    assert 'Grey threshold 128' in lab.text()
+    lab.go('done')
+    for line in ('128', '1.10 g/ml', '× 1.22 + 0.71 ml per print', 'will now show 6.8 ml'):
+        assert line in lab.text(), line
+    lab.settled()
+    lab.open()                                                       # and it is all on the card
+    lab.page.locator('#labHost [data-resin]').click()
+    lab.see('Resin use')
+    lab.go('save')
+    lab.go('pset')
+    lab.page.locator('#labHost dialog', has_text='Saved: 0.05 mm').wait_for()
+    for name in ('weighed', 'weighed-010'):
+        p = printer.card.p['profiles'][name]
+        assert (p['greyThreshold'], p['density'], p['calFactor'], p['calFixedMl']) == (128, 1.1, 1.218, .71), name
+    j = lab.page.evaluate("()=>JSON.parse(new TextDecoder().decode(labUi.test.contents().list.find(x=>x[0]==='tests.json')[1]))")
+    assert [t['weighed'] for t in j['tests'] if 'weighed' in t] == [
+        {'before_g': 74.4, 'after_g': 71.7, 'used_ml': 2.45, 'counted_ml': 1.43}, {'before_g': 71.7, 'after_g': 67.7, 'used_ml': 3.64, 'counted_ml': 2.4}]
+    assert j['settings']['grey_threshold'] == 128
+
+
+def test_laukimas_tirstai_dervai(lab, printer):
+    """Thick resin: rough sides -> again with 1 s -> it helps, and everything after prints with it."""
+    lab.new('Honey', 'tough', thick=True)
+    lab.strips()
+    lab.start('rest')
+    for secs, sides, head in ((0, 'rough', 'Repeat with a 1 s wait'), (1, 'same', 'Wait: 1 s')):
+        assert '%d s\nwait before each layer' % secs in lab.text().replace('\n\n', '\n')
+        lab.print_()
+        lab.see('Judge: Wait before light, %d s' % secs)
+        assert printer.card.p['profiles']['tinymakerlab']['preExposureWait'] == secs
+        lab.answer(w=sides)
+        lab.go('eval')
+        lab.see(head)
+        lab.settled()
+        lab.open()
+        lab.page.locator('#labHost [data-resin]').click()
+        lab.see(head)
+        lab.adv()
+    assert 'Wait 1 s' in lab.text()
+    lab.start('time')
+    assert 'wait 1 s' in lab.text()
+    lab.print_()
+    lab.see('Judge: Exact time')
+    assert printer.card.p['profiles']['tinymakerlab']['preExposureWait'] == 1
+    j = lab.page.evaluate("()=>JSON.parse(new TextDecoder().decode(labUi.test.contents().list.find(x=>x[0]==='tests.json')[1]))")
+    assert [t['result'] for t in j['tests'] if t['test'] == 'rest'] == ['0 s: the big one rougher', '1 s: sides the same']
+    assert (j['thick'], j['settings']['pre_exposure_wait']) == (True, 1)
+
+
+def test_laukimo_taisykles(lab):
+    """No wait without a reason, and never more than one extra print."""
+    ask = lambda *a: lab.page.evaluate('t=>labUi.test.adviseRest(t)', [{'a': {'s': str(i), 'w': w}} for i, w in enumerate(a)])['go'][0]
+    assert [(g['wait'], g.get('end')) for g in (ask('same'), ask('rough'), ask('rough', 'same'), ask('rough', 'rough'))] == [(0, 1), (1, None), (1, 1), (0, 1)]
+    lab.new('Thin')
+    assert lab.page.locator('#labHost [data-test=rest]').count() == 0
+
+
+def test_pilkumas_kartu_su_figura(lab):
+    """Grey edges follow the figure's box, and can be left out alone."""
+    lab.new('Boxes', 'tough')
+    box = lambda k: lab.page.locator('#labHost [data-sel=%s]' % k)
+    assert [x.get_attribute('data-test') for x in lab.page.locator('#labHost .step').all()][-2:] == ['grey', 'mini']
+    assert box('mini').is_checked() and box('grey').is_checked()
+    box('mini').uncheck()
+    assert not box('grey').is_checked()
+    box('mini').check()
+    assert box('grey').is_checked()
+    box('grey').uncheck()
+    assert box('mini').is_checked()
+
+
+def test_vadovas_ir_klaustukai(lab):
+    """Every test has its section; the ? opens it, and from there the guide opens at the same place."""
+    assert 'First time here?' in lab.text()
+    lab.go('guide')
+    guide = lab.page.locator('#labHost #gd')
+    assert 'How to test a resin' in guide.inner_text() and guide.locator('section').count() == 18
+    assert not re.search('undefined|NaN', guide.inner_text())
+    lab.go('guideoff')
+    assert 'First time here?' not in lab.text()
+    for kind in ('std', 'flex', 'tough'):
+        lab.go('fresh')
+        lab.page.locator('#labHost #nm').fill(kind)
+        lab.page.locator('#labHost [data-type=%s]' % kind).click()
+        lab.page.locator('#labHost #cl').check()
+        lab.page.locator('#labHost #th').check()
+        lab.go('begin')
+        steps = lab.page.locator('#labHost .step')
+        x = set()
+        for i in range(steps.count()):
+            s = steps.nth(i)
+            x.add(round(s.locator('.q i').bounding_box()['x']))
+            s.locator('[data-help]').click()
+            dlg = lab.page.locator('#labHost dialog[open]')
+            assert dlg.locator('.h').inner_text() == s.locator('b').first.inner_text() and not re.search('undefined|NaN', dlg.inner_text())
+            lab.go('close')
+        assert len(x) == 1                                           # one column
+        lab.go('home')
+    lab.page.locator('#labHost [data-resin]').first.click()
+    lab.page.locator('#labHost [data-help=det]').click()
+    lab.page.locator('#labHost dialog [data-go=guide]').click()
+    assert abs(guide.locator('#g-det').bounding_box()['y']) < 60
+    lab.go('guideoff')
+    assert lab.page.locator('#labHost .step').count() > 5
+
+
+def test_etikete_be_pilku(lab, printer):
+    """The label forbids grey pixels: no print, threshold 255. No weighing: the profile keeps its neutral numbers."""
+    lab.new('No grey', 'flex')
+    lab.settle_time()
+    lab.page.evaluate("()=>{const{S}=labUi.test.state();S.res.town={st:'done',t:7.8,base:35,model:'',a:{},ph:[],note:''};labUi.test.draw()}")
+    lab.page.locator('#labHost [data-sel=grey]').check()             # rubber has no figure, so grey is the user's choice
+    lab.start('grey')
+    lab.page.locator('#labHost #ng').check()
+    lab.go('nogrey')
+    assert 'No grey pixels' in lab.text() and not [x for x in printer.card.log if x['path'] in ('/upload', '/api/print/start')]
+    lab.start('pull')                                                # rubber has no detail plate: Stretching is weighed instead
+    assert 'Two prints of different size' in lab.text() and 'the Town' in lab.text()
+    lab.go('path')
+    lab.go('done')
+    assert '255, no grey pixels' in lab.text() and 'not measured' in lab.text()
+    lab.go('save')
+    lab.go('pset')
+    lab.page.locator('#labHost dialog', has_text='Saved: 0.05 mm').wait_for()
+    p = printer.card.p['profiles']['no-grey']
+    assert (p['greyThreshold'], p['calFactor'], p['calFixedMl']) == (255, 1, 0)
+
+
+def test_sanaudu_skaiciavimas(lab):
+    """Two weighings -> a line, one -> a rough factor, nonsense -> nothing."""
+    c = lambda l: lab.page.evaluate('l=>labUi.test.calibrate(l,15)', l)
+    two = c([{'raw': 1.43, 'used': 2.45}, {'raw': 2.4, 'used': 3.64}])
+    assert two['n'] == 2 and two['k'] == pytest.approx(1.227, abs=.001) and two['f'] == pytest.approx(.696, abs=.001)
+    assert c([{'raw': 1.43, 'used': 2.0}])['n'] == 1
+    assert c([{'raw': 1.43, 'used': 2.0}, {'raw': 1.5, 'used': 2.4}])['n'] == -1    # too alike to draw a line
+    assert c([{'raw': 1.43, 'used': 2.8}, {'raw': 2.4, 'used': 2.9}])['n'] == -1    # the bigger one took no more
+    assert c([{'raw': 1, 'used': 4}]) is None and c([]) is None
+    assert [lab.page.evaluate('m=>labUi.test.greyOf(m)', m) for m in (1, 8, 9, 16)] == [255, 144, 128, 16]
+
+
+@pytest.mark.parametrize('cubes', [0, 2])
+def test_testas_pradetas_sena_versija(lab, printer, cubes):
+    """A resin begun with 0.1.6 keeps its answers; cubes already printed mean the first layers hold."""
+    q = lambda t, model, a: dict(t=t, base=35, model=model, a=a, ph=[], note='')
+    rec = dict(v=1, id='r-old', rev=3, upd=5, scr='path', name='Old G217', type='tough', lh=.05, center=14, base=35, bl=4, start=11.9, step='time',
+               sel=dict(strip=True, time=True, town=True, fine=False, det=True, walls=False, bend=True, clip=True, pull=False, steps=True, tall=True, mini=True),
+               res=dict(strip=dict(st='done', **q(14, 'strip', dict(bar='6')))),
+               prints=[q(t, 'cube', dict(stick='yes', inside='clog', bottom='flat')) for t in (11.9, 9.8)[:cubes]])
+    (printer.card.root / 'tmlab' / 'r-old.json').write_text(json.dumps(rec))
+    lab.open()
+    lab.page.locator('#labHost [data-resin]').click()
+    s = lab.page.evaluate('labUi.test.state().S')
+    assert (len(s['prints']), s['start'], s['res']['strip']['a']) == (cubes, 11.9, {'bar': '6'})
+    assert (s['sel']['base'], s['sel']['grey'], s['sel']['fine']) == (not cubes, True, False)
+    assert not s['thick'] and lab.page.locator('#labHost [data-test=rest]').count() == 0
+    cur = lab.page.locator('#labHost .step.cur').inner_text()
+    assert ('Exact time' if cubes else 'First layers') in cur
+    lab.start('time' if cubes else 'base')
+    assert lab.page.locator('#labHost [data-go=ask]').is_enabled()
