@@ -43,6 +43,7 @@ FIELDS = {  # form field -> (JSON field, low, high, decimals)
     "fast_lift_feedrate": ("fastLiftFeedrate", 20, 50, 0), "drop_back_feedrate": ("dropBackFeedrate", 20, 50, 0),
     "grey_threshold": ("greyThreshold", 0, 255, 0), "pre_exposure_wait": ("preExposureWait", 0, 10, 1),
     "density": ("density", .8, 2, 3), "cal_factor": ("calFactor", .5, 2, 3), "cal_fixed_ml": ("calFixedMl", 0, 5, 2)}
+RAW = {"TMLab-town": 1.43, "TMLab-detail": 2.40, "TMLab-stretch": .60}   # ml, what the printer counts
 FAST = {"layerHeight": .05, "baseExposure": 18, "regularExposure": 8.0, "baseLayers": 4, "transitionLayers": 5,
         "slowLiftDistance": 1, "fastLiftDistance": 2, "slowLiftFeedrate": 40, "fastLiftFeedrate": 50,
         "dropBackFeedrate": 50, "greyThreshold": 144, "preExposureWait": 0, "density": 1.157, "calFactor": 1.01,
@@ -83,6 +84,7 @@ class Card:
     def end(self, how):
         if self.job and not self.job["dry"]:
             self.p["last"] = {"name": self.job["name"], "result": how, "at": int(time.time())}
+            self.p["raw"] = RAW.get(self.job["name"], 1.0)
             self.save()
         self.job = None
 
@@ -174,6 +176,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(c.status())
         if p == "/api/config":
             return self.send(dict(c.p["config"], ok=True, locked=c.busy(), resinProfile=c.p["selected"], dryRun=c.mock["dryRun"], vatMl=15,
+                                  vatEmptyG=56.56, lastPrintRawMl=c.p.get("raw", -1),
                                   wifiEnabled=True, webDashboardEnabled=True, slicerOn=True, resinDensity=1.1, connectBaseUrl=""))
         if c.busy():                              # everything below needs the card
             return self.fail(409, "printer busy")
@@ -290,6 +293,8 @@ class H(BaseHTTPRequestHandler):
         if act == "select":
             if name not in pr:
                 return self.fail(404, "profile not found")
+            if name != c.p["selected"]:
+                c.p["raw"] = -1                    # the count belonged to the other resin
             c.p["selected"] = name
         elif act == "save":
             if form.get("mode") == "new" and name in pr:

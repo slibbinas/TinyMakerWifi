@@ -11,7 +11,7 @@ const profileForm=(name,display,o)=>({name,display,layer_height:o.lh.toFixed(2),
 /* The same fields of a profile already on the printer: its tests print with them, and
    saving the new time must not lose them. */
 const ownOf=p=>Object.fromEntries(Object.keys(REST_OF).map(k=>[k,+p[camel(k)]]).filter(([,v])=>isFinite(v)));
-const matches=(p,o)=>p&&Math.abs(p.layerHeight-o.lh)<.001&&Math.abs(p.regularExposure-o.t)<.051&&+p.baseExposure===+o.base&&+p.baseLayers===+o.bl;
+const matches=(p,o)=>p&&Math.abs(p.layerHeight-o.lh)<.001&&Math.abs(p.regularExposure-o.t)<.051&&+p.baseExposure===+o.base&&+p.baseLayers===+o.bl&&(!o.own||o.own.grey_threshold===undefined||+p.greyThreshold===o.own.grey_threshold)&&(!o.own||o.own.pre_exposure_wait===undefined||Math.abs(p.preExposureWait-o.own.pre_exposure_wait)<.051);
 const CFG=['layerHeight','baseExposure','regularExposure','baseLayers','transitionLayers','slowLiftDistance','fastLiftDistance','slowLiftFeedrate','fastLiftFeedrate','dropBackFeedrate','greyThreshold','preExposureWait'];
 const refresh=async()=>{try{await B.loadConfig();await B.loadResinProfiles()}catch(e){}};
 async function setProfile(o){
@@ -26,6 +26,13 @@ async function setProfile(o){
  if(!matches(p,o))throw new Error('The printer stored other numbers than the ones sent. Nothing was started.');
  if(now.selected!==TEST)await B.api('/api/resin-profile/select',{method:'POST',body:form({name:TEST})},15000);
  await refresh();return true}
+/* What the vat weighs empty and holds; the printer knows better than these two. */
+let VAT={g:56.56,ml:15};
+const vatOf=c=>{VAT={g:+c.vatEmptyG||VAT.g,ml:+c.vatMl||VAT.ml}};
+/* The printer's own count of a weighed print (raw -1 = still to be read). It forgets the
+   count as soon as another resin is selected, so it is read before the old one goes back. */
+const uncounted=()=>Object.values(RECS).find(r=>r.cur&&r.cur.w&&r.cur.w.raw===-1);
+async function takeCount(){const r=uncounted();if(!r)return;const c=await B.api('/api/config'),w=r.cur&&r.cur.w;if(!w)return;vatOf(c);w.raw=+c.lastPrintRawMl>0?+c.lastPrintRawMl:0;mark(r);schedule();if(S===r&&$('#wo'))$('#wo').innerHTML=usedTx(r.cur)}
 let restoring=false,restoreAt=0;
 /* From the first profile request until the print has started (or failed) the profile is
    ours: the two-second tick must not give the old one back in the middle of it. */
@@ -35,8 +42,9 @@ async function claim(){if(starting)return false;starting=true;for(let i=0;restor
 async function ours(){if((await B.api('/api/resin-profile')).selected!==TEST)throw new Error('The resin profile on the printer changed meanwhile. Nothing was started, try again.')}
 /* Give the user's resin back. Safe to call any time; does nothing while printing. */
 async function restoreProfile(){
- if(restoring||starting||!SET.prev||guard()||Date.now()<restoreAt)return;restoring=true;
- try{const p=await B.api('/api/resin-profile');
+ if(restoring||starting||!(SET.prev||uncounted())||guard()||Date.now()<restoreAt)return;restoring=true;
+ try{await takeCount();if(!SET.prev)return;
+  const p=await B.api('/api/resin-profile');
   if(p.selected===TEST&&SET.prev!==TEST)await B.api('/api/resin-profile/select',{method:'POST',body:form({name:SET.prev})},15000);
   SET.prev='';mark(SET);schedule();await refresh()}
  catch(e){restoreAt=Date.now()+30000;if(/not found/.test(e.message)){SET.prev='';mark(SET);note('Your previous resin profile is gone from the card. Pick a resin in Settings before printing.')}}
@@ -45,24 +53,34 @@ async function restoreProfile(){
 const cards=()=>(B.files()||[]).filter(f=>f.type==='model'&&f.printable!==false).map(f=>f.name);
 const cardModel=key=>{const l=cards(),n=SET.models[key],d=modelOf(key).card;return l.includes(n)?n:l.includes(d)?d:''};
 
+/* A model with ready layers goes to the card by itself, the slicer has nothing to do with it. */
+async function sendZip(key){const m=modelOf(key);work('Sending the model to the printer...');
+ const r=await fetch(B.GHP+'lab/models/'+m.card+'.zip').catch(()=>null);if(!r||!r.ok)throw new Error('Could not download the model, the internet is needed once.');
+ const f=new FormData();f.append('action','replace');f.append('source','resin_lab');f.append('file',await r.blob(),m.card+'.zip');
+ await B.api('/upload',{method:'POST',body:f},60000);
+ for(let i=0;i<60;i++){await pause(1000);await B.refreshStatus().catch(()=>{});const s=B.status();if(!s||s.busy)continue;await B.loadFiles();if(cardModel(key))return}
+ throw new Error('The printer has not unpacked the model. Look at its screen and try again.')}
+
 async function startPrint(){
  const g=guard();if(g)return note(g);
+ if(modelOf(modelKey()).zip&&!cardModel(modelKey())){try{await sendZip(modelKey())}catch(e){done();return note(e.message)}done();const b=guard();if(b)return note(b)}
  const model=cardModel(modelKey());if(!model)return note('This model is not on the printer yet.');
- const s=B.status(),dry=!!s.dryRun,o=setup();
+ const s=B.status(),dry=!!s.dryRun,o=setup(),wb=weighs(S.step)&&!dry?before():'';
  if(dry&&await ask('Dry run is on','The printer will only move, nothing will cure. There will be nothing to judge.',[['Start anyway',1],['Cancel',0]])!==1)return;
- if(s.askRefill&&!dry&&await ask('Is the vat full?','The printer counts how much resin is left.',[['Yes, filled full',1],['No',0]])===1)await B.api('/api/vat/refilled',{method:'POST'}).catch(()=>{});
+ if(s.askRefill&&!dry&&!wb&&await ask('Is the vat full?','The printer counts how much resin is left.',[['Yes, filled full',1],['No',0]])===1)await B.api('/api/vat/refilled',{method:'POST'}).catch(()=>{});
  work('Preparing the printer...');
  if(!await claim())return;
  try{
   if(!await setProfile(o)){done();return}
-  S.cur={t:S.t,base:S.base,model:T[S.step].model||S.step,a:S.step==='mini'?{fig:S.fig}:{},ph:[],note:'',at:Date.now()};
+  if(wb)await B.api('/api/vat/weight',{method:'POST',body:form({grams:nf(wb)})}).catch(()=>{});   // after the profile: the printer counts with its density
+  S.cur={t:S.t,base:S.base,model:T[S.step].model||S.step,a:S.step==='mini'?{fig:S.fig}:S.step==='rest'?{s:String(S.wait)}:{},ph:[],note:'',at:Date.now(),...(wb?{w:{b:wb,a:'',raw:0}}:{})};
   S.run={model,at:Date.now(),lp:(s.lastPrint&&s.lastPrint.at)||0,seen:false,dry,ended:''};S.scr='run';mark(S);await flush();
   const url=f=>'/api/print/start?name='+encodeURIComponent(model)+(f?'&force=1':'');
   let r=null;await ours();try{r=await B.api(url(0),{method:'POST'},15000)}catch(e){if(!await started(model))throw e}
   if(r&&r.warning==='low_resin'){done();
    if(await ask('Little resin left','By the printer\'s count there is '+r.vatRemainingMl+' ml.',[['Start anyway',1],['Cancel',0]])!==1)throw new Error('');
    await ours();try{await B.api(url(1),{method:'POST'},15000)}catch(e){if(!await started(model))throw e}}
-  S.run.at=Date.now();done();B.refreshStatus();go('run')}
+  S.run.at=Date.now();S.wb=null;done();B.refreshStatus();go('run')}
  catch(e){done();S.run=null;S.cur=null;S.scr='print';draw();starting=false;restoreAt=0;restoreProfile();if(e.message)note(e.message)}
  finally{starting=false}}
 /* The answer got lost on the way: did the print start all the same? */
@@ -70,7 +88,7 @@ async function started(model){for(let i=0;i<4;i++){await pause(1500);await B.ref
 
 async function startStrip(){
  const g=guard();if(g)return note(g);work('Preparing the printer...');if(!await claim())return;
- try{if(!await setProfile({t:S.center,base:S.base,bl:S.bl,lh:S.lh,own:S.own})){done();return}
+ try{if(!await setProfile({t:S.center,base:S.base,bl:S.bl,lh:S.lh,own:props()})){done();return}
   S.cur={t:S.center,base:S.base,model:'strip',a:{},ph:[],note:'',at:Date.now()};S.run=null;done();go('run')}
  catch(e){done();note(e.message);starting=false;restoreAt=0;restoreProfile()}
  finally{starting=false}}
@@ -84,8 +102,8 @@ function tick(){
   else{const l=s.lastPrint,fresh=l&&l.name===u.model&&l.result!=='printing'&&(l.at!==u.lp||u.seen);
    if(u.dry?u.seen:fresh)end(r,u.dry?'dry':l.result);else if((u.seen||Date.now()-u.at>45000)&&!(l&&l.result==='printing')){u.miss=(u.miss||0)+1;if(u.miss>5)end(r,'unknown')}}}
  if(S&&S.scr==='run'&&S.step!=='strip')progress(s);
- if(!s.busy){if(!r&&SET.prev&&!Object.values(RECS).some(x=>x.scr==='run'&&x.step==='strip'))restoreProfile();if((Object.keys(DIRTY).length||Object.keys(DEL).length)&&!working&&sync.s==='wait')schedule()}}
-function end(r,how){r.run.ended=how;const ok=how==='finished';r.scr=ok?(T[r.step].wait?'printed':'eval'):'ended';if(ok)r.run=null;mark(r);schedule();restoreAt=0;if(S===r)draw();restoreProfile()}
+ if(!s.busy){if(!r&&(SET.prev||uncounted())&&!Object.values(RECS).some(x=>x.scr==='run'&&x.step==='strip'))restoreProfile();if((Object.keys(DIRTY).length||Object.keys(DEL).length)&&!working&&sync.s==='wait')schedule()}}
+function end(r,how){r.run.ended=how;if(r.cur&&r.cur.w&&how!=='dry'&&how!=='unknown')r.cur.w.raw=-1;const ok=how==='finished';r.scr=ok?(T[r.step].wait?'printed':'eval'):'ended';if(ok)r.run=null;mark(r);schedule();restoreAt=0;if(S===r)draw();restoreProfile()}
 function progress(s){const b=$('#pb'),p=$('#pt');if(!b||!p)return;const mine=s.busy&&s.model===S.run.model,n=s.totalLayers?Math.round(s.currentLayer/s.totalLayers*100):0;
  b.style.width=(mine?n:0)+'%';p.textContent=mine?n+' %, '+'layer '+(s.layerText||'')+(s.remainingTime?', '+'left '+s.remainingTime:''):s.busy?'The printer is doing something else: '+(s.model||s.state||''):'Waiting for the printer...'}
 

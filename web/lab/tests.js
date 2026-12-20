@@ -1,6 +1,6 @@
 /* ---------- TEXTS AND TESTS ----------
    Records keep only the codes (o[0] of every answer), never the words. */
-const ORD=['strip','time','town','fine','det','walls','bend','clip','pull','steps','tall','mini'];
+const ORD=['strip','base','rest','time','town','fine','det','walls','bend','clip','pull','steps','tall','grey','mini'];
 const G=()=>S.type==='flex';
 const mmo=a=>a.map(v=>[v,v,'']);
 const REST=['Wash and dry it','Cure for 5 min','Let it rest for a day'];
@@ -11,6 +11,8 @@ const TYPES={
  flex:{n:'Rubber',d:'flexible, F69',s:'What matters most: it must spring back',on:['bend','pull','walls']}};
 const T={
  strip:{n:'Strips',et:1,must:1,img:'strip',q:'From how many seconds does the resin cure at all?',time:'about 1 min',how:['Take the plate off and pour resin in','The printer lights 8 strips by itself, no model needed','Rinse the film with the strips and count the holes: strip no. 3 has 3 holes']},
+ base:{n:'First layers',et:1,must:1,raw:1,svg:()=>PADS,q:'How long must the first layers cure to hold, and still come off by hand?',time:'about 35 min',how:['Take the pads off by their handles, with your fingers','Wash them and look through the slots against a lamp']},
+ rest:{n:'Wait before light',et:1,must:1,raw:1,svg:()=>SQUARES,q:'Does the resin need a moment to settle before each layer?',time:'about 18 min',how:['Wash and dry the squares','Compare the sides of the big square with the sides of the small one, not the top'],out:a=>a.s==='1'?'Wait 1 s':'No wait needed'},
  time:{n:'Exact time',et:1,must:1,img:'cube',model:'cube',q:'What is the shortest time with the cube still flat?',time:'2 h each, usually 3-4 cubes'},
  town:{n:'AmeraLabs Town',et:1,must:1,img:'town',model:'town',q:'Do thin parts survive at this time?',time:'about 1 h 50 min'},
  fine:{n:'Fine cube',et:2,img:'fine',q:'Does the resin survive washing and drying?',time:'about 1 h 50 min',how:['Look at it right after taking it off','Wash it the same way as the big cube, and look again','Look once more when it is dry'],
@@ -34,41 +36,46 @@ const T={
   out:a=>(a.read==='no'?'Text not readable through any step':'Text readable through '+a.read+' mm')+(a.yellow==='no'?', not yellow':', yellow from '+a.yellow+' mm'),later:()=>[7,30],laterN:'Clear steps: is it more yellow'},
  tall:{n:'Town at 0.10 mm',et:4,img:'town',q:'Is the time worked out for thicker layers right?',time:'about 1 h',how:['The same Town, only the layers are twice as thick','Wash and dry it, and judge it before curing'],
   f:[{k:'v',t:'How did it turn out?',o:[['ok','Well','thin parts fine, windows open'],['clog','Windows filled in','thin parts fine'],['thin','Thin parts broke','or bent: the layer is too soft'],['off','Came off the plate','says nothing about the time']]}],out:a=>({ok:'0.10 mm works',clog:'0.10 mm works, small windows fill in',thin:'0.10 mm: thin parts break, needs longer',off:'0.10 mm: came off the plate, repeat'})[a.v]},
+ grey:{n:'Grey edges',et:4,svg:()=>greySvg(0,0),q:'From which shade of grey does the resin start to cure? Only small, detailed models need it.',time:'about 17 min',out:a=>a.no?'No grey pixels, as the label says':'Grey threshold '+greyOf(+a.m)},
  mini:{n:'Complex figure',et:4,img:()=>FIG[S.fig||suggest().k].img,q:'Can the resin print a real, complex thing?',time:'4-5 h',how:['Wash and dry it','Look at the thin places and the faces','Photograph it: a good figure becomes the cover of this resin'],
   f:[{k:'ok',t:'How did it turn out?',o:[['yes','Well','good enough to show'],['part','With flaws','some parts broke or filled in'],['no','It failed','the cube stays on the cover']]}],out:a=>FIG[a.fig].n+': '+({yes:'it worked',part:'with flaws',no:'it failed'})[a.ok]}};
 /* Other people's models: never bundled, only named. A link only where we know it. */
 const FIG={kolona:{n:'Column of people',lv:'Easiest',d:'For dark resins: the shape shows through the gaps',img:'kolona',by:'caomengge, CC BY 4.0'},
  bokstas:{n:'Tower of Agony',lv:'Medium',d:'Faces, fingers, folds. The one resins are compared on',img:'mini',by:'Naqash Afzal',url:'https://makerworld.com/en/models/3101093'},
  apolonas:{n:'Apollo and Daphne',lv:'Hardest',d:'Thin leaves. For when the Tower already works',img:'apolonas',by:'Andrew, CC BY 4.0'}};
-const STAGES={1:['Time','required for every resin'],2:['Fine detail','picked by resin type'],3:['Material','picked by resin type'],4:['Finale','the last print and the verdict']};
-const COL={strip:'Strips',time:'Time',town:'Town',fine:'Fine cube',det:'Detail',walls:'Walls',bend:'Bending',clip:'Clip',pull:'Stretching',steps:'Clarity',tall:'0.10 mm',mini:'Figure'};
+const STAGES={1:['Time','required for every resin'],2:['Fine detail','picked by resin type'],3:['Material','picked by resin type'],4:['Finale','optional']};
+const COL={strip:'Strips',base:'First layers',rest:'Wait',time:'Time',town:'Town',fine:'Fine cube',det:'Detail',walls:'Walls',bend:'Bending',clip:'Clip',pull:'Stretching',steps:'Clarity',tall:'0.10 mm',grey:'Grey edges',mini:'Figure'};
 const TXT={inside:{open:'inside open',part:'inside partly filled',clog:'inside filled'},bottom:{flat:'bottom flat',bow:'bottom bent'},thin:{ok:'thin parts fine',broken:'thin parts break'},win:{open:'windows open',clog:'windows filled'}};
 function suggest(){const ok=S.figs.filter(f=>f.a.ok==='yes').map(f=>f.a.fig),fine=S.res.fine&&S.res.fine.a&&S.res.fine.a.crack;
  if(ok.includes('bokstas'))return{k:'apolonas',w:'The Tower already worked, the hardest one is next.'};
  if(fine==='off'||S.figs.some(f=>f.a.fig==='bokstas'&&f.a.ok==='no'))return{k:'kolona',w:fine==='off'?'The beams of the fine cube broke, so start with the easiest one.':'The Tower failed, try an easier one.'};
  return{k:'bokstas',w:'It is printed with every resin, so the results can be compared.'}}
-const fits=id=>{if(T[id].must)return true;if(id==='mini')return S.type!=='flex';return{fine:S.type!=='flex',det:true,walls:S.type==='flex',bend:true,clip:S.type==='tough',pull:S.type==='flex',steps:S.clear,tall:S.lh===.05}[id]};
-/* A resin picked from the printer already has a time: its strips are optional. */
-const must=id=>!!T[id].must&&!(id==='strip'&&S.known);
-const preset=()=>{S.sel={};ORD.forEach(id=>S.sel[id]=must(id)||TYPES[S.type].on.includes(id)||(id==='fine'&&S.ww&&S.type!=='flex')||(['steps','tall'].includes(id)&&S.clear))};
+const fits=id=>{if(id==='rest')return S.thick;if(T[id].must)return true;if(id==='mini')return S.type!=='flex';return{grey:true,fine:S.type!=='flex',det:true,walls:S.type==='flex',bend:true,clip:S.type==='tough',pull:S.type==='flex',steps:S.clear,tall:S.lh===.05}[id]};
+/* A resin picked from the printer already has its numbers: the strips and the first layers are
+   optional. So are the first layers once cubes have been printed with them (a test begun
+   before 0.1.7). */
+const must=id=>!!T[id].must&&!(S.known&&(id==='strip'||id==='base'))&&!(id==='base'&&S.prints.length&&!S.bases.length&&!S.res.base);
+const preset=()=>{S.sel={};ORD.forEach(id=>S.sel[id]=must(id)||TYPES[S.type].on.includes(id)||(id==='fine'&&S.ww&&S.type!=='flex')||(['steps','tall'].includes(id)&&S.clear));S.sel.grey=S.sel.mini};
 /* The type with what comes on top of it, in words. */
-const kindTx=r=>TYPES[r.type].n+(r.clear?', clear':'')+(r.ww?', water-washable':'');
+const kindTx=r=>TYPES[r.type].n+(r.clear?', clear':'')+(r.ww?', water-washable':'')+(r.thick?', thick':'');
 /* The 0.10 mm profile of a resin tested at 0.05 mm: worked out, until Town has been printed
    with it. S.tall = the time tried or suggested after a try; a new 0.05 mm time clears it. */
 const tall=()=>{const t=S.tall||r1(clamp(S.found*RULES.tall,RULES.limits.time)),r=S.res.tall;
- return{t,base:S.base,bl:Math.max(1,Math.round(S.bl/2)),lh:.1,own:S.own,ok:!!r&&r.st==='done'&&['ok','clog'].includes(r.a.v)&&Math.abs(r.t-t)<.05}};
+ return{t,base:S.base,bl:Math.max(1,Math.round(S.bl/2)),lh:.1,own:props(),ok:!!r&&r.st==='done'&&['ok','clog'].includes(r.a.v)&&Math.abs(r.t-t)<.05}};
 const tallNote=o=>o.ok?'checked with Town':'calculated, not printed';
 /* What the test on the screen prints with. */
-const setup=()=>S.step==='tall'?{...tall(),t:S.t}:{t:S.t,base:S.base,bl:S.bl,lh:S.lh,own:S.own};
+const setup=()=>S.step==='tall'?{...tall(),t:S.t}:{t:S.t,base:S.base,bl:S.bl,lh:S.lh,own:S.step==='grey'?{...props(),grey_threshold:0}:S.step==='rest'?{...props(),pre_exposure_wait:S.wait}:props()};
 const route=()=>ORD.filter(id=>fits(id)&&S.sel[id]);
 const st=id=>S.res[id]?S.res[id].st:'todo',next=()=>route().find(id=>st(id)==='todo');
 
 /* ---------- MODELS ----------
    file: our own STL on gh-pages (lab/models/<file>.stl.gz), card: the name the slicer gets.
+   zip: ready layers (lab/models/<card>.zip): a slicer cannot make shades of grey.
    sup 'no' = flat on the plate, printed as it stands; 'regular' = lifted on supports with
    a raft. Town and the figures are not ours: the user brings the file. */
 const LIFT={sup:'regular',raft:'3',place:'lift'},FLAT={sup:'no',raft:'0',place:'auto'};
 const MODELS={
+ base:{file:'TM_rankeneles',card:'TMLab-first-layers',...FLAT},rest:{file:'TM_base_testas',card:'TMLab-wait',...FLAT},grey:{zip:1,card:'TMLab-grey-edges'},
  time:{file:'TM_test_S16',card:'TMLab-cube',...LIFT},fine:{file:'TM_test_Dmax20',card:'TMLab-fine-cube',...LIFT},
  town:{card:'TMLab-town',size:30,by:'AmeraLabs',url:'https://ameralabs.com/blog/town-calibration-part/',...LIFT},
  det:{file:'TM_detales',card:'TMLab-detail',...FLAT},walls:{file:'TM_sieneles',card:'TMLab-walls',...FLAT},
@@ -76,3 +83,21 @@ const MODELS={
  pull:{file:'TM_tempimas',card:'TMLab-stretch',...FLAT},steps:{file:'TM_laipteliai',card:'TMLab-clear-steps',...FLAT}};
 const modelKey=()=>S.step==='mini'?'mini-'+S.fig:S.step==='tall'?'town':S.step;
 const modelOf=key=>key.startsWith('mini-')?{card:'TMLab-'+{kolona:'column',bokstas:'tower',apolonas:'apollo'}[key.slice(5)],by:FIG[key.slice(5)].by,url:FIG[key.slice(5)].url,...LIFT}:MODELS[key];
+
+/* ---------- WHAT THE TESTS MEASURED ----------
+   Always worked out from the answers, never stored: fixing an answer fixes the number. */
+const nf=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:0};
+const dens=()=>S.dens||(S.own.density||1.1).toFixed(2);
+const densOk=()=>nf(dens())>=USE.density[0]&&nf(dens())<=USE.density[1];
+/* Weighed prints: Town and one of another size. Rubber has no detail plate in its path. */
+const second=()=>S.type==='flex'&&!S.sel.det?'pull':'det';
+const weighs=id=>id==='town'||id===second();
+const lastOf=id=>{if(id==='town')return S.prints.filter(p=>p.model==='town'&&p.w).at(-1);const r=S.res[id];return r&&(r.st==='wait'?r.cur:r)};
+const usedMl=c=>{const w=c&&c.w,b=w?nf(w.b):0,a=w?nf(w.a):0;return a&&b>a&&densOk()?(b-a)/nf(dens()):0};
+const weighed=()=>['town',second()].map(id=>({id,c:lastOf(id)})).filter(x=>x.c&&x.c.w&&x.c.w.raw>0&&usedMl(x.c)&&!farOff(usedMl(x.c),x.c.w.raw)).map(x=>({id:x.id,raw:x.c.w.raw,used:usedMl(x.c)})).sort((x,y)=>x.raw-y.raw);
+const calib=()=>calibrate(weighed(),VAT.ml);
+/* One weighing is a rough number: it does not replace what the profile already has. */
+const keepsOld=c=>!!c&&c.n!==2&&((S.own.cal_factor||1)!==1||!!S.own.cal_fixed_ml);
+const measured=()=>{const o={},g=S.res.grey,r=S.res.rest,c=calib();if(r&&r.st==='done')o.pre_exposure_wait=+r.a.s;if(g&&g.st==='done')o.grey_threshold=g.a.no?255:greyOf(+g.a.m);
+ if(densOk()&&(S.dens||weighed().length))o.density=nf(dens());if(c&&!keepsOld(c)){o.cal_factor=Math.round(c.k*1000)/1000;o.cal_fixed_ml=Math.round(c.f*100)/100}return o};
+const props=()=>({...S.own,...measured()});
