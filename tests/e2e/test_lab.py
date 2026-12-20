@@ -218,6 +218,11 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
             lab.start('tall')
     lab.start('mini')
     assert 'Naqash Afzal' in lab.text()
+    for fig in ('kolona', 'apolonas', 'bokstas'):                    # the author, the source and the licence of every figure
+        lab.page.locator('#labHost [data-fig=%s]' % fig).click()
+        urls = [x.get_attribute('href') for x in lab.page.locator('#labHost #main a').all()]
+        assert len([u for u in urls if '/models/' in u or '/3d-models/' in u]) >= 1
+        assert any('creativecommons.org/licenses/by/4.0' in u for u in urls) == (fig != 'bokstas')
     lab.print_()
     lab.see('Judge: Complex figure')
     lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'b.jpg'))
@@ -1013,6 +1018,8 @@ def test_pilkumas_kartu_su_figura(lab):
     """Grey edges follow the figure's box, and can be left out alone."""
     lab.new('Boxes', 'tough')
     box = lambda k: lab.page.locator('#labHost [data-sel=%s]' % k)
+    assert not lab.page.locator('#labHost .step svg').count()          # every test shows its model, no flat drawing
+    assert '1 of 3 figures' in lab.page.locator('#labHost .step[data-test=mini]').inner_text()
     assert [x.get_attribute('data-test') for x in lab.page.locator('#labHost .step').all()][-2:] == ['grey', 'mini']
     assert box('mini').is_checked() and box('grey').is_checked()
     box('mini').uncheck()
