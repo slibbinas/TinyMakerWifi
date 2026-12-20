@@ -22,25 +22,29 @@ const openDb=()=>new Promise(res=>{let q;try{q=indexedDB.open(DB,1)}catch(e){ret
 /* A record may come from another browser or a hand-edited file: keep only what we know. */
 const numOr=(v,d,lim)=>{v=+v;return isFinite(v)&&v>0?(lim?clamp(v,lim):v):d};
 const SLUG=/^[a-z0-9_-]{1,80}$/,BUY=/^https:\/\/tinymakerwifi\.com\/[\w\/.-]{1,80}$/;
+const WG=/^[\d.,]{1,8}$/;        // a weight or a density, as it was typed
 const PHN=/^[a-z0-9-]{1,48}\.jpg$/;
 function tidyTest(c){c=c||{};const a={};Object.entries(c.a||{}).forEach(([k,v])=>{if(/^[a-z]{1,8}$/.test(k))a[k]=String(v).slice(0,12)});
- return{t:numOr(c.t,14,RULES.limits.time),base:Math.round(numOr(c.base,35,RULES.limits.base)),model:String(c.model||'').slice(0,12),a,ph:(c.ph||[]).filter(p=>p&&PHN.test(p.n)).map(p=>({n:p.n,kb:Math.round(+p.kb||0)})),note:String(c.note||'').slice(0,2000),at:+c.at||0}}
+ return{t:numOr(c.t,14,RULES.limits.time),base:Math.round(numOr(c.base,35,RULES.limits.base)),model:String(c.model||'').slice(0,12),a,ph:(c.ph||[]).filter(p=>p&&PHN.test(p.n)).map(p=>({n:p.n,kb:Math.round(+p.kb||0)})),note:String(c.note||'').slice(0,2000),at:+c.at||0,...(c.w&&WG.test(c.w.b)?{w:{b:c.w.b,a:WG.test(c.w.a)?c.w.a:'',raw:+c.w.raw||0}}:{})}}
 function tidy(r){const o=NEW(),s={...o};
  ['name','dec','step','fig','dev'].forEach(k=>{if(typeof r[k]==='string')s[k]=r[k].slice(0,60)});
- s.id=r.id;s.rev=+r.rev||0;s.upd=+r.upd||0;s.type=TYPES[r.type]?r.type:'std';s.clear=!!r.clear||r.type==='clear';s.ww=!!r.ww;   // clear was a type until 0.1.4
+ s.id=r.id;s.rev=+r.rev||0;s.upd=+r.upd||0;s.type=TYPES[r.type]?r.type:'std';s.clear=!!r.clear||r.type==='clear';s.ww=!!r.ww;s.thick=!!r.thick;s.wait=+r.wait===1?1:0;   // clear was a type until 0.1.4
  s.saved=!!r.saved;s.lh=+r.lh===.1?.1:.05;
  s.center=numOr(r.center,14,RULES.limits.time);s.base=Math.round(numOr(r.base,35,RULES.limits.base));s.bl=Math.round(numOr(r.bl,4,RULES.limits.layers));
  s.t=numOr(r.t,null,RULES.limits.time);s.start=numOr(r.start,s.center,RULES.limits.time);s.found=numOr(r.found,null,RULES.limits.time);
  ORD.forEach(id=>{if(r.sel&&id in r.sel)s.sel[id]=!!r.sel[id];const q=r.res&&r.res[id];if(!q)return;
   s.res[id]=q.st==='wait'&&q.cur?{st:'wait',cur:tidyTest(q.cur)}:{st:'done',...tidyTest(q)}});
  if(r.sel&&'plates' in r.sel&&!('steps' in r.sel))s.sel.steps=!!r.sel.plates;   // four plates until 0.1.5
+ /* A test begun before 0.1.7: cubes already printed mean the first layers hold. */
+ if(r.sel&&Object.keys(r.sel).length){if(!('base' in r.sel))s.sel.base=!r.known&&!(r.prints||[]).length;if(!('grey' in r.sel))s.sel.grey=s.sel.mini&&!(r.res&&r.res.mini)}
+ s.bases=(r.bases||[]).map(tidyTest);s.rests=(r.rests||[]).map(tidyTest);s.dens=WG.test(r.dens)?r.dens:'';s.wb=r.wb&&WG.test(r.wb.g)?{g:r.wb.g,k:String(r.wb.k||'').slice(0,80)}:null;
  s.prints=(r.prints||[]).map(tidyTest).filter(p=>p.model==='cube'||p.model==='town');s.figs=(r.figs||[]).map(tidyTest).filter(f=>FIG[f.a.fig]);s.clr=(r.clr||[]).map(tidyTest);
  s.later=(r.later||[]).filter(l=>T[l.id]&&/^\d{4}-\d\d-\d\d$/.test(l.d)).map(l=>({id:l.id,d:l.d}));
  if(!T[s.step])s.step=null;if(!FIG[s.fig])s.fig=null;s.cur=r.cur&&s.step?tidyTest(r.cur):null;
  s.run=r.run&&typeof r.run.model==='string'&&s.step?{model:r.run.model.slice(0,64),at:+r.run.at||0,lp:+r.run.lp||0,seen:!!r.run.seen,dry:!!r.run.dry,ended:String(r.run.ended||'')}:null;
  s.tall=numOr(r.tall,null,RULES.limits.time);s.known=numOr(r.known,null,RULES.limits.time);s.from=SLUG.test(r.from)?r.from:'';s.slug=SLUG.test(r.slug)?r.slug:'';s.buy=BUY.test(r.buy)?r.buy:'';s.own={};Object.keys(REST_OF).forEach(k=>{const v=r.own&&r.own[k];if(typeof v==='number'&&isFinite(v)&&v>=0)s.own[k]=v});
  s.scr=V[r.scr]&&r.scr!=='home'?r.scr:'path';
- if((['eval','printed','run','ended'].includes(s.scr)&&!s.cur)||(s.scr==='advice'&&!s.prints.length)||(s.scr==='print'&&!s.step))s.scr='path';return s}
+ if((['eval','printed','run','ended'].includes(s.scr)&&!s.cur)||(s.scr==='advice'&&!(s.step==='base'?s.bases:s.step==='rest'?s.rests:s.prints).length)||(s.scr==='print'&&!s.step))s.scr='path';return s}
 
 const setSync=(s,t)=>{sync={s,t:t||''};const e=root&&$('#sync');if(e)e.textContent=syncText()};
 /* Said only when the answers are not on the printer: that they are is how it should be. */
@@ -60,7 +64,7 @@ const inTurn=fn=>()=>{working++;const p=queue.then(fn);queue=p.catch(()=>{}).the
 const readCard=async name=>{const r=await fetch('/api/lab/file?name='+name,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{busy:r.status===409});
  const j=await r.json();if(!j||typeof j!=='object')throw new Error('bad file');return j};
 const writeCard=async(name,blob)=>{const f=new FormData();f.append('file',blob,name);return B.api('/api/lab/file',{method:'POST',body:f},60000)};
-const photosOf=r=>{const n=[];const add=c=>c&&(c.ph||[]).forEach(p=>n.push(p.n));r.prints.forEach(add);r.figs.forEach(add);r.clr.forEach(add);add(r.cur);Object.values(r.res).forEach(q=>{add(q);add(q.cur)});return[...new Set(n)]};
+const photosOf=r=>{const n=[];const add=c=>c&&(c.ph||[]).forEach(p=>n.push(p.n));r.bases.forEach(add);r.rests.forEach(add);r.prints.forEach(add);r.figs.forEach(add);r.clr.forEach(add);add(r.cur);Object.values(r.res).forEach(q=>{add(q);add(q.cur)});return[...new Set(n)]};
 
 /* Push everything that is dirty. Returns when the card holds it (or throws with .why). */
 const flush=inTurn(async()=>{
