@@ -40,9 +40,9 @@ const T={
  mini:{n:'Complex figure',et:4,img:()=>FIG[S.fig||suggest().k].img,q:'Can the resin print a real, complex thing?',time:'4-5 h',pick:'1 of 3 figures, you choose at the start, ',how:['Wash and dry it','Look at the thin places and the faces','Photograph it: a good figure becomes the cover of this resin'],
   f:[{k:'ok',t:'How did it turn out?',o:[['yes','Well','good enough to show'],['part','With flaws','some parts broke or filled in'],['no','It failed','the cube stays on the cover']]}],out:a=>FIG[a.fig].n+': '+({yes:'it worked',part:'with flaws',no:'it failed'})[a.ok]}};
 /* Other people's models: never bundled, only named. A link only where we know it. */
-const FIG={kolona:{n:'Column of people',lv:'Easiest',d:'For dark resins: the shape shows through the gaps',img:'kolona',by:'caomengge, CC BY 4.0'},
+const FIG={kolona:{n:'Column of people',lv:'Easiest',d:'For dark resins: the shape shows through the gaps',img:'kolona',by:'caomengge',cc:1,url:'https://sketchfab.com/3d-models/makonde-ujamaa-family-tree-of-life-53110f6a63d6494a914ad4dfa2a61c09'},
  bokstas:{n:'Tower of Agony',lv:'Medium',d:'Faces, fingers, folds. The one resins are compared on',img:'mini',by:'Naqash Afzal',url:'https://makerworld.com/en/models/3101093'},
- apolonas:{n:'Apollo and Daphne',lv:'Hardest',d:'Thin leaves. For when the Tower already works',img:'apolonas',by:'Andrew, CC BY 4.0'}};
+ apolonas:{n:'Apollo and Daphne',lv:'Hardest',d:'Thin leaves. For when the Tower already works',img:'apolonas',by:'Andrew (apmcrory)',cc:1,url:'https://sketchfab.com/3d-models/berninis-apollo-and-daphne-baroque-57333014332a49f4b3346bc73ef7fc16'}};
 const STAGES={1:['Time','required for every resin'],2:['Fine detail','picked by resin type'],3:['Material','picked by resin type'],4:['Finale','optional']};
 const COL={strip:'Strips',base:'First layers',rest:'Wait',time:'Time',town:'Town',fine:'Fine cube',det:'Detail',walls:'Walls',bend:'Bending',clip:'Clip',pull:'Stretching',steps:'Clarity',tall:'0.10 mm',grey:'Grey edges',mini:'Figure'};
 const TXT={inside:{open:'inside open',part:'inside partly filled',clog:'inside filled'},bottom:{flat:'bottom flat',bow:'bottom bent'},thin:{ok:'thin parts fine',broken:'thin parts break'},win:{open:'windows open',clog:'windows filled'}};

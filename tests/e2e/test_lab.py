@@ -218,6 +218,11 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
             lab.start('tall')
     lab.start('mini')
     assert 'Naqash Afzal' in lab.text()
+    for fig in ('kolona', 'apolonas', 'bokstas'):                    # the author, the source and the licence of every figure
+        lab.page.locator('#labHost [data-fig=%s]' % fig).click()
+        urls = [x.get_attribute('href') for x in lab.page.locator('#labHost #main a').all()]
+        assert len([u for u in urls if '/models/' in u or '/3d-models/' in u]) >= 1
+        assert any('creativecommons.org/licenses/by/4.0' in u for u in urls) == (fig != 'bokstas')
     lab.print_()
     lab.see('Judge: Complex figure')
     lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'b.jpg'))
