@@ -902,12 +902,18 @@ def test_juosta_pulte(lab, printer):
     assert bar.is_hidden()                                                 # stays aside while nothing changes
     lab.page.evaluate("()=>openView('lab')")
     lab.see('First layers')                                                # the test is where it was
+    printer.card.layer = .4                                                # long enough to reload meanwhile
     lab.print_()
     lab.page.evaluate("()=>openView('home')")
     bar.filter(has_text='the printer uses the test profile').wait_for(timeout=5000)
     assert bar.locator('[data-a=leave]').is_hidden()                       # a running print has no Leave
     lab.page.evaluate("()=>openView('lab')")
-    lab.see('Judge: First layers, 35 s')
+    lab.go('home')                                                         # the lab shows the table of resins
+    lab.page.evaluate("()=>openView('home')")
+    bar.locator('[data-a=back]').click()                                   # opens this resin, not the list
+    lab.see('Printing: First layers')
+    printer.card.layer = .03
+    lab.page.locator('#labHost #main', has_text='Judge: First layers, 35 s').wait_for(timeout=30000)
     lab.page.evaluate("()=>openView('home')")
     bar.filter(has_text='waiting for your answers').wait_for(timeout=5000)  # a new step shows again
     bar.locator('[data-a=back]').click()

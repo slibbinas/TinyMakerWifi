@@ -137,15 +137,15 @@ function stripState(){
  const r=Object.values(RECS).find(x=>x.run&&!x.run.ended),rec=r||(flow&&S)||(S&&S.step&&SAY[S.scr]&&S);if(!rec)return null;
  const t=rec.step==='strip'?'':' '+(rec.step==='base'?rec.base:rec.step==='rest'?rec.wait:f1(rec.t))+' s',head='<b>Resin lab</b> · '+esc(nm(rec))+' · '+esc(T[rec.step].n+t)+' · ';
  if(r){const s=B.status()||{},mine=s.busy&&s.model===r.run.model,n=s.totalLayers?Math.round(s.currentLayer/s.totalLayers*100):0;
-  return{key:'',h:head+(r.step==='strip'?'the exposure test runs on the printer screen':(mine?'printing '+n+' %':'starting the print')+' · the printer uses the test profile')}}
+  return{rec,key:'',h:head+(r.step==='strip'?'the exposure test runs on the printer screen':(mine?'printing '+n+' %':'starting the print')+' · the printer uses the test profile')}}
  if(flow){const m=modelOf(flow.key),on=cards().includes(m.card);
-  return{key:'flow',h:head+esc(on?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer')}}
- return{key:rec.id+'|'+rec.step+'|'+rec.scr,h:head+SAY[rec.scr]}}
+  return{rec,key:'flow',h:head+esc(on?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer')}}
+ return{rec,key:rec.id+'|'+rec.step+'|'+rec.scr,h:head+SAY[rec.scr]}}
 function drawStrip(){
  const at=document.getElementById('dryRunBanner'),lab=document.getElementById('labView');if(!at)return;
  if(!strip){const c=document.createElement('style');c.textContent=STRIP_CSS;document.head.append(c);
   strip=document.createElement('section');strip.id='labBar';strip.hidden=true;strip.innerHTML='<span class="lm"></span><button type="button" data-a="back">Back to the test</button><button type="button" class="sec" data-a="leave">Leave</button>';
-  strip.onclick=e=>{const a=e.target.dataset.a;if(!a)return;const st=stripState();flow=null;if(a==='leave')left=st?st.key:'';else B.openLab();drawStrip()};
+  strip.onclick=e=>{const a=e.target.dataset.a;if(!a)return;const st=stripState();flow=null;if(a==='leave')left=st?st.key:'';else{if(st&&S!==st.rec){S=st.rec;draw()}B.openLab()}drawStrip()};
   at.before(strip)}
  const st=lab&&!lab.classList.contains('hidden')?null:stripState(),show=!!st&&!(st.key&&st.key===left);
  strip.hidden=!show;if(!show)return;
