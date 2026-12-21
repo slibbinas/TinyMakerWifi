@@ -16,7 +16,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="TinyMakerWifi - logo and the web dashboard during a print">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='8' y='40' width='48' height='9' rx='3' fill='%23e8720c'/><rect x='14' y='27' width='36' height='9' rx='3' fill='%23e8720c' opacity='.75'/><rect x='20' y='14' width='24' height='9' rx='3' fill='%23e8720c' opacity='.5'/><path d='M22 6 A14 14 0 0 1 42 6' fill='none' stroke='%234da3ff' stroke-width='5' stroke-linecap='round'/></svg>">
+<link rel="icon" type="image/png" sizes="144x144" href="https://tinymakerwifi.com/favicon.png">
+<link rel="apple-touch-icon" href="https://tinymakerwifi.com/apple-touch-icon.png">
 <script>(function(){try{var p=new URLSearchParams(location.search).get('theme');var t=(p==='light'||p==='dark')?p:localStorage.getItem('tmTheme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
 <style>
 :root{color-scheme:dark;--bg:#141416;--card:#1d1d20;--line:#26262a;--line2:#2c2c31;--text:#eee;--muted:#aaa;--muted2:#8a8a92;--tag:#bbb;--accent:#e8720c;--link:#84bcf8;--btnsec:#2e2e33;--btnsec-h:#3c3c42;--btnsec-t:#eee;--input:#1d1d20}
@@ -29,14 +30,13 @@ a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
 .hero{padding:56px 0 40px;text-align:center}
 .hero svg{width:72px;height:72px}
 h1{margin:10px 0 6px;font-size:38px;color:var(--accent)}
-.tag{font-size:18px;color:var(--tag);max-width:640px;margin:0 auto}
+.tag{font-size:18px;color:var(--tag);margin:0 auto}
 .cta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:520px;margin:26px auto 0;padding:0 20px;box-sizing:border-box}
 @media(min-width:760px){.cta{grid-template-columns:repeat(4,minmax(0,1fr));max-width:960px;padding:0 20px;box-sizing:border-box}}
 .shots{display:grid;grid-template-columns:1fr;gap:18px;max-width:520px;margin:34px auto 0;padding:0 20px;box-sizing:border-box;align-items:start;justify-items:center}
 @media(min-width:760px){.shots{grid-template-columns:1fr 1fr;max-width:960px;padding:0 20px;box-sizing:border-box}}
 .shots figure{margin:0}
 .shots img{width:100%;border-radius:14px;border:2px solid var(--accent);display:block}
-.shots figure:last-child img{border:0}
 .shots figcaption{font-size:13px;color:var(--muted2);margin-top:8px;text-align:center}
 .btn{display:block;background:var(--accent);color:#fff;font-weight:600;border-radius:10px;padding:13px 10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn:hover{background:#c95f06;text-decoration:none}
@@ -63,6 +63,34 @@ footer a{color:var(--muted2);text-decoration:underline}
 .themeSw button svg{width:18px;height:18px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .themeSw button:hover{color:var(--text)}
 .themeSw button[aria-pressed=true]{color:var(--accent)}
+.promo{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:22px 22px 24px}
+.promo h2{margin:0 0 4px}
+.promo .lead{color:var(--muted);margin:0 0 18px}
+.promo .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.promo .tile{display:flex;flex-direction:column;border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:var(--bg);color:var(--text);text-decoration:none}
+.promo .tile:hover{border-color:var(--accent);text-decoration:none}
+.promo .pic{height:170px;padding:12px;box-sizing:border-box;background:#0e0e10;display:flex;align-items:center;justify-content:center;overflow:hidden;border-bottom:1px solid var(--line2)}
+[data-theme=light] .promo .pic{background:#f2f2f4}
+@media(prefers-color-scheme:light){:root:not([data-theme]) .promo .pic{background:#f2f2f4}}
+.promo .pic img{max-width:100%;max-height:100%;object-fit:contain;display:block;border-radius:8px}
+.promo .pic img.extimg{border-radius:0}
+.promo .txt{padding:12px 14px 14px;flex:1;display:flex;flex-direction:column}
+.promo .txt b{display:block;font-size:1.02rem;margin-bottom:3px}
+.promo .txt span{color:var(--muted);font-size:.9rem;display:block;margin-bottom:8px}
+.promo .txt .go{color:var(--link);font-weight:600;margin:auto 0 0}
+.promo .more{text-align:right;margin:14px 2px 0;font-size:.9rem}
+.promo .more a{color:var(--muted)}
+.promo .more a:hover{color:var(--link)}
+.shots .credit{display:block;font-size:11.5px;color:var(--muted2);opacity:.8;margin-top:2px}
+/* Herojaus galerija (V 2026-12-06): slenkama pirštu, rodyklės, taškai; užrašas pagal skaidrę */
+.gal-box{position:relative;border:2px solid var(--accent);border-radius:14px;overflow:hidden}
+.gal-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none}
+.gal-track::-webkit-scrollbar{display:none}
+.shots .gal-track img{flex:0 0 100%;scroll-snap-align:start;border:0;border-radius:0}
+.gal-btn{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:1px solid var(--accent);background:var(--bg);color:var(--accent);font-size:22px;line-height:1;cursor:pointer;opacity:0;padding:0;transition:opacity .2s}
+.gal-box.touch .gal-btn,.gal-btn:focus-visible{opacity:.85}@media(hover:hover){.gal-box:hover .gal-btn{opacity:.85}.gal-btn:hover{opacity:1}}.gal-btn.prev{left:10px}.gal-btn.next{right:10px}
+.gal-dots{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:3px 8px;border-radius:99px;background:transparent;border:1px solid transparent;transition:background .2s,border-color .2s}.gal-box.touch .gal-dots{background:color-mix(in srgb,var(--bg) 82%,transparent);border-color:var(--accent)}@media(hover:hover){.gal-box:hover .gal-dots{background:color-mix(in srgb,var(--bg) 82%,transparent);border-color:var(--accent)}}.gal-dots button{width:16px;height:16px;padding:0;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center}.gal-dots button::before{content:"";width:7px;height:7px;border-radius:99px;background:var(--muted2);opacity:.85;box-shadow:0 0 0 1px rgba(0,0,0,.55),0 0 0 2px rgba(255,255,255,.6);transition:width .2s}.gal-dots button.on::before{width:16px;background:var(--accent);opacity:1;box-shadow:0 0 0 1px rgba(0,0,0,.55),0 0 0 2px rgba(255,255,255,.6)}
+
 </style>
 </head>
 <body>
@@ -127,22 +155,30 @@ footer a{color:var(--muted2);text-decoration:underline}
     // they read ?theme=; anything on our sites that reads it belongs here.
     var mode=function(){var d=document.documentElement.getAttribute('data-theme');return d==='light'||d==='dark'?d:'system';};
     var applyThemeLinks=function(){var m=mode();var q=(m==='light'||m==='dark')?'?theme='+m:'';
-      document.querySelectorAll("a[href*='/manual/'], a[href*='/roadmap/']").forEach(function(a){
+      document.querySelectorAll("a[href*='/manual/'], a[href*='/roadmap/'], a[href*='/extension/'], a[href*='/demo/'], a[href*='tinyowllabs.com']").forEach(function(a){
         try{var u=new URL(a.href);u.search=q;a.href=u.toString();}catch(e){}
       });
     };
+    // Theme-aware UI screenshots: a dark dashboard shot looks out of place on
+    // the light page, so each .tswap <img> carries data-light/data-dark and we
+    // set src to match the effective theme (data-theme if set, else the system
+    // pref). onerror falls back to the dark shot if a light file is missing.
+    var mql=window.matchMedia('(prefers-color-scheme:light)');
+    var effTheme=function(){var d=document.documentElement.getAttribute('data-theme');return d==='light'||d==='dark'?d:(mql.matches?'light':'dark');};
+    var applyShots=function(){var t=effTheme();document.querySelectorAll('img.tswap').forEach(function(im){var u=im.dataset[t];if(u&&im.getAttribute('src')!==u){im.onerror=function(){im.onerror=null;if(im.dataset.dark&&im.getAttribute('src')!==im.dataset.dark)im.setAttribute('src',im.dataset.dark);};im.setAttribute('src',u);}});};
+    if(mql.addEventListener)mql.addEventListener('change',applyShots);
     var sw=document.querySelector('.themeSw');
     var mark=function(){var m=mode();if(sw)sw.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===m));});};
     if(sw)sw.addEventListener('click',function(e){var b=e.target.closest('button[data-m]');if(!b)return;var m=b.dataset.m;
       if(m==='system'){document.documentElement.removeAttribute('data-theme');try{localStorage.removeItem('tmTheme');}catch(err){}}
       else{document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('tmTheme',m);}catch(err){}}
-      mark();applyThemeLinks();});
+      mark();applyThemeLinks();applyShots();});
     mark();
     // Run after the whole document is parsed - this script sits in the hero,
     // but themed links (roadmap, get-started manual) live in later sections
     // that don't exist yet at parse time here.
-    if(document.readyState!=='loading')applyThemeLinks();
-    else document.addEventListener('DOMContentLoaded',applyThemeLinks);
+    if(document.readyState!=='loading'){applyThemeLinks();applyShots();}
+    else document.addEventListener('DOMContentLoaded',function(){applyThemeLinks();applyShots();});
     // Live community counter from the anonymous usage pings (shown from 2 up -
     // a lone "1" reads worse than nothing while the community is young).
     fetch('https://tinymaker-stats.slibbinas.workers.dev/stats').then(function(r){return r.json();}).then(function(s){
@@ -154,8 +190,8 @@ footer a{color:var(--muted2);text-decoration:underline}
   })();
   </script>
   <div class="shots">
-    <figure><img src="https://slibbinas.github.io/TinyMakerWifi/landing/printer-hand.jpg" alt="The palm-sized TinyMaker MSLA resin 3D printer"><figcaption>The printer - palm-sized, open source</figcaption></figure>
-    <figure><img src="https://slibbinas.github.io/TinyMakerWifi/landing/dashboard-print-0-17-2.png" alt="The web dashboard during a print: live status, print controls and a real-time 3D render of the print"><figcaption>The dashboard mid-print - live 3D progress, controls, SD manager</figcaption></figure>
+    <figure class="gal"><div class="gal-box"><div class="gal-track" tabindex="0" aria-label="TinyMaker photos - swipe or use the arrows"><img class="tswap" data-light="slide-combo-light.jpg" data-dark="slide-combo-dark.jpg" src="slide-combo-dark.jpg" alt="The palm-sized TinyMaker MSLA resin 3D printer next to its wash and cure station" data-cap="The TinyMaker printer and its wash &amp; cure station" data-credit="TinyMaker product photo: TinyMaker3D"><img class="tswap" data-light="slide-hand-light.jpg" data-dark="slide-hand-dark.jpg" src="slide-hand-dark.jpg" alt="The TinyMaker MSLA resin 3D printer held in one hand" loading="lazy" data-cap="The printer - palm-sized, open source" data-credit=""><img class="tswap" data-light="slide-g1-light.jpg" data-dark="slide-g1-dark.jpg" src="slide-g1-dark.jpg" alt="The TinyMaker printer in its black gift box on an orange pallet" loading="lazy" data-cap="Out of the box" data-credit="TinyMaker product photo: TinyMaker3D"><img class="tswap" data-light="slide-g2-light.jpg" data-dark="slide-g2-dark.jpg" src="slide-g2-dark.jpg" alt="A hand lifting the TinyMaker printer out of its carry case" loading="lazy" data-cap="Packed in its carry case" data-credit="TinyMaker product photo: TinyMaker3D"><img class="tswap" data-light="slide-g3-light.jpg" data-dark="slide-g3-dark.jpg" src="slide-g3-dark.jpg" alt="The TinyMaker printer with resin in the vat and the build plate raised" loading="lazy" data-cap="Resin in the vat, ready to print" data-credit="TinyMaker product photo: TinyMaker3D"><img class="tswap" data-light="slide-g4-light.jpg" data-dark="slide-g4-dark.jpg" src="slide-g4-dark.jpg" alt="The TinyMaker printer with its dust cover, in the gift box next to the shipping carton" loading="lazy" data-cap="In the box, as it ships" data-credit="TinyMaker product photo: TinyMaker3D"><img class="tswap" data-light="slide-g5-light.jpg" data-dark="slide-g5-dark.jpg" src="slide-g5-dark.jpg" alt="The TinyMaker printer with its blue dust cover" loading="lazy" data-cap="With the dust cover on" data-credit="TinyMaker product photo: TinyMaker3D"><img class="tswap" data-light="slide-g6-light.jpg" data-dark="slide-g6-dark.jpg" src="slide-g6-dark.jpg" alt="The grey TinyMaker carry case with an orange zip and handle" loading="lazy" data-cap="The carry case" data-credit="TinyMaker product photo: TinyMaker3D"></div><button type="button" class="gal-btn prev" aria-label="Previous photo">&#8249;</button><button type="button" class="gal-btn next" aria-label="Next photo">&#8250;</button><div class="gal-dots"><button type="button" aria-label="Photo 1" class="on"></button><button type="button" aria-label="Photo 2"></button><button type="button" aria-label="Photo 3"></button><button type="button" aria-label="Photo 4"></button><button type="button" aria-label="Photo 5"></button><button type="button" aria-label="Photo 6"></button><button type="button" aria-label="Photo 7"></button><button type="button" aria-label="Photo 8"></button></div></div><figcaption><span class="gal-cap">The TinyMaker printer and its wash &amp; cure station</span><span class="credit">TinyMaker product photo: TinyMaker3D</span></figcaption></figure>
+    <figure class="gal" data-delay="2000"><div class="gal-box"><div class="gal-track" tabindex="0" aria-label="Dashboard screens - swipe or use the arrows"><img class="tswap" data-light="hero-slicer-light.png" data-dark="hero-slicer-dark.png" src="hero-slicer-dark.png" alt="The web dashboard with the built-in slicer: an STL sliced in the browser with a 3D preview, supports and settings" data-cap="The dashboard with the built-in slicer - slice an STL in the browser, 3D preview, send to print" data-credit=""><img class="tswap" data-light="dash-preview-light.jpg" data-dark="dash-preview-dark.jpg" src="dash-preview-dark.jpg" alt="The dashboard with a model picked on the SD card: 3D preview, layers, resin and time" loading="lazy" data-cap="Pick a model on the SD card - 3D preview, layers, resin and time before you print" data-credit=""><img class="tswap" data-light="dash-resin-light.jpg" data-dark="dash-resin-dark.jpg" src="dash-resin-dark.jpg" alt="The resin picker on the dashboard: named profiles with layer height and exposures, tested resins to install" loading="lazy" data-cap="One tap to switch resin - named profiles, plus tested ones to install" data-credit=""><img class="tswap" data-light="dash-print-light.jpg" data-dark="dash-print-dark.jpg" src="dash-print-dark.jpg" alt="The dashboard during a print: progress, time left, pause and stop, and a live 3D render" loading="lazy" data-cap="Live print status with a 3D render - pause or stop from any browser" data-credit=""><img class="tswap" data-light="dash-update-light.jpg" data-dark="dash-update-dark.jpg" src="dash-update-dark.jpg" alt="Settings, Update: firmware and slicer module versions, install latest or a chosen version" loading="lazy" data-cap="Firmware and slicer updates over WiFi - pick a version, install, done" data-credit=""></div><button type="button" class="gal-btn prev" aria-label="Previous screen">&#8249;</button><button type="button" class="gal-btn next" aria-label="Next screen">&#8250;</button><div class="gal-dots"><button type="button" aria-label="Screen 1" class="on"></button><button type="button" aria-label="Screen 2"></button><button type="button" aria-label="Screen 3"></button><button type="button" aria-label="Screen 4"></button><button type="button" aria-label="Screen 5"></button></div></div><figcaption><span class="gal-cap">The dashboard with the built-in slicer - slice an STL in the browser, 3D preview, send to print</span><span class="credit"></span></figcaption></figure>
   </div>
 </div>
 
@@ -163,8 +199,8 @@ footer a{color:var(--muted2);text-decoration:underline}
   <h2>What the firmware adds</h2>
   <div class="grid">
     <div class="card"><b>WiFi in two minutes</b><p>First boot opens a setup hotspot - pick your network from your phone, done. No credentials in code, switchable off any time.</p></div>
+    <div class="card"><b>Slice in the browser</b><p>Drop an STL into the dashboard and it slices it itself - supports, raft, 3D preview - no slicer to install, and it works offline once the module is on the card.</p></div>
     <div class="card"><b>Send to printer from PrusaSlicer</b><p>The printer speaks the Prusa SL1 protocol: slice, press <i>Send to printer</i>, print. UVtools and plain SD import work too.</p></div>
-    <div class="card"><b>Slice in the browser</b><p>No slicer installed? The dashboard slices STL files itself - supports, raft, 3D preview - and works offline once the module is on the card.</p></div>
     <div class="card"><b>Web dashboard</b><p>Live print status with pause/stop and a real-time 3D render of the print, SD manager, settings, backups - in any browser, light or dark.</p></div>
     <div class="card"><b>Updates over WiFi</b><p>The printer checks for new firmware and installs it itself - from its own screen or the dashboard. Dual-partition safe.</p></div>
     <div class="card"><b>Named resin profiles</b><p>One resin, one recipe: exposures, layer height, lift settings, density. Switching resin is one press instead of ten fields; more install from a library.</p></div>
@@ -185,7 +221,7 @@ footer a{color:var(--muted2);text-decoration:underline}
   <div class="steps">
     <div class="step"><div><b>Flash once over USB - straight from your browser.</b> Plug the printer in and open the <a href="https://flash.tinyowllabs.com/tinymakerwifi">web flasher</a> (Chrome/Edge) - it fetches the latest firmware and flashes it, nothing to install, and can back up the printer first. Prefer doing it by hand? <code>firmware-full.bin</code> is on <a href="https://github.com/slibbinas/TinyMakerWifi/releases">Releases</a> and the <a href="https://slibbinas.github.io/TinyMakerWifi/manual/#install">manual</a> walks you through it.</div></div>
     <div class="step"><div><b>Join the <code>TinyMaker-Setup</code> hotspot</b> from your phone and pick your home WiFi.</div></div>
-    <div class="step"><div><b>Print.</b> Send a model from PrusaSlicer or open <code>tinymaker.local</code> in a browser. Every later update installs wirelessly.</div></div>
+    <div class="step"><div><b>Print.</b> Open <code>tinymaker.local</code> in a browser, drop an STL and slice it right there - or send from PrusaSlicer. Every later update installs wirelessly.</div></div>
   </div>
 </div></section>
 
@@ -201,11 +237,27 @@ footer a{color:var(--muted2);text-decoration:underline}
   </div>
 </div></section>
 
+<!-- More for your TinyMaker (V 2026-09-26): companions, below the fold. More tiles later -> a carousel. -->
+<section><div class="wrap"><div class="promo">
+  <h2>More for your TinyMaker</h2>
+  <p class="lead">Free companions that work with TinyMakerWifi.</p>
+  <div class="row">
+    <a class="tile" href="https://tinymakerwifi.com/extension/"><div class="pic"><img class="tswap extimg" data-light="ext-popup-light.png" data-dark="ext-popup-dark.png" src="ext-popup-dark.png" alt="TinyMaker status in the Chrome toolbar: print progress and details in the popup" loading="lazy"></div>
+      <div class="txt"><b>Browser extension</b><span>Print progress on your Chrome toolbar - layer, time left and resin in one click.</span><span class="go">Chrome Web Store &rarr;</span></div></a>
+    <a class="tile" href="https://tinyowllabs.com/tinystatus/"><div class="pic"><img class="tswap" data-light="promo-tinystatus-light.png" data-dark="promo-tinystatus.png" src="promo-tinystatus.png" alt="TinyStatus on a Wear OS watch: print progress rings with time left" loading="lazy"></div>
+      <div class="txt"><b>TinyStatus watch app</b><span>Progress, time left and a nudge when the print is done - on your Wear OS watch.</span><span class="go">Coming to Google Play &rarr;</span></div></a>
+    <a class="tile" href="https://tinymakerwifi.com/resin/"><div class="pic"><img class="tswap" data-light="promo-resin-light.png" data-dark="promo-resin-dark.png" src="promo-resin-dark.png" alt="Resin profiles in the dashboard" loading="lazy"></div>
+      <div class="txt"><b>Resin library</b><span>Profiles tested on a TinyMaker - install one from the dashboard in a tap.</span><span class="go">Tested resins &rarr;</span></div></a>
+  </div>
+  <p class="more"><a href="https://tinyowllabs.com/">More from TinyOwl &rarr;</a></p>
+</div></div></section>
+
 <footer><div class="wrap">
   <a href="https://tinyowllabs.com/"><img src="https://tinyowllabs.com/favicon.png" alt="" width="14" height="14" style="vertical-align:-2px;margin-right:4px;border-radius:2px">TinyMakerWifi is a TinyOwl Labs project</a>, created and maintained by Viktoras Šidlauskas (<a href="https://github.com/slibbinas">@slibbinas</a>), with contributions from
   <a href="https://github.com/Briadark">Brian Karmelk</a>, <a href="https://github.com/Tann2019">Tanner Steorts</a> and the TinyMaker community. · <a href="https://tinymakerwifi.com/roadmap/">Roadmap</a>
   · Firmware MIT-licensed · in-browser slicing by <a href="https://github.com/prusa3d/PrusaSlicer">PrusaSlicer</a>'s libslic3r (<a href="https://github.com/prusa3d/PrusaSlicer/blob/version_2.9.6/LICENSE">AGPL-3.0</a>) · TinyMaker hardware CC BY-NC-SA 4.0 · Not affiliated with TinyMaker3D - but they like what we do 🙂
 </div></footer>
 
+<script>/* Herojaus galerija: sukasi ratu (kraštuose kopijos), pati keičiasi kas 4 s, stoja užvedus pelę, po rankinio vartymo nebesisuka pati */(function(){document.querySelectorAll(".gal").forEach(function(g){var t=g.querySelector(".gal-track"),im=[].slice.call(t.querySelectorAll("img")),N=im.length,d=g.querySelectorAll(".gal-dots button"),p=g.querySelector(".prev"),n=g.querySelector(".next"),c=g.querySelector(".gal-cap"),cr=g.querySelector(".credit"),hold=false,man=false,cur=0;function cl(x){var y=x.cloneNode(true);y.removeAttribute("loading");y.setAttribute("aria-hidden","true");y.alt="";return y}t.insertBefore(cl(im[N-1]),im[0]);t.appendChild(cl(im[0]));var W=function(){return t.clientWidth};function pos(){return Math.round(t.scrollLeft/W())}function jump(q){t.style.scrollSnapType="none";t.style.scrollBehavior="auto";t.scrollLeft=q*W();t.offsetWidth;t.style.scrollSnapType="";t.style.scrollBehavior=""}function s(k){cur=k;d.forEach(function(x,j){x.classList.toggle("on",j===k)});c.innerHTML=im[k].dataset.cap;cr.textContent=im[k].dataset.credit;cr.style.visibility=im[k].dataset.credit?"visible":"hidden"}function settle(){var q=pos();if(q===0){jump(N);q=N}else if(q===N+1){jump(1);q=1}s(q-1)}function go(k){s(((k%N)+N)%N);t.scrollTo({left:(k+1)*W(),behavior:"smooth"})}function user(k){man=true;go(k)}p.onclick=function(){user(cur-1)};n.onclick=function(){user(cur+1)};d.forEach(function(x,j){x.onclick=function(){user(j)}});t.addEventListener("scroll",function(){clearTimeout(t._u);t._u=setTimeout(settle,120)});t.addEventListener("keydown",function(e){if(e.key==="ArrowLeft")user(cur-1);if(e.key==="ArrowRight")user(cur+1)});window.addEventListener("resize",function(){jump(cur+1)});g.addEventListener("mouseenter",function(){hold=true});g.addEventListener("mouseleave",function(){hold=false});var bx=g.querySelector(".gal-box");t.addEventListener("touchstart",function(){man=true;bx.classList.add("touch");clearTimeout(bx._h);bx._h=setTimeout(function(){bx.classList.remove("touch")},2500)},{passive:true});jump(1);s(0);requestAnimationFrame(function(){jump(cur+1)});window.addEventListener("load",function(){jump(cur+1)});var rm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;if(!rm)setTimeout(function(){setInterval(function(){if(!hold&&!man&&!document.hidden)go(cur+1)},4000)},+(g.dataset.delay||0))})})();</script>
 </body>
 </html>
