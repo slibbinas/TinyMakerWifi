@@ -907,9 +907,9 @@ def test_juosta_pulte(lab, printer):
     lab.page.evaluate("()=>openView('home')")
     bar.filter(has_text='the printer uses the test profile').wait_for(timeout=5000)
     assert bar.locator('[data-a=leave]').is_hidden()                       # a running print has no Leave
-    lab.page.evaluate("()=>openView('lab')")
-    lab.go('home')                                                         # the lab shows the table of resins
-    lab.page.evaluate("()=>openView('home')")
+    lab.page.goto('about:blank')                                           # a reload while it prints:
+    lab.page.goto('http://127.0.0.1:%d/' % printer.server_port)            # the page loads the wizard by itself
+    bar.filter(has_text='the printer uses the test profile').wait_for(timeout=15000)
     bar.locator('[data-a=back]').click()                                   # opens this resin, not the list
     lab.see('Printing: First layers')
     printer.card.layer = .03

@@ -37,5 +37,9 @@ const labOpen=async()=>{
   const want=labWant;labWant=null;
   if(labUi)labUi.show(want);
 };
+/* A test print is under way (the printer uses the wizard's profile) but this page has not
+   opened the wizard - a reload, another tab: load it quietly, so its strip shows the test. */
+setInterval(()=>{if(!labUi&&!labLoading&&statusData&&statusData.busy&&resinSel==='tinymakerlab')
+  (labLoading=labLoad().finally(()=>{labLoading=null;})).then(u=>{if(!labUi)labUi=u;});},3000);
 document.querySelectorAll('[data-lab]').forEach(b=>b.addEventListener('click',e=>{
   e.preventDefault();labGo();}));
