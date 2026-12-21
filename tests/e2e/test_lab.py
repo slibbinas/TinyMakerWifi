@@ -585,7 +585,7 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     assert x.page.locator('input[name=slicerSupType]:checked').get_attribute('value') == sup
     x.page.locator('#slicerSend').click()
     x.page.locator('#labBar', has_text=name + ' is on the printer').wait_for(timeout=60000)
-    x.page.locator('#labBar button').click()
+    x.page.locator('#labBar [data-a=back]').click()
     x.see(name)
     assert x.page.locator('#labHost [data-go=ask]').is_enabled()
     n = srv.card.models()[name]
@@ -883,6 +883,37 @@ def test_pirmi_sluoksniai(lab, printer):
     j = lab.page.evaluate("()=>{const{S}=labUi.test.state();return JSON.parse(new TextDecoder().decode(labUi.test.contents().list.find(x=>x[0]==='tests.json')[1]))}")
     assert [(t['base_exposure'], t['result']) for t in j['tests'] if t['test'] == 'base'] == [
         (35, 'held tight'), (25, 'held tight'), (18, 'the 6 mm pad went easily')]
+
+
+def test_juosta_pulte(lab, printer):
+    """Outside the lab view a narrow strip says a test is under way; Leave puts it aside, Back opens the test."""
+    lab.new('Strip resin')
+    lab.strips(base=False)
+    lab.start('base')
+    bar = lab.page.locator('#labBar')
+    assert bar.is_hidden()                                                 # in the lab view itself: no strip
+    lab.page.evaluate("()=>openView('home')")
+    bar.filter(has_text='First layers 35 s · ready to print').wait_for(timeout=5000)
+    assert 'Strip resin' in bar.inner_text()
+    assert lab.page.locator('#labBar').evaluate('e=>e.nextElementSibling.id') == 'dryRunBanner'
+    bar.locator('[data-a=leave]').click()
+    assert bar.is_hidden()
+    lab.page.wait_for_timeout(1500)
+    assert bar.is_hidden()                                                 # stays aside while nothing changes
+    lab.page.evaluate("()=>openView('lab')")
+    lab.see('First layers')                                                # the test is where it was
+    lab.print_()
+    lab.page.evaluate("()=>openView('home')")
+    bar.filter(has_text='the printer uses the test profile').wait_for(timeout=5000)
+    assert bar.locator('[data-a=leave]').is_hidden()                       # a running print has no Leave
+    lab.page.evaluate("()=>openView('lab')")
+    lab.see('Judge: First layers, 35 s')
+    lab.page.evaluate("()=>openView('home')")
+    bar.filter(has_text='waiting for your answers').wait_for(timeout=5000)  # a new step shows again
+    bar.locator('[data-a=back]').click()
+    lab.see('Judge: First layers, 35 s')
+    assert bar.is_hidden()
+    assert lab.errors == []
 
 
 def test_pirmu_sluoksniu_taisykles(lab):
