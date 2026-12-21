@@ -52,7 +52,7 @@ def printer(tmp_path, pages):
     install(srv, pages)
     png = io.BytesIO()
     Image.new('L', (320, 240)).save(png, 'PNG')
-    for name in ('TMLab-first-layers', 'TMLab-wait', 'TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
+    for name in ('TMLab-pads', 'TMLab-wait', 'TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
                  'TMLab-clear-steps', 'TMLab-tower', 'my-own-model'):
         with zipfile.ZipFile(tmp_path / 'card' / 'models' / (name + '.zip'), 'w') as z:
             for i in range(25):
@@ -565,7 +565,7 @@ def test_visi_ekranai_telefone(browser, printer):
 
 
 @pytest.mark.skipif(not GHP.is_dir() or not STLS.is_dir(), reason="needs the published slicer module and the model files")
-@pytest.mark.parametrize('test,name,sup', [('base', 'TMLab-first-layers', 'no'), ('rest', 'TMLab-wait', 'no'), ('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no')])
+@pytest.mark.parametrize('test,name,sup', [('base', 'TMLab-pads', 'no'), ('rest', 'TMLab-wait', 'no'), ('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no')])
 def test_pjaustymas(browser, tmp_path, test, name, sup):
     """The wizard hands its model to the dashboard's slicer, the user sends it, the test is ready to print."""
     out = tmp_path / 'ghp'
@@ -590,7 +590,7 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     assert x.page.locator('#labHost [data-go=ask]').is_enabled()
     n = srv.card.models()[name]
     print(name, n, 'layers')
-    assert n * .05 == pytest.approx({'base': 5, 'rest': 2.5, 'time': 21.2, 'det': 6.5, 'steps': 8}[test], abs=.4)
+    assert n * .05 == pytest.approx({'base': 2, 'rest': 2.5, 'time': 21.2, 'det': 6.5, 'steps': 8}[test], abs=.4)
     assert x.errors == []
     x.ctx.close()
     srv.shutdown()
@@ -855,13 +855,13 @@ def test_kortele_naujesne_o_derva_jau_atverta(lab, printer, answered):
 
 
 def test_pirmi_sluoksniai(lab, printer):
-    """First layers: fell off -> longer, too tight -> back to the middle, then taken; everything after prints with it."""
+    """First layers: two pads fell off -> longer, too tight -> back between, then taken; everything after prints with it."""
     lab.new('Pads')
     lab.strips(base=False)
     assert 'First layers' in lab.page.locator('#labHost .step.cur').inner_text()
     lab.start('base')
-    for secs, kv, head in ((35, dict(stick='no'), 'Longer: 49 s'), (49, dict(stick='yes', off='tool', slot='open'), 'Shorter: 42 s'),
-                           (42, dict(stick='yes', off='hand', slot='open'), 'First layers: 42 s')):
+    for secs, kv, head in ((35, dict(fell='58', stuck='none', slot='open'), 'Longer: 49 s'), (49, dict(fell='none', stuck='128', slot='open'), 'Shorter: 43 s'),
+                           (43, dict(fell='none', stuck='none', slot='open'), 'First layers: 43 s')):
         assert '%d s' % secs in lab.text()
         lab.print_()
         lab.see('Judge: First layers, %d s' % secs)
@@ -875,23 +875,23 @@ def test_pirmi_sluoksniai(lab, printer):
         lab.page.locator('#labHost [data-resin]').click()
         lab.see(head)
         lab.adv()
-    assert 'found 42 s' in lab.text()
+    assert 'found 43 s' in lab.text()
     lab.start('time')
     lab.print_()
     lab.see('Judge: Exact time')
-    assert printer.card.p['profiles']['tinymakerlab']['baseExposure'] == 42
+    assert printer.card.p['profiles']['tinymakerlab']['baseExposure'] == 43
     j = lab.page.evaluate("()=>{const{S}=labUi.test.state();return JSON.parse(new TextDecoder().decode(labUi.test.contents().list.find(x=>x[0]==='tests.json')[1]))}")
     assert [(t['base_exposure'], t['result']) for t in j['tests'] if t['test'] == 'base'] == [
-        (35, 'fell off'), (49, 'too tight'), (42, 'held')]
+        (35, '5 and 8 mm fell off'), (49, 'too tight'), (43, 'held')]
 
 
 def test_pirmu_sluoksniu_taisykles(lab):
     """The search always ends, inside 5-60 s, and never repeats a time it already knows to be bad."""
     ask = lambda tries, flex=False: lab.page.evaluate('([t,f])=>labUi.test.adviseBase(t,f)', [tries, flex])
-    no, tool, clog, ok = dict(stick='no'), dict(stick='yes', off='tool', slot='open'), dict(stick='yes', off='hand', slot='clog'), dict(stick='yes', off='hand', slot='open')
-    for bad in (no, tool, clog):
+    no, tool, clog, ok = dict(fell='58', stuck='none', slot='open'), dict(fell='none', stuck='128', slot='open'), dict(fell='none', stuck='none', slot='clog'), dict(fell='none', stuck='none', slot='open')
+    for bad in (no, tool, clog, dict(fell='5'), dict(fell='all'), dict(fell='none', stuck='12', slot='open'), dict(stick='no'), dict(stick='yes', off='tool', slot='open')):
         tries = [dict(base=35, a=bad)]
-        for _ in range(12):
+        for _ in range(20):                                           # small steps near the edge take longer
             a = ask(tries)['go'][0]
             assert 5 <= a['base'] <= 60
             if a.get('end') or a['base'] == tries[-1]['base']:
@@ -910,6 +910,14 @@ def test_pirmu_sluoksniu_taisykles(lab):
         assert a.get('end') and edge <= a['base'] <= edge + 1, (edge, tries, a)
     assert ask([dict(base=35, a=ok)])['go'][0] == {'l': 'Take 35 s', 'base': 35, 'end': 1}
     assert ask([dict(base=35, a=dict(stick='yes'))], True)['go'][0]['end'] == 1    # rubber: only whether it holds
+    assert ask([dict(base=35, a=dict(fell='none'))], True)['go'][0]['end'] == 1
+    step = lambda a: ask([dict(base=40, a=a)])['go'][0]['base']
+    assert [step(dict(fell=f)) for f in ('5', '58', 'all')] == [46, 56, 60]                    # the more fell off, the bigger the step
+    assert [step(dict(fell='none', stuck=s, slot='open')) for s in ('12', '128')] == [34, 28]
+    odd = ask([dict(base=40, a=dict(fell='odd'))])
+    assert odd['h'] == 'Check the plate' and odd['go'][0]['base'] == 40                       # a bigger pad fell: not the time
+    assert ask([dict(base=35, a=no), dict(base=40, a=tool)])['go'][0]['base'] == 38           # 60% of the way from 35 to 40
+    assert ask([dict(base=35, a=dict(stick='yes', off='tool', slot='open')), dict(base=25, a=dict(stick='yes', off='tool', slot='open'))])['go'][0]['base'] == 18  # a 0.1.8 record still reads
 
 
 def test_pilki_krastai_ir_sverimas(lab, printer):

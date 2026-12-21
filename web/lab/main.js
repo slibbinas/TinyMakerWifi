@@ -20,7 +20,7 @@ function wire(){
   if(d.open)return open(d.open);
   if(d.eval){S.step=d.eval;S.cur=S.res[d.eval].cur;return go('eval')}
   if(d.type){readForm();S.type=d.type;preset();save();return draw()}
-  if(d.q){keep(()=>{S.cur.a[d.q]=d.v;if(d.q==='stick'&&d.v==='no')S.cur.a={stick:'no'}});const n=$(`[data-q="${d.q}"][data-v="${d.v}"]`);if(n)n.focus({preventScroll:true});return}
+  if(d.q){keep(()=>{S.cur.a[d.q]=d.v;if(d.q==='stick'&&d.v==='no')S.cur.a={stick:'no'};if(d.q==='fell'&&['all','odd'].includes(d.v))S.cur.a={fell:d.v}});const n=$(`[data-q="${d.q}"][data-v="${d.v}"]`);if(n)n.focus({preventScroll:true});return}
   if(d.del)return keep(()=>{const[p]=S.cur.ph.splice(+d.del,1);dropPhoto(p.n)});
   if(d.adv){const g=advice().go[+d.adv];if(g.base)S.base=g.base;if(S.step==='rest'){if(g.end){finish('rest',{t:S.t,base:S.base,a:{s:String(g.wait)},ph:[],note:''});go('path')}else{S.wait=g.wait;go('print')}}else if(S.step==='base'){if(g.end){finish('base',{t:S.t,base:g.base,a:{},ph:[],note:''});go('path')}else go('print')}else if(g.end){if(S.found!==g.t)S.tall=null;S.found=g.t;finish(S.step,{t:g.t,base:S.base,a:{},ph:[],note:''});go('path')}else{S.t=g.t;go('print')}}});
  root.addEventListener('input',e=>{const w=e.target.dataset.w;if(w)return weighIn(w,e.target.value);const k=e.target.dataset.num;if(k){S.cur.a[k]=e.target.value.replace(/\D/g,'').slice(0,3);$('#evb').disabled=!full();save()}});
