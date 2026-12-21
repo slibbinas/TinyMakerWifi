@@ -1525,7 +1525,7 @@ ${devBar}
 <div data-cv="all">${crashCharts(recs, reasonOf)}</div><div data-cv="p">${crashCharts(recs.filter((r) => !laser(r)), reasonOf)}</div><div data-cv="l">${crashCharts(recs.filter(laser), reasonOf)}</div>`;
 };
 
-const crashInboxPage = () => `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>TinyMaker crash telemetry</title>
+const crashInboxPage = () => `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>TinyOwl crash telemetry</title>
 <script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('tmTheme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})()</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='8' y='40' width='48' height='9' rx='3' fill='%23e8720c'/><rect x='14' y='27' width='36' height='9' rx='3' fill='%23e8720c' opacity='.75'/><rect x='20' y='14' width='24' height='9' rx='3' fill='%23e8720c' opacity='.5'/><path d='M22 6 A14 14 0 0 1 42 6' fill='none' stroke='%234da3ff' stroke-width='5' stroke-linecap='round'/></svg>">
 <style>
@@ -1635,7 +1635,7 @@ function inboxPage(notes, listKey, view) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Feedback inbox - TinyMakerWifi</title>
+<title>TinyOwl feedback inbox</title>
 <script>(function(){try{var q=new URLSearchParams(location.search).get('theme');
   var t=(q==='light'||q==='dark')?q:localStorage.getItem('tmTheme');
   if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})()</script>
