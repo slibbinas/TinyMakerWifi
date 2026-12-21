@@ -11,7 +11,7 @@ const TYPES={
  flex:{n:'Rubber',d:'flexible, F69',s:'What matters most: it must spring back',on:['bend','pull','walls']}};
 const T={
  strip:{n:'Strips',et:1,must:1,img:'strip',q:'From how many seconds does the resin cure at all?',time:'about 1 min',how:['Take the plate off and pour resin in','The printer lights 8 strips by itself, no model needed','Rinse the film with the strips and count the holes: strip no. 3 has 3 holes']},
- base:{n:'First layers',et:1,must:1,raw:1,img:'base',q:'How long must the first layers cure to hold, and still come off by hand?',time:'about 16 min',how:['Hold each pad by its cap and tip it over one edge. Do not slide it or pull it straight up','Wash the comb on the 12 mm pad and look through its slots against a lamp']},
+ base:{n:'First layers',et:1,must:1,raw:1,img:'base',q:'How short can the first layers be and still hold the pads tight?',time:'about 1 h',how:['Take the plate out and push each handle sideways, at the top, with one finger: first the 6 mm, then the 9 mm','Note how hard you had to push. A pad that goes with almost no push holds too weakly']},
  rest:{n:'Wait before light',et:1,must:1,raw:1,img:'rest',q:'Does the resin need a moment to settle before each layer?',time:'about 18 min',how:['Wash and dry the squares','Compare the sides of the big square with the sides of the small one, not the top'],out:a=>a.s==='1'?'Wait 1 s':'No wait needed'},
  time:{n:'Exact time',et:1,must:1,img:'cube',model:'cube',q:'What is the shortest time with the cube still flat?',time:'2 h each, usually 3-4 cubes'},
  town:{n:'AmeraLabs Town',et:1,must:1,img:'town',model:'town',q:'Do thin parts survive at this time?',time:'about 1 h 50 min'},
