@@ -12,7 +12,8 @@ const RULES={
  minTime:1.5,      // never suggest a shorter layer than this, s
  midGap:1,         // offer the middle only when good and bad are further apart than this, s
  baseAdd:5,        // GUESS: did not stick -> first layers this much longer, s
- baseUp:1.4,baseDown:.7,   // GUESS: the first layers test goes this many times longer or shorter
+ baseUp:{easy:1.4,fell:1.8},   // GUESS: a pad went with no push / fell off -> first layers this many times longer
+ baseDown:.7,      // GUESS: both pads held tight -> first layers this many times shorter
  townStep:.5,      // GUESS: Town broke or filled in -> this share of a step
  tall:1.35,        // a 0.10 mm layer needs this many times the 0.05 mm time, and half the first layers
  limits:{time:[1,30],base:[5,60],layers:[1,8]}};   // what the firmware accepts
@@ -43,22 +44,32 @@ function advise(prints,center){
   return{h:'Shorter: '+f1(n)+' s',why:'The bottom is flat, but the channels are '+(p.a.inside==='clog'?'filled in':'partly filled in')+': resin inside cures where it should not.',go:[{l:cube(n),t:n}]};
 }
 
-/* First layers. tries: [{base, a:{stick,off,slot}}], the last one is judged. Never goes back
-   to a time already known to be bad: between a bad short one and a bad long one it takes the
-   middle. Buttons: {l, base, end?}. */
-function adviseBase(tries,flex){
-  const p=tries[tries.length-1],a=p.a,b=p.base,[min,max]=RULES.limits.base,lim=v=>clamp(Math.round(v+1e-9),[min,max]);
-  const soft=tries.filter(x=>x.a.stick==='no').map(x=>x.base),hard=tries.filter(x=>x.a.off==='tool'||x.a.slot==='clog').map(x=>x.base),lo=soft.length?Math.max(...soft):0,hi=hard.length?Math.min(...hard):0;
+/* First layers. tries: [{base, a:{fell,six,nine}}], the last one is judged. Two pads, 9 and 6 mm, with
+   a handle that is pushed sideways with one finger. How hard they come off does not matter (a
+   scraper or cold air takes off anything that holds): the test looks for the shortest time at
+   which both still hold tight. fell: no|yes (during the print); six, nine: push (needed a push, then
+   snapped off) | easy (went with almost no push). The 6 mm pad goes first, so the 9 mm one going
+   easily while the 6 mm one held means the plate, not the time. Records from 0.1.8 and older say
+   {stick,off,slot}: baseNorm reads them as held tight, or fell. Once a time holds too weakly the
+   answer is the shortest one that held tight: one step of margin. Buttons: {l, base, end?}. */
+const baseNorm=a=>a.fell?a:a.stick==='no'?{fell:'yes'}:{fell:'no',six:'push',nine:'push'};
+function adviseBase(tries){
+  const N=tries.map(x=>({base:x.base,a:baseNorm(x.a)})),p=N[N.length-1],b=p.base,[min,max]=RULES.limits.base,lim=v=>clamp(Math.round(v+1e-9),[min,max]);
+  const odd=x=>x.a.fell==='no'&&x.a.nine==='easy'&&x.a.six==='push',weak=x=>!odd(x)&&(x.a.fell==='yes'||x.a.six==='easy'||x.a.nine==='easy'),tight=x=>!odd(x)&&!weak(x);
+  const vat=' Take the pieces out of the vat before the next print.';
   const take=(n,why)=>({h:'First layers: '+n+' s',why,go:[{l:'Take '+n+' s',base:n,end:1}]}),again=(h,n,why)=>({h,why,go:[{l:'Print at '+n+' s',base:n}]});
-  if(a.stick==='no'){
-    if(b>=max)return again('More time will not help',max,max+' s is the longest the printer allows. Check that the plate is level and clean, then repeat.');
-    let n=lim(b*RULES.baseUp);if(hi&&n>=hi)n=Math.round((b+hi)/2);
-    return n<=b?take(hi,b+' s did not hold, '+hi+' s did. Use a scraper to take parts off.'):again('Longer: '+n+' s',n,'A pad fell off, so the first layers need more time.')}
-  if(a.off==='tool'||a.slot==='clog'){
-    if(b<=min)return take(min,'This is the shortest the printer allows.');
-    let n=lim(b*RULES.baseDown);if(lo&&n<=lo)n=Math.round((b+lo)/2);
-    return n>=b||n<=lo?take(b,lo+' s did not hold, so this is the shortest time that does.'):again('Shorter: '+n+' s',n,a.off==='tool'&&a.slot==='clog'?'The pads sit too tight and the slots filled in.':a.off==='tool'?'The pads hold, but too tight.':'The pads hold, but the light filled in the slots.')}
-  return take(b,flex?'All three pads held.':'All three pads held, came off by hand and the slots are open.');
+  if(odd(p))return again('Check the plate',b,'The 9 mm pad went easily while the 6 mm one held, so the time is not to blame: the plate is not level or not clean. Level and clean it, then print the same time again.');
+  if(weak(p)){
+    const up=N.filter(x=>tight(x)&&x.base>b).map(x=>x.base),hi=up.length?Math.min(...up):0;
+    if(hi)return take(hi,b+' s held too weakly, '+hi+' s held tight. One step of margin is the point.');
+    if(b>=max)return again('More time will not help',max,max+' s is the longest the printer allows. Check that the plate is level and clean, then repeat.'+(p.a.fell==='yes'?vat:''));
+    const n=lim(b*RULES.baseUp[p.a.fell==='yes'?'fell':'easy']);
+    return again('Longer: '+n+' s',n,(p.a.fell==='yes'?'A pad fell off during the print. Also check that the plate is level and clean.'+vat:'A pad went with almost no push: the first layers hold too weakly.'))}
+  const down=N.filter(x=>weak(x)&&x.base<b).map(x=>x.base),lo=down.length?Math.max(...down):0;
+  if(b<=min)return take(min,'This is the shortest the printer allows.');
+  const n=lim(b*RULES.baseDown);
+  if(lo&&n<=lo||n>=b)return take(b,lo?lo+' s held too weakly, so '+b+' s is the shortest that holds tight.':'Both pads held tight.');
+  return again('Shorter: '+n+' s',n,'Both pads held tight, so a shorter time may still hold. The test goes down until a pad holds too weakly.');
 }
 
 /* Wait before light. tries: [{a:{s:'0'|'1', w:'same'|'rough'}}], the last one is judged. One
