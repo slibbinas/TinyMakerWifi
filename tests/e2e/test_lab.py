@@ -954,7 +954,7 @@ def test_juosta_pulte(lab, printer):
     lab.page.reload()                                                      # a reload: the lab opens at the table
     lab.page.wait_for_function('()=>typeof openView==="function"')
     lab.page.evaluate("()=>openView('lab')")
-    lab.see('My resins')
+    lab.see('My resin tests')
     lab.page.evaluate("()=>openView('home')")                               # the test still waits for its answers
     bar.filter(has_text='waiting for your answers').wait_for(timeout=5000)
     bar.locator('[data-a=back]').click()                                   # opens its judging screen
