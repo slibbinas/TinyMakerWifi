@@ -1976,9 +1976,11 @@ void applyConfigRequest() {
   // "base_exposure=9&form_full=1" ir tuo isjungiau visus jungiklius - zyma buvo
   // teisinga, o forma - ne. Dabar toks siuntinys skaitomas kaip dalinis.
   formFullPost = server.hasArg("form_full") &&
-                 server.hasArg("layer_height") &&
-                 server.hasArg("regular_exposure") &&
-                 server.hasArg("slow_lift_feedrate");
+                 server.hasArg("vat_ml") &&
+                 server.hasArg("pause_lift") &&
+                 server.hasArg("ui_timeout");
+  // The resin's own numbers are not in that form any more: they are edited in the
+  // resin's profile (/api/resin-profile/save), and what is not sent stays as it is.
   long oldBase = Base_Exposure;
   Base_Exposure = formLong("base_exposure", Base_Exposure, 5, 60);   // 0.17 0-3: base min 5 s
   rememberPrevBaseExposure(oldBase);   // no-op unless it actually changed
@@ -5351,6 +5353,9 @@ void handleApiResinProfileSelect() {
 // overlay that shadows the flash values; for anything else it is a plain save.
 // mode=new is "Save current as...": it refuses to land on a name that already
 // exists, so a new profile can never silently overwrite Fast or somebody's own.
+// mode=edit changes the numbers that were sent in an existing profile and keeps
+// the rest of it: who tested it, the Buy link, its weighed prints. Built-ins are
+// locked - the dashboard offers a copy instead.
 void handleApiResinProfileSave() {
   if (rejectIfWebControlOff()) return;
   if (rejectIfBusy()) return;
@@ -5366,14 +5371,25 @@ void handleApiResinProfileSave() {
     sendApiError(409, "a profile with that name already exists");
     return;
   }
+  bool edit = server.arg("mode") == "edit";
+  ResinProfileInfo old;
+  // Built-ins are locked: there is always something to go back to.
+  if (resinBuiltinIndex(name) >= 0) { sendApiError(409, "a built-in profile is locked - make a copy"); return; }
+  if (edit) {
+    if (!server.hasArg("base_exposure")) { sendApiError(400, "values required"); return; }
+    if (!resinProfileFileExists(name)) { sendApiError(404, "profile not found"); return; }
+    if (!resinProfileInfo(name, old)) { sendApiError(500, "could not read the profile"); return; }
+  }
   String display = formString("display", "", 40);
+  if (edit && display.length() == 0) display = old.display;
   bool ok;
   if (server.hasArg("base_exposure")) {
     // Values came with the request - this is the dashboard installing a library
     // profile it fetched itself. Clamped exactly like a hand-typed config, and
     // NOT applied: installing a profile should not change what is set right now.
     ResinProfileValues v;
-    resinProfileFromCurrent(v);      // anything not sent keeps a sane value
+    if (edit) v = old.v;
+    else resinProfileFromCurrent(v);      // anything not sent keeps a sane value
     v.baseExposure = formLong("base_exposure", v.baseExposure, 5, 60);
     if (server.hasArg("regular_exposure")) {
       float rs = server.arg("regular_exposure").toFloat();
@@ -5388,8 +5404,8 @@ void handleApiResinProfileSave() {
     v.dropBackFeed = formLong("drop_back_feedrate", v.dropBackFeed, 20, 50);
     // A library file that predates these keys gets the defaults, not whatever
     // the active resin happens to use - they belong to the resin being installed.
-    v.greyThreshold = formLong("grey_threshold", RESIN_GREY_DEFAULT, 0, 255);
-    v.waitDs = preExposureWaitFromForm(RESIN_WAIT_DEFAULT);
+    v.greyThreshold = formLong("grey_threshold", edit ? old.v.greyThreshold : RESIN_GREY_DEFAULT, 0, 255);
+    v.waitDs = preExposureWaitFromForm(edit ? old.v.waitDs : RESIN_WAIT_DEFAULT);
     if (server.hasArg("density")) {
       float d = server.arg("density").toFloat();
       if (d >= 0.8f && d <= 2.0f) v.density = d;
@@ -5404,7 +5420,7 @@ void handleApiResinProfileSave() {
     }
     // A library profile brings no weighing of its own - and inheriting ours
     // would tie somebody else's numbers to our samples.
-    v.calRawA = v.calGramsA = v.calRawB = v.calGramsB = -1;
+    if (!edit) v.calRawA = v.calGramsA = v.calRawB = v.calGramsB = -1;
     if (server.hasArg("layer_height")) {
       float lh = server.arg("layer_height").toFloat();
       if (lh > 0) v.layerHeight = lh < 0.075f ? 0.05f : 0.10f;
@@ -5418,6 +5434,7 @@ void handleApiResinProfileSave() {
     // keliai nebegaletu issiskirti (saugumo auditas 08-17).
     String buy = formString("buy_url", "", 120);
     if (resinBuyUrlAllowed(buy)) meta.buyUrl = buy;
+    if (edit) meta = old.meta;
     ok = writeResinProfileValues(name, display, v, meta);
   } else {
     ok = writeResinProfile(name, display);

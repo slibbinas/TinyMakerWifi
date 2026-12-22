@@ -168,18 +168,9 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
 /* Tas pats PILNAS trikampis, kaip akordeono zenklas (V 08-24): mazasis &#9662; savo eiluteje uzima gal trecdali ir dingdavo, o du skirtingi trikampiai tam paciam „po siuo yra sarasas“ verstu klausti, kuo jie skiriasi. 13 px - kaip akordeone, ne 15, kuriuos paveldetu is mygtuko: pilnas ties 15 px atrodytu sunkesnis uz pati uzrasa. Spalva lieka pilka: oranzine pulte reiskia „sita galima spausti“, o cia spaudziamas visas mygtukas. */
 .rbPick .rbCaret{color:var(--muted);font-weight:400;font-size:13px}
 #resinModal .modalCard{max-width:560px}
+#resinModalList{max-height:52vh;overflow-y:auto}
+/*#include parts/resins.css*/
 @media(pointer:fine){#resinModalList{padding-right:4px}}
-.rbRow{display:flex;align-items:center;gap:8px;padding:2px 0}
-.rbRow .rbMain{flex:1 1 auto;width:auto;margin:0;text-align:left;background:transparent;border:1px solid transparent;
-  border-radius:8px;padding:10px 12px;color:var(--text);font-size:15px;cursor:pointer}
-.rbRow .rbMain:hover{background:var(--btnsec)}
-.rbRow .rbMain.on{color:var(--accent);font-weight:600}
-.rbRow .rbSub{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:2px}
-.rbIcon{flex:0 0 auto;width:40px;margin:0;background:transparent;border:1px solid var(--line);border-radius:8px;
-  padding:8px 0;color:var(--muted);font-size:16px;line-height:1;text-align:center;cursor:pointer}
-.rbIcon:hover:not(:disabled){color:var(--text);background:var(--btnsec)}
-.rbIcon:disabled{opacity:.35;background:transparent}
-.rbLab{display:inline-flex;align-items:center;justify-content:center}.rbLab svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rbIcon.rbLab,.rbIcon.rbLab:hover{color:var(--accent)}.rbLab.on svg{fill:currentColor}.rbRow .rbTest{color:var(--accent)}.rbBottle{flex:0 0 30px;width:30px;height:30px;object-fit:contain;border-radius:6px}.rbRow .rbWho{display:inline-block;margin-top:4px;padding:0 7px;border:1px solid var(--accent);border-radius:999px;color:var(--accent);font-size:11px;font-weight:400}@media(max-width:520px){.rbRow{gap:5px}.rbRow .rbIcon{width:34px;padding-left:0;padding-right:0}}.rbIcon.rbDel{color:var(--dangertxt)}
 /* Perziuros pavadinimas, kai jis yra MODELIO vardas, veda i ta modeli SD sarase.
    Zymeklis ir oranzine po pele - tokie patys, kaip visur kitur pulte, kur galima
    spausti; be nuorodos antraste lieka paprastu uzrasu (V 08-27). */
@@ -207,7 +198,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
    akordeono mygtuko, kuri nustato `slicer.js` sdCollapse. */
 #sdSection:has(#sdToggle[aria-expanded="false"]) #sdActions{display:none!important}
 /*#include parts/slicer.css*/</style></head><body><main class='wrap'>
-<div class='head'><div><h1><span id='brandHome' role='button' tabindex='0' aria-label='Dashboard' title='Dashboard'><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' width='26' height='26' style='vertical-align:-4px;margin-right:8px'><rect x='8' y='40' width='48' height='9' rx='3' fill='#e8720c'/><rect x='14' y='27' width='36' height='9' rx='3' fill='#e8720c' opacity='.75'/><rect x='20' y='14' width='24' height='9' rx='3' fill='#e8720c' opacity='.5'/><path d='M22 6 A14 14 0 0 1 42 6' fill='none' stroke='#4da3ff' stroke-width='5' stroke-linecap='round'/></svg>TinyMaker</span><a href='#' id='fwVersion' class='fwBadge' title='Firmware version - tap for updates'></a><span id='fwBuild' class='fwbuild hidden' data-build=""></span><span id='wifiBars' class='wbars' title='WiFi'><i></i><i></i><i></i></span></h1><div class='fw' id='fwLinks'><a id='manualLink' href='https://slibbinas.github.io/TinyMakerWifi/manual/?theme=dark' target='_blank' rel='noopener'>Manual</a> · <a id='siteLink' href='https://tinymakerwifi.com' target='_blank' rel='noopener' title='Project site'>tinymakerwifi.com</a> &middot; <a id='roadmapLink' href='https://tinymakerwifi.com/roadmap' target='_blank' rel='noopener' title='What is coming and what shipped'>Roadmap</a> &middot; <a id='resinsLink' href='https://tinymakerwifi.com/resin/' target='_blank' rel='noopener' title='How each resin profile was calibrated - steps, photos, full parameters'>Resins</a> &middot; <a id='fbLink' href='https://tinymakerwifi.com/feedback/' target='_blank' rel='noopener' title='Tell us what works and what does not - 30 seconds, no account'>Feedback</a><span id='extLinkWrap' class='hidden'> &middot; <a id='extLink' href='https://tinymakerwifi.com/extension/' target='_blank' rel='noopener' title='Live print status on your browser toolbar'>Browser extension</a></span> <a href='#' id='gsBtn' title='Getting started guide'>?</a></div></div><div class='themeSw' role='group' aria-label='Theme'><button data-m='system' title='System' aria-label='System theme'><svg viewBox='0 0 24 24'><rect x='3' y='4' width='18' height='13' rx='2'/><path d='M8 21h8M12 17v4'/></svg></button><button data-m='light' title='Light' aria-label='Light theme'><svg viewBox='0 0 24 24'><circle cx='12' cy='12' r='4.2'/><path d='M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8'/></svg></button><button data-m='dark' title='Dark' aria-label='Dark theme'><svg viewBox='0 0 24 24'><path d='M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z'/></svg></button></div></div>
+<div class='head'><div><h1><span id='brandHome' role='button' tabindex='0' aria-label='Dashboard' title='Dashboard'><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' width='26' height='26' style='vertical-align:-4px;margin-right:8px'><rect x='8' y='40' width='48' height='9' rx='3' fill='#e8720c'/><rect x='14' y='27' width='36' height='9' rx='3' fill='#e8720c' opacity='.75'/><rect x='20' y='14' width='24' height='9' rx='3' fill='#e8720c' opacity='.5'/><path d='M22 6 A14 14 0 0 1 42 6' fill='none' stroke='#4da3ff' stroke-width='5' stroke-linecap='round'/></svg>TinyMaker</span><a href='#' id='fwVersion' class='fwBadge' title='Firmware version - tap for updates'></a><span id='fwBuild' class='fwbuild hidden' data-build=""></span><span id='wifiBars' class='wbars' title='WiFi'><i></i><i></i><i></i></span></h1><div class='fw' id='fwLinks'><a id='manualLink' href='https://slibbinas.github.io/TinyMakerWifi/manual/?theme=dark' target='_blank' rel='noopener'>Manual</a> · <a id='siteLink' href='https://tinymakerwifi.com' target='_blank' rel='noopener' title='Project site'>tinymakerwifi.com</a> &middot; <a id='roadmapLink' href='https://tinymakerwifi.com/roadmap' target='_blank' rel='noopener' title='What is coming and what shipped'>Roadmap</a> &middot; <a id='resinsLink' href='https://tinymakerwifi.com/resin/' target='_blank' rel='noopener' title='How each resin profile was calibrated - steps, photos, full parameters'>Resin library</a> &middot; <a id='fbLink' href='https://tinymakerwifi.com/feedback/' target='_blank' rel='noopener' title='Tell us what works and what does not - 30 seconds, no account'>Feedback</a><span id='extLinkWrap' class='hidden'> &middot; <a id='extLink' href='https://tinymakerwifi.com/extension/' target='_blank' rel='noopener' title='Live print status on your browser toolbar'>Browser extension</a></span> <a href='#' id='gsBtn' title='Getting started guide'>?</a></div></div><div class='themeSw' role='group' aria-label='Theme'><button data-m='system' title='System' aria-label='System theme'><svg viewBox='0 0 24 24'><rect x='3' y='4' width='18' height='13' rx='2'/><path d='M8 21h8M12 17v4'/></svg></button><button data-m='light' title='Light' aria-label='Light theme'><svg viewBox='0 0 24 24'><circle cx='12' cy='12' r='4.2'/><path d='M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8'/></svg></button><button data-m='dark' title='Dark' aria-label='Dark theme'><svg viewBox='0 0 24 24'><path d='M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z'/></svg></button></div></div>
 
 <section id='resumeBanner' class='card banner hidden'>
   <strong>Power was restored - a print was interrupted.</strong>
@@ -242,10 +233,9 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
 <div class='toolbar'>
   <button id='homeViewButton' type='button' class='active'>Dashboard</button>
   <button id='connectViewButton' type='button' class='hidden' title='TinyMaker Connect is in preview - under active development'>Connect<span class='navTag'>preview</span></button>
-  <button id='commViewButton' type='button' title='Resin profiles other TinyMaker owners shared'>Community</button>
+  <button id='resinsViewButton' type='button' title='Every resin: on the printer, ready to install, to test'>Resins</button>
   <button id='configViewButton' type='button'>Settings<span id='cfgBtnDot' class='updDot hidden'></span></button>
   <button id='statsViewButton' type='button'>Statistics</button>
-  <button id='labViewButton' type='button' class='hidden' title='Resin lab - a resin test is under way'>Lab</button>
 </div>
 
 <div id='statusMsg' class='hint'></div>
@@ -546,9 +536,9 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
 </section>
 
 <div id='resinModal' class='modal hidden'>
-  <div class='modalCard'>
-    <h2 style='margin:0 0 4px'>Resin</h2>
-    <div class='hint' id='resinModalHint' style='margin:0 0 10px'></div>
+  <div class='modalCard rz'>
+    <h2 style='margin:0 0 4px'>What is in the vat?</h2>
+    <div class='hint' style='margin:0 0 10px'>Tap a resin to print with it.</div>
     <!-- Dingusio profilio eilute. Slepiama, kol viskas gerai; matoma tik tada,
          kai ijungto profilio failo korteleje nebera - tada ji ir pasako, kas
          atsitiko, ir duoda vienintelį veiksma, kuris skaicius isgelbeja. -->
@@ -558,9 +548,9 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
       <button id='resinMissingSave' class='button secondary' type='button' style='width:auto;padding:8px 14px;font-size:13px'>Write the current settings into it</button>
     </div>
     <div id='resinModalList'></div>
-    <div id='resinAnotherRow' class='hint hidden'><a href='#' id='resinAnother' title='Test a resin that is not listed, with Resin lab'>+ Another resin</a></div>
     <div class='modalBtns' style='margin-top:14px'>
       <button id='resinModalClose' class='button secondary' type='button'>Close</button>
+      <button type='button' data-a='list'>Find or test a resin</button>
     </div>
   </div>
 </div>
@@ -600,45 +590,8 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
        inside the form is safe because its inputs carry no name= (V 08-16). -->
   <div class='card'>
   <h2>Resin</h2>
-  <div class='resinBar'>
-    <button id='cfgResinButton' class='rbPick' type='button'>
-      <span class='rbName' id='cfgResinName'>-</span><span class='rbCaret'>&#9660;</span>
-    </button>
-  </div>
-  <div class='configGrid grid4'>
-    <label><span>Layer height (mm)<a href='#' class='qHelp' data-help='layer'>?</a></span><input name='layer_height' id='cfgLayerHeight' type='number' min='0.05' max='0.10' step='0.05'></label>
-    <label><span>Base exposure (s)</span><input name='base_exposure' id='cfgBaseExposure' type='number' min='5' max='60' step='1'></label>
-    <label><span>Regular exposure (s)</span><input name='regular_exposure' id='cfgRegularExposure' type='number' min='1' max='30' step='0.1'></label>
-    <label><span>Base layers</span><input name='base_layer' id='cfgBaseLayers' type='number' min='1' max='8' step='1'></label>
-    <label><span>Transition layers</span><input name='transition_layer' id='cfgTransitionLayers' type='number' min='0' max='10' step='1'></label>
-    <label><span>Slow lift distance (mm)</span><input name='slow_lift_distance' id='cfgSlowLiftDistance' type='number' min='1' max='3' step='1'></label>
-    <label><span>Fast lift distance (mm)</span><input name='fast_lift_distance' id='cfgFastLiftDistance' type='number' min='1' max='3' step='1'></label>
-    <label><span>Slow lift feedrate</span><input name='slow_lift_feedrate' id='cfgSlowLiftFeedrate' type='number' min='20' max='50' step='10'></label>
-    <label><span>Fast lift feedrate</span><input name='fast_lift_feedrate' id='cfgFastLiftFeedrate' type='number' min='20' max='50' step='10'></label>
-    <label><span>Drop back feedrate</span><input name='drop_back_feedrate' id='cfgDropBackFeedrate' type='number' min='20' max='50' step='10'></label>
-    <label title='Edge pixels darker than this (0-255) are drawn black: this resin does not cure that shade. 0 = draw every shade.'><span>Grey threshold</span><input name='grey_threshold' id='cfgGreyThreshold' type='number' min='0' max='255' step='1'></label>
-    <label title='After the plate settles, the light stays off this long so thick resin can flow back under it.'><span>Wait before exposure (s)</span><input name='pre_exposure_wait' id='cfgPreExposureWait' type='number' min='0' max='10' step='0.5'></label>
-  </div>
-  <div class='hint'>A profile is a <b>starting point</b>. This printer's colour screen
-    absorbs UV, so manufacturer tables read far too short here - run the exposure
-    test with your resin, then save the result.</div>
-  <div id='labLink' class='hint hidden'><a href='#' data-lab>Resin lab</a><span class='navTag'>experimental</span>
-    - a wizard that takes a resin from the first strip test to a finished profile.</div>
-  <div class='actions'>
-    <button id='resinSaveButton' type='button'>Save</button>
-    <button id='resinSaveAsButton' class='button secondary' type='button'>Save as&hellip;</button>
-    <button id='resinRenameButton' class='button secondary hidden' type='button'>Rename&hellip;</button>
-  </div>
-  <!-- Discarding is an undo, not a third equal action: as a link it sits with
-       the explanation instead of taking a whole button row of its own, and it
-       only appears when there is something to discard. -->
-  <div class='hint' style='display:flex;justify-content:space-between;align-items:baseline;gap:12px'>
-    <span>Save stores these values in the printer <b>and</b> in the profile above.</span>
-    <span style='flex:0 0 auto;white-space:nowrap'>
-      <a href='#' id='resinDiscardButton' class='hidden' style='color:var(--link)'>Discard changes</a>
-      <a href='#' id='resinResetButton' class='hidden' style='color:var(--link);margin-left:14px'>Reset to factory</a>
-    </span>
-  </div>
+  <div class='hint' style='margin-bottom:10px'>In the vat: <b id='cfgResinName'>-</b>. Every resin, its settings, tests and profiles of other owners are on one page.</div>
+  <button id='cfgResinsButton' type='button' style='width:auto'>Open Resins</button>
   </div>
 
 
@@ -1017,7 +970,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     <a href='https://github.com/slibbinas/TinyMakerWifi/blob/experimental/CHANGELOG.md' target='_blank' rel='noopener'>Changelog</a> ·
     <a id='roadmapLink2' href='https://tinymakerwifi.com/roadmap' target='_blank' rel='noopener'>Roadmap</a> ·
     <a id='manualLink2' href='https://tinymakerwifi.com/manual/' target='_blank' rel='noopener'>Manual</a> ·
-    <a id='resinsLink2' href='https://tinymakerwifi.com/resin/' target='_blank' rel='noopener'>Resins</a> ·
+    <a id='resinsLink2' href='https://tinymakerwifi.com/resin/' target='_blank' rel='noopener'>Resin library</a> ·
     <a id='fbLink2' href='https://tinymakerwifi.com/feedback/' target='_blank' rel='noopener'>Feedback</a> &middot;
     <a href='https://paypal.me/Sidlauskas?locale.x=en_US&amp;country.x=LT' target='_blank' rel='noopener' title='This firmware is free - if it helps, a coffee is appreciated'>Buy me a coffee &#9749;</a></div>
   </section>
@@ -1052,8 +1005,15 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     <div><div class='label'>Plate height</div><div id='abZ' class='value'>-</div></div>
   </div>
 </section>
-<!-- TinyMaker Community: drawn by commViewDraw (parts/community.js). -->
-<section id='commView' class='card hidden'></section>
+<!-- Every resin on one page: drawn by resinsDraw (parts/resins.js). -->
+<section id='resinsView' class='card rz hidden'>
+  <div id='rzHead'>
+    <h2>Resins</h2>
+    <div class='hint'>Find your resin, use ready settings or test it yourself.</div>
+    <input id='rzQ' type='search' autocomplete='off' placeholder='Search, e.g. sunlu or 217' aria-label='Search resins'>
+  </div>
+  <div id='rzBody'></div>
+</section>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -2056,16 +2016,10 @@ const resinTitle=n=>{const p=resinById(n);return p?p.display
   :(n||'').replace(/[-_]/g,' ').replace(/(^|\s)\S/g,c=>c.toUpperCase());};
 // Two profiles per resin (0.05 and 0.10) is the normal case, so the height is
 // part of how a profile reads - otherwise the list is guesswork.
-const resinSub=p=>(p.layerHeight?Number(p.layerHeight).toFixed(2)+' mm':'')+
-  (p.baseExposure?' · '+p.baseExposure+'s / '+Number(p.regularExposure).toFixed(1)+'s':'')+
-  (p.edited?' · edited':'');
-// The fields a profile owns - used to spot tuning that is not saved yet.
-const RESIN_FIELDS=[['cfgLayerHeight','layerHeight',2],['cfgBaseExposure','baseExposure',0],
-  ['cfgRegularExposure','regularExposure',1],['cfgBaseLayers','baseLayers',0],
-  ['cfgTransitionLayers','transitionLayers',0],['cfgSlowLiftDistance','slowLiftDistance',0],
-  ['cfgFastLiftDistance','fastLiftDistance',0],['cfgSlowLiftFeedrate','slowLiftFeedrate',0],
-  ['cfgFastLiftFeedrate','fastLiftFeedrate',0],['cfgDropBackFeedrate','dropBackFeedrate',0],
-  ['cfgGreyThreshold','greyThreshold',0],['cfgPreExposureWait','preExposureWait',1]];
+// The numbers a profile owns, compared with what the printer uses right now.
+const RESIN_FIELDS=[['layerHeight',2],['baseExposure',0],['regularExposure',1],['baseLayers',0],['transitionLayers',0],
+  ['slowLiftDistance',0],['fastLiftDistance',0],['slowLiftFeedrate',0],['fastLiftFeedrate',0],['dropBackFeedrate',0],
+  ['greyThreshold',0],['preExposureWait',1]];
 const resinFormDiffers=()=>{
   const p=resinById(resinSel);
   /* Ijungto profilio failo korteleje gali nebebuti (V radinys 08-31: pavadinimas
@@ -2073,30 +2027,10 @@ const resinFormDiffers=()=>{
      reiske „nera ko prarasti", ir perjungimo klausimas NEUZDUODAMAS. Butent tada
      jis reikalingiausias: tikrosios reiksmes tuo metu gyvena TIK irenginio
      nustatymuose, ir perjungus jos dingsta negriztamai. */
-  /* ...bet TIK jei sarasas apskritai gautas. Spausdinant jis tuscias del uzrakto,
-     ir be sios sargos „Discard changes" issoktu ten, kur niekas nieko nekeite. */
+  /* ...bet TIK jei sarasas apskritai gautas: spausdinant jis tuscias del uzrakto. */
   if(!p)return resinRowsLoaded&&!!resinSel;
-  return RESIN_FIELDS.some(function(f){
-    const el=$(f[0]); if(!el||el.value==='')return false;
-    return Number(el.value).toFixed(f[2])!==Number(p[f[1]]).toFixed(f[2]);});
-};
-const resinFillForm=p=>{
-  if(!p)return;
-  RESIN_FIELDS.forEach(function(f){const el=$(f[0]); if(el&&p[f[1]]!==undefined)el.value=p[f[1]];});
-  resinMarkDirty();
-};
-// "Discard changes" replaces the two per-field Undo links: one way back instead
-// of three, and it covers all ten fields rather than two of them.
-const resinMarkDirty=()=>{
-  const b=$('resinDiscardButton');
-  if(b)b.classList.toggle('hidden',!resinFormDiffers());
-  // Reset belongs to the profile, not to the form: it is offered whenever the
-  // active built-in has an overlay, whether or not the fields were touched.
-  const p=resinById(resinSel);
-  const rb=$('resinResetButton');
-  if(rb)rb.classList.toggle('hidden',!(p&&p.builtin&&p.overlay));
-  const rn=$('resinRenameButton');
-  if(rn)rn.classList.toggle('hidden',!(p&&!p.builtin));
+  const c=connectConfig;
+  return !!c&&RESIN_FIELDS.some(([k,d])=>c[k]!=null&&p[k]!=null&&Number(c[k]).toFixed(d)!==Number(p[k]).toFixed(d));
 };
 // Both rows show the same thing, refreshed together so they cannot disagree.
 const renderResinBars=()=>{
@@ -2115,13 +2049,9 @@ const renderResinBars=()=>{
      dry run metu: resinSel=fast, resinRows=0). */
   const t=resinSel?(resinTitle(resinSel)+((p||!resinRowsLoaded)?'':'  (missing)'))
                   :'Not set - printing is blocked';
-  // Main view: what it is. Settings: what it is set to. The exposure numbers
-  // are noise next to the vat, and the point of the row there is recognition.
   const home=t+(p&&p.layerHeight?'  ·  '+Number(p.layerHeight).toFixed(2)+' mm':'');
-  const cfg=t+(p?'  ·  '+resinSub(p):'');
   const eh=$('homeResinName'); if(eh)eh.textContent=home;
-  const ec=$('cfgResinName'); if(ec)ec.textContent=cfg;
-  resinMarkDirty();
+  const ec=$('cfgResinName'); if(ec)ec.textContent=home;
 };
 // ---- TinyMakerLab in the picker --------------------------------------------
 // All of it shows only with the module on the card ('' = it is not there). While
@@ -2130,9 +2060,8 @@ let labCard='',labCardKnown=false;
 const setLabCard=v=>{
   const was=!!labCard;
   labCard=/^\d+\.\d+\.\d+$/.test(v||'')?v:'';
-  show('labLink',!!labCard);show('resinAnotherRow',!!labCard);
-  renderLabButton();renderFwBadges();
-  if(resinModalOpen&&was!==!!labCard)renderResinModal();
+  renderFwBadges();
+  if(was!==!!labCard)resinsDraw();
 };
 const readLabCard=async()=>{
   try{
@@ -2141,26 +2070,6 @@ const readLabCard=async()=>{
     try{localStorage.setItem('tmLabVer',labCard);}catch(e){}
   }catch(e){labCardKnown=false;}
 };
-// The flask next to a resin: outlined starts its test, filled goes on with it.
-// A phone has no hover, so a started test is also written out in the row.
-const labStep=run=>run.done+' of '+run.total;
-const labFind=(runs,is)=>runs.find(r=>r.on&&is(r))||runs.find(is);
-const labFlask=(run,where)=>{
-  const b=document.createElement('button');
-  b.type='button';b.className='rbIcon rbLab'+(run&&run.on?' on':'');
-  b.title=run&&run.on?'Continue the test: '+labStep(run)+' done':
-    run&&run.done===run.total?'Open the test result':'Test this resin with Resin lab';
-  b.setAttribute('aria-label',b.title);
-  b.innerHTML="<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M9 3h6M10 3v6L4.6 18.2A1.9 1.9 0 0 0 6.3 21h11.4a1.9 1.9 0 0 0 1.7-2.8L14 9V3'/><path d='M7.5 15h9'/></svg>";
-  b.addEventListener('click',()=>labGo(where));
-  return b;
-};
-const labTesting=run=>{
-  const t=document.createElement('span');
-  t.className='rbSub rbTest';t.textContent='testing: '+labStep(run);
-  return t;
-};
-const renderLabButton=()=>show('labViewButton',!!labCard&&labRuns().some(r=>r.on));
 // Resins nobody has measured yet, published next to the library. No file or no
 // internet simply means no such section.
 let resinQueue=[];
@@ -2169,72 +2078,17 @@ const loadResinQueue=async()=>{
     const r=await fetch(RESIN_LIB_URL+'queue.json',{cache:'no-store',signal:AbortSignal.timeout(7000)});
     if(!r.ok)return;
     resinQueue=((await r.json()).resins||[]).filter(q=>q&&q.slug&&typeof q.name==='string');
-    if(resinModalOpen)renderResinModal();
+    resinsDraw();
   }catch(e){}
-};
-const renderResinQueue=(wrap,runs)=>{
-  if(!labCard)return;
-  const same=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
-  const rows=resinQueue.map(q=>({q,run:labFind(runs,r=>r.slug===q.slug)}))
-    .filter(x=>!resinRows.some(p=>same(p.display,x.q.name)||(x.run&&p.name===x.run.from)));
-  if(!rows.length)return;
-  const head=document.createElement('div');
-  head.className='subhead';head.textContent='Waiting for a test';
-  const why=document.createElement('div');
-  why.className='hint';why.style.margin='0 0 4px';
-  why.textContent='Not tested on this printer yet, no ready numbers.';
-  wrap.appendChild(head);wrap.appendChild(why);
-  rows.forEach(({q,run})=>{
-    const row=document.createElement('div');
-    row.className='rbRow';
-    if(/^bottles\/[\w-]+\.(png|jpg|webp)$/.test(q.bottle||'')){
-      const img=document.createElement('img');
-      img.className='rbBottle';img.alt='';img.loading='lazy';img.src=RESIN_LIB_URL+q.bottle;
-      img.addEventListener('error',()=>{img.style.visibility='hidden';});
-      row.appendChild(img);
-    }
-    const main=document.createElement('span');
-    main.className='rbMain';main.style.cursor='default';
-    const name=document.createElement('span');
-    name.textContent=q.name;
-    const sub=document.createElement('span');
-    sub.className='rbSub';
-    sub.textContent=[({abs:'ABS-like',flex:'flexible',cast:'castable'})[q.type]||q.type,({ipa:'IPA',alc95:'alcohol 95%+'})[q.wash]||q.wash].filter(Boolean).join(' · ');
-    main.appendChild(name);main.appendChild(sub);
-    if(run&&run.on)main.appendChild(labTesting(run));
-    if(q.by==='admin'){
-      const who=document.createElement('span');
-      who.className='rbWho';who.textContent='TinyMakerWiFi has it';
-      main.appendChild(who);
-    }
-    row.appendChild(main);
-    row.appendChild(labFlask(run,{slug:q.slug}));
-    wrap.appendChild(row);
-  });
 };
 // ---- picker modal ---------------------------------------------------------
 // Built on the same .modal/.modalCard shell as every other dialog, rather than
 // a bespoke dropdown: a custom popup would be the only widget of its kind in
 // the dashboard, and would need its own keyboard, focus and touch handling.
-let resinModalOpen=false,resinModalLib=false,resinLibOpen=false;
+let resinModalOpen=false;
 const closeResinModal=()=>{resinModalOpen=false;show('resinModal',false);};
-// showLib: only the picker opened from Settings offers the library.
-const openResinModal=(showLib)=>{
-  resinModalOpen=true;
-  resinModalLib=!!showLib;
-  renderResinModal();
-  show('resinModal',true);
-  // Opening the Settings picker is the moment someone wants to see the library,
-  // so a previous failure gets one more chance right then.
-  if(resinModalLib&&(resinLib===null||resinLibState==='fail'))loadResinLib(true);
-  if(!resinQueue.length)loadResinQueue();
-  readLabCard();
-};
+const openResinModal=()=>{resinModalOpen=true;renderResinModal();show('resinModal',true);readLabCard();};
 const renderResinModal=()=>{
-  const h=$('resinModalHint');
-  if(h)h.textContent=resinModalLib
-    ? 'Pick what is in the vat. The pencil opens its settings, the bin removes it (a built-in goes back to factory values). Ready-made profiles are at the bottom.'
-    : 'Pick what is in the vat.';
   /* Dingusiam profiliui - atskira eilute rinkiklio virsuje. Rinkiklis rodo tik
      tuos, kuriu failai yra, tad be sios eilutes ijungtas profilis cia tiesiog
      nematomas, ir zmogus nesupranta, kodel jo nera (V 08-31). */
@@ -2250,128 +2104,11 @@ const renderResinModal=()=>{
       'Its values live only in the printer\u2019s settings right now - '+
       'write them back into it, or they go the moment you switch.';
   }
-  const wrap=$('resinModalList'),runs=labRuns();
-  wrap.innerHTML='';
-  wrap.style.cssText='display:flex;flex-direction:column;gap:2px;max-height:52vh;overflow-y:auto';
-  resinRows.forEach(function(p){
-    const row=document.createElement('div');
-    row.className='rbRow';
-    const main=document.createElement('button');
-    main.type='button';
-    main.className='rbMain'+(p.name===resinSel?' on':'');
-    const name=document.createElement('span');
-    name.textContent=p.display+(p.name===resinSel?'  ✓':'');
-    const sub=document.createElement('span');
-    sub.className='rbSub';
-    sub.textContent=resinSub(p)+(p.testedBy?'  ·  ✓ tested by '+p.testedBy+(p.testedOn?', '+p.testedOn:''):'');
-    main.appendChild(name);main.appendChild(sub);
-    // Factory numbers are not a resin, and the wizard's own profile is its tool.
-    const testable=!!labCard&&!p.builtin&&p.name!=='tinymakerlab';
-    const run=testable&&labFind(runs,r=>r.from===p.name);
-    if(run&&run.on)main.appendChild(labTesting(run));
-    main.addEventListener('click',()=>{closeResinModal();applyResinProfile(p.name);});
-    row.appendChild(main);
-    if(p.buyUrl){
-      const buy=document.createElement('a');
-      buy.href=p.buyUrl;buy.target='_blank';buy.rel='noopener noreferrer';
-      buy.textContent='Buy';buy.title='Where to buy this resin (affiliate link - no extra cost to you)';
-      buy.style.cssText='flex:0 0 auto;color:var(--link);font-size:12.5px;white-space:nowrap;padding:0 4px';
-      row.appendChild(buy);
-    }
-    if(testable)row.appendChild(labFlask(run,{profile:p.name}));
-    const edit=document.createElement('button');
-    edit.type='button';edit.className='rbIcon';edit.title='Open its settings';edit.textContent='✎';
-    edit.addEventListener('click',async()=>{
-      closeResinModal();
-      if(p.name!==resinSel)await applyResinProfile(p.name);
-      openView('config');setCfgPane('print');
-      $('cfgResinButton').scrollIntoView({block:'center'});
-    });
-    row.appendChild(edit);
-    commRowExtras(p,row,sub);   // ⤴ share + its review badge (parts/community.js)
-
-    // A built-in cannot be deleted - the bin resets it to its factory values,
-    // which is the only "remove" that makes sense for something in flash.
-    const del=document.createElement('button');
-    del.type='button';del.className='rbIcon rbDel';
-    del.title=p.builtin?'Back to factory values':'Delete this profile';
-    del.textContent=p.builtin?'↺':'✕';   // both render in the UI font; the bin emoji did not
-    // „Reset to factory" nuima FAILA, ne skirtuma: overlay su gamyklinemis
-    // reiksmemis zenkliuko nebeturi, bet ji vis tiek reikia kur nors istrinti.
-    del.disabled=p.builtin&&!p.overlay;
-    del.addEventListener('click',async()=>{
-      closeResinModal();
-      if(p.builtin)await resetResinRow(p); else await deleteResinRow(p);
-    });
-    row.appendChild(del);
-    wrap.appendChild(row);
-  });
-  // K5: a Buy link earns the project a share, so say so where the link is -
-  // a hover title alone is not a disclosure. Only when a Buy link is shown.
-  if(resinRows.some(p=>p.buyUrl)){
-    const note=document.createElement('div');
-    note.className='hint';
-    note.style.cssText='margin-top:6px;font-size:11.5px';
-    note.textContent='Buy links are affiliate links: the shop pays this project a small share, at no extra cost to you.';
-    wrap.appendChild(note);
-  }
-  if(!resinModalLib&&resinLib&&resinLib.length){
-    const missing=resinLib.filter(e=>!resinRows.some(p=>p.name===e.name));
-    if(missing.length){
-      const tip=document.createElement('div');
-      tip.style.cssText='margin-top:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px';
-      const a=document.createElement('a');
-      a.href='#';a.textContent=missing.length+' tested '+(missing.length===1?'resin':'resins')+' available';
-      a.style.color='var(--link)';
-      a.addEventListener('click',e=>{e.preventDefault();closeResinModal();
-        openView('config');setCfgPane('print');resinLibOpen=true;openResinModal(true);});
-      tip.appendChild(a);
-      tip.appendChild(document.createTextNode(' - ready-made profiles you can install.'));
-      wrap.appendChild(tip);
-    }
-  }
-  if(resinModalLib){
-    const missing=(resinLib||[]).filter(e=>!resinRows.some(p=>p.name===e.name));
-    // Two rows, the way the Community list shows them: the library opens here,
-    // the profiles of other owners open the Community view (parts/community.js).
-    wrap.appendChild(commLinkRow('✓ Tested by TinyMakerWiFi',
-      resinLibState==='load'?'checking…':resinLibState==='fail'?'Could not reach the library'
-        :missing.length?missing.length+' you do not have yet':(resinLib&&resinLib.length)?'You already have every tested resin':'Nothing published yet',
-      resinLibOpen?'▾':'▸',()=>{resinLibOpen=!resinLibOpen;renderResinModal();}));
-    if(resinLibOpen){
-      if(resinLibState==='fail'){
-        const err=document.createElement('div');
-        err.className='hint';
-        err.textContent='Could not reach the library - this list comes from the internet, not from the printer. ';
-        const rf=document.createElement('a');
-        rf.href='#';rf.style.color='var(--link)';rf.textContent='Try again';
-        rf.addEventListener('click',e=>{e.preventDefault();loadResinLib(true);});
-        err.appendChild(rf);
-        wrap.appendChild(err);
-      }
-      missing.forEach(function(e){
-        const row=document.createElement('div');
-        row.className='rbRow';
-        const main=document.createElement('span');
-        main.className='rbMain';
-        main.style.cursor='default';
-        const name=document.createElement('span');
-        name.textContent=e.display;
-        const sub=document.createElement('span');
-        sub.className='rbSub';
-        sub.textContent=(e.layerHeight?Number(e.layerHeight).toFixed(2)+' mm':'')+
-          (e.testedBy?'  ·  ✓ tested by '+e.testedBy+(e.testedOn?', '+e.testedOn:''):'');
-        main.appendChild(name);main.appendChild(sub);
-        row.appendChild(main);
-        const inst=smallBtn('Install');
-        inst.addEventListener('click',()=>installResinProfile(e,inst));
-        row.appendChild(inst);
-        wrap.appendChild(row);
-      });
-    }
-    commSection(wrap);
-  }
-  renderResinQueue(wrap,runs);
+  // Only what is on the printer. Everything else about resins is on the Resins page.
+  $('resinModalList').innerHTML=resinRows.filter(p=>p.name!==RZ_LAB).map(p=>{const on=p.name===resinSel;
+    return `<div class='rzR'><button type='button' class='n${on?' on':''}' data-a='use:${rzEsc(p.name)}'>${rzEsc(p.display)}${on?"<span class='rzTag v'>In the vat</span>":''}<small>${rzNums(p)} · ${rzBy(p)}</small></button>${
+      rzB('open:'+(p.builtin?(p.name.startsWith('slow')?'~slow':'~fast'):rzKey(p.display||p.name)),'Open',1)}</div>`;}).join('');
+  rzLock($('resinModalList'));
 };
 // ---- text prompt ----------------------------------------------------------
 // Our own dialog instead of window.prompt(), which showed "localhost:8899 says"
@@ -2390,7 +2127,7 @@ const closePrompt=v=>{
   show('promptModal',false);
   const r=promptRes;promptRes=null;r(v);
 };
-const renderResinProfiles=()=>{renderResinBars();if(resinModalOpen)renderResinModal();};
+const renderResinProfiles=()=>{renderResinBars();resinsDraw();};
 // The library list is fetched by the BROWSER from gh-pages, not by the printer,
 // so it needs the phone/PC to have internet - a printer on a LAN without one is
 // perfectly normal. Hence: a failure is remembered, retried whenever the
@@ -2401,7 +2138,7 @@ const loadResinLib=async(force)=>{
   if(resinLibState==='load')return;
   if(resinLib!==null&&!force&&resinLibState!=='fail')return;
   resinLibState='load';
-  if(resinModalOpen)renderResinModal();
+  resinsDraw();
   try{
     const ctl=new AbortController();
     const t=setTimeout(()=>ctl.abort(),7000);   // no internet must not hang the card
@@ -2414,7 +2151,7 @@ const loadResinLib=async(force)=>{
     if(resinLib===null)resinLib=[];
     resinLibState='fail';
   }
-  if(resinModalOpen)renderResinModal();
+  resinsDraw();
   renderResinBars();
 };
 const loadResinProfiles=async()=>{
@@ -2441,20 +2178,19 @@ const loadResinProfiles=async()=>{
 // 08-12 values were lost), and stay silent when there is nothing to lose.
 const applyResinProfile=async(name)=>{
   if(!name||name===resinSel)return;
-  if(resinFormDiffers()){
-    const keep=await uiChoice('The values on screen differ from "'+resinTitle(resinSel)+
-      '". Save them into that profile before switching?',
+  if(resinSel!==RZ_LAB&&resinFormDiffers()){
+    const cur=resinById(resinSel),lock=!!(cur&&cur.builtin);
+    const keep=await uiChoice('The printer now uses other numbers than "'+resinTitle(resinSel)+
+      '": they were changed on its screen. '+(lock?'Keep them as a copy':'Save them into that resin')+' before switching?',
       [{label:'Cancel',value:'cancel',secondary:true},
        {label:'Switch anyway',value:'drop'},
-       {label:'Save first',value:'save'}]);
+       {label:lock?'Keep a copy':'Save first',value:'save'}]);
     if(keep==='cancel'||keep===false)return;
     if(keep==='save'){
-      // The values live in the FORM until they are posted; /save copies what the
-      // printer holds. Without this first call "Save first" saved the old numbers.
-      try{
-        await api('/api/config',{method:'POST',body:configFormData()});
-        await api('/api/resin-profile/save',{method:'POST',body:new URLSearchParams({name:resinSel})});
-      }catch(e){msg(e.message,true);return;}
+      const t=resinTitle(resinSel)+(lock?' (changed)':'');
+      try{await api('/api/resin-profile/save',{method:'POST',
+        body:new URLSearchParams(lock?{name:rzSlugFree(t),mode:'new',display:t}:{name:resinSel,display:t})});}
+      catch(e){msg(e.message,true);return;}
     }
   }
   try{await api('/api/resin-profile/select',{method:'POST',body:new URLSearchParams({name})});
@@ -2493,8 +2229,13 @@ const resetResinRow=async(p)=>{
   const ns=p.calSamples|0;
   const warn=ns?'\n\nIts '+ns+' weighed print'+(ns>1?'s are':' is')+
     ' stored in the same file and will be erased with it.':'';
-  if(!await uiConfirm('Reset "'+p.display+'" back to its factory values?'+warn,{danger:true}))return;
-  try{await api('/api/resin-profile/delete',{method:'POST',body:new URLSearchParams({name:p.name})});
+  const a=await uiChoice('Restore the factory numbers of "'+p.display+'"?'+warn,
+    [{label:'Cancel',value:'',secondary:true},{label:'Restore',value:'go',danger:true},{label:'Keep mine as a copy',value:'copy'}]);
+  if(!a)return;
+  try{
+    if(a==='copy'){const t=p.display+' (changed)',o=commValues(p);Object.keys(o).forEach(k=>{if(o[k]==null)delete o[k];});
+      await api('/api/resin-profile/save',{method:'POST',body:new URLSearchParams({...o,name:rzSlugFree(t),mode:'new',display:t})});}
+    await api('/api/resin-profile/delete',{method:'POST',body:new URLSearchParams({name:p.name})});
     msg('"'+p.display+'" is back to factory values.');
     // Factory values can mean a different layer height, so the card's numbers are
     // as stale as after a switch - refresh them the same way.
@@ -2510,7 +2251,7 @@ const deleteResinRow=async(p)=>{
   const ns=p.calSamples|0;
   const warn=ns?'\n\nIts '+ns+' weighed print'+(ns>1?'s go':' goes')+
     ' with it.':'';
-  if(!await uiConfirm('Delete "'+p.display+'" from the SD card?'+warn,{danger:true}))return;
+  if(!await uiConfirm('Remove "'+p.display+'"'+(p.layerHeight?', '+Number(p.layerHeight).toFixed(2)+' mm':'')+' from the printer?'+warn,{ok:'Remove',danger:true}))return;
   try{await api('/api/resin-profile/delete',{method:'POST',body:new URLSearchParams({name:p.name})});
     /* Eilute dingsta is saraso - be snacko (V 08-17). */
     await loadConfig();loadResinProfiles();}
@@ -2525,18 +2266,16 @@ const installResinProfile=async(e,btn)=>{
     const r=await fetch(RESIN_LIB_URL+(e.file||(e.name+'.json')),{cache:'no-store'});
     if(!r.ok)throw new Error('The library file could not be downloaded.');
     const j=await r.json();
-    const body=new URLSearchParams({name:e.name,mode:'new',display:j.name||e.display||''});
+    const body=new URLSearchParams({name:e.name,mode:'new',display:e.display||j.name||''});
     ['layer_height','base_exposure','regular_exposure','base_layers','transition_layers',
      'slow_lift_distance','fast_lift_distance','slow_lift_feedrate','fast_lift_feedrate',
      'drop_back_feedrate','grey_threshold','pre_exposure_wait','density','cal_factor','cal_fixed_ml','tested_by','tested_on',
      'buy_url'].forEach(function(k){if(j[k]!==undefined&&j[k]!==null)body.append(k,j[k]);});
     await api('/api/resin-profile/save',{method:'POST',body});
-    msg('Installed "'+(j.name||e.display)+'".');
-    loadResinProfiles();
-  }catch(err){msg(err.message,true);btn.disabled=false;btn.textContent='Install';}
+    return true;
+  }catch(err){msg(err.message,true);btn.disabled=false;btn.textContent='Install';return false;}
 };
-$('homeResinButton').addEventListener('click',()=>openResinModal(false));
-$('cfgResinButton').addEventListener('click',()=>openResinModal(true));
+$('homeResinButton').addEventListener('click',openResinModal);
 $('resinModalClose').addEventListener('click',closeResinModal);
 $('resinModal').addEventListener('click',e=>{if(e.target===$('resinModal'))closeResinModal();});
 $('promptCancel').addEventListener('click',()=>closePrompt(null));
@@ -2546,74 +2285,15 @@ $('promptInput').addEventListener('keydown',e=>{
   else if(e.key==='Escape'){e.preventDefault();closePrompt(null);}});
 $('promptModal').addEventListener('click',e=>{if(e.target===$('promptModal'))closePrompt(null);});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&resinModalOpen)closeResinModal();});
-RESIN_FIELDS.forEach(function(f){
-  const el=$(f[0]); if(el)el.addEventListener('input',resinMarkDirty);});
-// One Save: the values go to the printer AND into the resin being tuned. Two
-// buttons for "the same save" only exposed our storage split to the user.
-$('resinSaveButton').addEventListener('click',async()=>{
-  if(!resinSel){msg('Pick a resin first.',true);return;}
-  try{
-    await api('/api/config',{method:'POST',body:configFormData()});
-    await api('/api/resin-profile/save',{method:'POST',body:new URLSearchParams({name:resinSel})});
-    msg('Saved into "'+resinTitle(resinSel)+'".');
-    await loadConfig();loadResinProfiles();
-  }catch(e){msg(e.message,true);}
-});
-/* Gelbejimo mygtukas: irasom TIKSLIAI tas reiksmes, kurios dabar yra formoje
-   (pirma jos nukeliauja i printeri, kaip ir „Save first" kelyje) - ne komanda
-   „imk, ka rasi". Skirtumas nera teorinis: 08-31 atkuriant profili tarp
-   nuskaitymo ir irasymo pasikeite printerio busena, ir i profili nukrito ne tie
-   skaiciai. */
+/* Gelbejimo mygtukas: printerio dabartines reiksmes irasomos atgal i dingusi profilio faila. */
 $('resinMissingSave').addEventListener('click',async()=>{
   const name=resinSel; if(!name)return;
   try{
-    await api('/api/config',{method:'POST',body:configFormData()});
     await api('/api/resin-profile/save',{method:'POST',
       body:new URLSearchParams({name,display:resinTitle(name)})});
     msg('Saved "'+resinTitle(name)+'" back onto the card.');
     await loadConfig();loadResinProfiles();
   }catch(e){msg(e.message,true);}
-});
-$('resinSaveAsButton').addEventListener('click',async()=>{
-  const label=await uiPrompt('Name for the new resin profile - the values on screen are saved into it.','');
-  if(label===null)return;
-  const name=resinSlug(label);
-  if(!name){msg('That name has no letters or digits to use.',true);return;}
-  try{
-    await api('/api/config',{method:'POST',body:configFormData()});
-    await api('/api/resin-profile/save',{method:'POST',body:new URLSearchParams({name,mode:'new',display:label})});
-    msg('Saved as "'+label+'".');await loadConfig();loadResinProfiles();}
-  catch(e){msg(e.message,true);}
-});
-$('resinRenameButton').addEventListener('click',async()=>{
-  const p=resinById(resinSel);
-  if(!p||p.builtin)return;
-  const label=await uiPrompt('New name for "'+p.display+'":',p.display);
-  if(label===null)return;
-  const to=resinSlug(label);
-  if(!to){msg('That name has no letters or digits to use.',true);return;}
-  /* `display` BUTINAS: slug'as yra tik failo vardas, o zmogui rodomas pavadinimas
-     guli failo viduje. Be sio lauko printeris atstatytu varda is slug'o, ir
-     „Sunlu Toughness Resin" pavirstu „Sunlu Toughness Resin" tik atsitiktinai -
-     bet kokia didzioji raide ar skyryba dingtu (V 08-17). */
-  try{const r=await api('/api/resin-profile/rename',{method:'POST',
-        body:new URLSearchParams({name:p.name,to,display:label})});
-    /* Printeris pasako, jei senos kopijos istrinti nepavyko: tyleti reikstu, kad
-       zmogus sarase mato du profilius ir nesupranta, kodel (sestas auditas). */
-    msg(r&&r.oldLeft?'Renamed to "'+label+'" - the old copy could not be removed.'
-                    :'Renamed to "'+label+'".');
-    await loadConfig();await loadResinProfiles();}
-  catch(e){msg(e.message,true);}
-});
-$('resinResetButton').addEventListener('click',async e=>{
-  e.preventDefault();
-  const p=resinById(resinSel);
-  if(p)await resetResinRow(p);
-});
-$('resinDiscardButton').addEventListener('click',e=>{
-  e.preventDefault();
-  resinFillForm(resinById(resinSel));
-  /* Visi laukeliai persirase matomai - pranesimo nereikia (V 08-17). */
 });
 // Live "= X ml left" while typing, from the same arithmetic the firmware uses.
 const vatWeighPreview=()=>{
@@ -2773,15 +2453,13 @@ const openView=view=>{
   show('configView',view==='config');
   show('statsView',view==='stats');
   show('labView',view==='lab');
-  show('commView',view==='community');
-  if(view==='community')commViewOpen();
-  renderLabButton();
+  show('resinsView',view==='resins');
+  if(view==='resins')resinsOpen();
   $('homeViewButton').classList.toggle('active',view==='home'||view==='model');
   $('connectViewButton').classList.toggle('active',view==='connect');
-  $('commViewButton').classList.toggle('active',view==='community');
+  $('resinsViewButton').classList.toggle('active',view==='resins'||view==='lab');
   $('configViewButton').classList.toggle('active',view==='config');
   $('statsViewButton').classList.toggle('active',view==='stats');
-  $('labViewButton').classList.toggle('active',view==='lab');
   /* Grizus is kito rodinio perziura persipiesia PATI (V 2026-08-29, testas T-102).
      Connect ir Nustatymai yra atskiri rodiniai, tad ju metu `printPreviewCanvas`
      paslepta, o `openView` dar ir nutraukia vykstanti sluoksniu krovima
@@ -2830,7 +2508,6 @@ const applyStatus=s=>{
     const justConnected=!firstStatusSeen&&!!(s&&s.ok);
     if(justConnected){firstStatusSeen=true;setPageWaiting(false);}
     const was=statusData&&statusData.busy; statusData=s;
-    renderLabButton();
     /* SD-last: zyme sarase keiciasi tik pasikeitus paskutiniam spaudiniui - perpiesiam
        viena karta, ne kas apklausa. */
     {const k=JSON.stringify(s.lastPrint||null);if(k!==lastPrintKey){lastPrintKey=k;if(filesItems.length)renderFiles();}}
@@ -4062,7 +3739,9 @@ const loadSavedPreviewTo=async(cv,name)=>{
 /* Kai piesiam miniatiura printeriui, tema nesvarbi - ji visada tamsi (zr. uploadFixedThumb). */
 let PV_FORCE_DARK=false;
 const pvSkin=()=>{
-  const light=!PV_FORCE_DARK&&document.documentElement.getAttribute('data-theme')==='light';
+  // No data-theme = the System setting: then the computer decides, as it does for the page.
+  const dt=document.documentElement.getAttribute('data-theme');
+  const light=!PV_FORCE_DARK&&(dt==='light'||(dt!=='dark'&&matchMedia('(prefers-color-scheme: light)').matches));
   return light
     ? {line:'#a9afb7',text:'#1f2124',cap:'#5f6570',ghost:'rgba(92,98,110,',
        track:'rgba(255,255,255,.85)',trackLine:'#9aa0a8',
@@ -6640,7 +6319,7 @@ const setCfgPane=p=>{
   if(p==='about')renderAbout();  // fills the version/build cells
 };
 document.querySelectorAll('#cfgNav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();setCfgPane(a.dataset.pane);}));
-const setConfigDisabled=disabled=>{document.querySelectorAll('#configForm input,#configForm button,#calUse1,#calUse2,#vatEmptyEdit,#resinDiscardButton,#resinResetButton,#configDefaultsButton,#configMqttResetButton,#backupDownloadButton,#backupSdButton,#restoreButton,#restoreSdButton,#connectBackupDownloadButton,#connectBackupRestoreButton,#restoreFile').forEach(e=>{if(e.tagName==='A'){e.style.pointerEvents=disabled?'none':'';e.style.opacity=disabled?'.5':'';}else e.disabled=disabled;});$('restoreSdButton').disabled=disabled||!sdBackupPresent;$('bootAnimSaveButton').disabled=disabled||bootAnimPending===null;reassertBusy();};
+const setConfigDisabled=disabled=>{document.querySelectorAll('#configForm input,#configForm button,#calUse1,#calUse2,#vatEmptyEdit,#configDefaultsButton,#configMqttResetButton,#backupDownloadButton,#backupSdButton,#restoreButton,#restoreSdButton,#connectBackupDownloadButton,#connectBackupRestoreButton,#restoreFile').forEach(e=>{if(e.tagName==='A'){e.style.pointerEvents=disabled?'none':'';e.style.opacity=disabled?'.5':'';}else e.disabled=disabled;});$('restoreSdButton').disabled=disabled||!sdBackupPresent;$('bootAnimSaveButton').disabled=disabled||bootAnimPending===null;reassertBusy();};
 // The auto-backup choice is a regular form checkbox now (Network > Connect);
 // the set-flag tells the firmware the field was intentionally present.
 // GUARD: an unloaded form serializes every checkbox as OFF - posting it once
@@ -6693,9 +6372,7 @@ const loadConfig=async()=>{loadWifiSaved();
   try{
     const c=await api('/api/config');
     connectConfig=c;
-    $('cfgLayerHeight').value=Number(c.layerHeight).toFixed(2); $('cfgBaseExposure').value=c.baseExposure; $('cfgRegularExposure').value=c.regularExposure; $('cfgBaseLayers').value=c.baseLayers; $('cfgTransitionLayers').value=c.transitionLayers;
-    // One-click undo of the last replaced exposure (test pick / config save)
-    $('cfgSlowLiftDistance').value=c.slowLiftDistance; $('cfgFastLiftDistance').value=c.fastLiftDistance; $('cfgSlowLiftFeedrate').value=c.slowLiftFeedrate; $('cfgFastLiftFeedrate').value=c.fastLiftFeedrate; $('cfgDropBackFeedrate').value=c.dropBackFeedrate; $('cfgGreyThreshold').value=c.greyThreshold??''; $('cfgPreExposureWait').value=c.preExposureWait??''; $('cfgPauseLift').value=c.pauseLiftMm; $('cfgVatMl').value=c.vatMl; $('cfgLowResinMl').value=c.lowResinMl; $('cfgLowResinWarn').value=c.lowResinWarnMl;
+    $('cfgPauseLift').value=c.pauseLiftMm; $('cfgVatMl').value=c.vatMl; $('cfgLowResinMl').value=c.lowResinMl; $('cfgLowResinWarn').value=c.lowResinWarnMl;
     $('cfgVatEmptyG').value=c.vatEmptyG;   /* 0.17 0-16 */
     $('cfgSlicerOn').checked=!!c.slicerOn;   /* 0.17 SL-mod: modulio jungiklis */
     $('vatEmptyShow').textContent=Number(c.vatEmptyG||0).toFixed(2);
@@ -7408,8 +7085,7 @@ const setDryRunButton=on=>{
 };
 /* Dry run - rezimas, ne nustatymas: keiciasi tuoj pat, be 'Save config'.
    Isjungiant patvirtinam - grizta UV, tad tai jau ne testas. */
-$('dryRunToggle').addEventListener('click',async()=>{
-  const on=!$('dryRunToggle').dataset.on;
+const dryRunSet=async on=>{
   if(!on&&!await uiConfirm('Disable dry run? Future prints will use the UV LEDs.'))return;
   try{
     await api('/api/config/dry-run?enabled='+(on?1:0),{method:'POST'});
@@ -7417,9 +7093,10 @@ $('dryRunToggle').addEventListener('click',async()=>{
     /* Be snacko: mygtukas persijungia po pirstu, o ijungus dar ir virsuje iskyla
        dry run juosta - trecias pranesimas apie ta pati buvo triuksmas (V 08-17).
        Klaida savo snacka turi, ir ji lieka. */
-    loadConfig();refreshStatus();
+    loadConfig();await refreshStatus();
   }catch(e){msg(e.message,true);}
-});
+};
+$('dryRunToggle').addEventListener('click',()=>dryRunSet(!$('dryRunToggle').dataset.on));
 $('vatRefillButton').addEventListener('click',async()=>{if(!await uiConfirm('VAT filled full?',{cancel:'No',ok:'Yes'}))return;try{const r=await api('/api/vat/refilled',{method:'POST'});refreshStatus();}catch(e){msg(e.message,true);}});
 $('cfgWifiEnabled').addEventListener('change',confirmNetworkToggle);
 $('cfgWebDashboardEnabled').addEventListener('change',confirmNetworkToggle);
@@ -7520,12 +7197,9 @@ $('helpModal').addEventListener('click',e=>{if(e.target===$('helpModal'))show('h
 $('tgTestButton').addEventListener('click',async()=>{msg('Sending a test message...',false,true);try{await api('/api/config',{method:'POST',body:configFormData()});const r=await api('/api/telegram/test',{method:'POST'},12000);msg(r.message||'Test message sent.',false,false,true);loadConfig();}catch(e){msg(e.message,true,false,true);loadConfig();}});
 $('homeViewButton').addEventListener('click',()=>openView('home'));
 $('connectViewButton').addEventListener('click',()=>openView('connect'));
-$('commViewButton').addEventListener('click',()=>openView('community'));
 $('configViewButton').addEventListener('click',()=>openView('config'));
 $('fwVersion').addEventListener('click',e=>{e.preventDefault();openView('config');setCfgPane('update');});
 $('statsViewButton').addEventListener('click',()=>openView('stats'));
-$('labViewButton').addEventListener('click',()=>openView('lab'));
-$('resinAnother').addEventListener('click',e=>{e.preventDefault();labGo({fresh:true});});
 $('modelBackButton').addEventListener('click',()=>openView('home'));
 
 let updInstalledVer='';
@@ -7882,8 +7556,9 @@ refreshSlicerCard();
  }}
 /*#include parts/lab.js*/
 /*#include parts/community.js*/
+/*#include parts/resins.js*/
 try{setLabCard(localStorage.getItem('tmLabVer'));}catch(e){}
-openView({'#settings':'config','#connect':'connect','#lab':'lab','#community':'community'}[location.hash]||'home');refreshStatus().catch(()=>{}).then(restoreDashPreview);loadConfig();loadResinProfiles();checkPublishedVersion();setInterval(tickLocalStatus,1000);setInterval(()=>{refreshStatus();retryPendingPrintCommand();},2000);
+openView({'#settings':'config','#connect':'connect','#lab':'lab','#resins':'resins','#community':'resins'}[location.hash]||'home');refreshStatus().catch(()=>{}).then(restoreDashPreview);loadConfig();loadResinProfiles();checkPublishedVersion();setInterval(tickLocalStatus,1000);setInterval(()=>{refreshStatus();retryPendingPrintCommand();},2000);
 // 1-35: the pre-reload page left a note that the firmware changed under us.
 try{const fwUpd=sessionStorage.getItem('tmFwUpd');if(fwUpd){sessionStorage.removeItem('tmFwUpd');msg('Firmware updated - now running '+fwUpd+'.',false,false,false,4000);}}catch(err){}
 </script>

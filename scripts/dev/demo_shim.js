@@ -89,23 +89,23 @@ var RESIN={ok:true,selected:'fast',profiles:[
   // Visi keturi isiuti profiliai - svarus (edited:false, overlay:false), kaip po
   // pirmo paleidimo; redaguoto profilio pavyzdys demo nebereikalingas (08-16).
   {name:'fast',display:'Fast fine',builtin:true,edited:false,overlay:false,layerHeight:0.05,
-   baseExposure:18,regularExposure:8.0,baseLayers:4,transitionLayers:5,
+   baseExposure:18,regularExposure:8.0,baseLayers:4,transitionLayers:5,greyThreshold:144,preExposureWait:0,
    slowLiftDistance:1,fastLiftDistance:2,slowLiftFeedrate:40,fastLiftFeedrate:50,
    dropBackFeedrate:50,density:1.157,calFactor:1.010,calFixedMl:0.63,calSamples:0},
   {name:'fast-draft',display:'Fast draft',builtin:true,edited:false,overlay:false,layerHeight:0.10,
-   baseExposure:18,regularExposure:8.0,baseLayers:2,transitionLayers:5,
+   baseExposure:18,regularExposure:8.0,baseLayers:2,transitionLayers:5,greyThreshold:144,preExposureWait:0,
    slowLiftDistance:1,fastLiftDistance:2,slowLiftFeedrate:40,fastLiftFeedrate:50,
    dropBackFeedrate:50,density:1.157,calFactor:1.010,calFixedMl:0.63,calSamples:0},
   {name:'slow',display:'Slow draft',builtin:true,edited:false,overlay:false,layerHeight:0.10,
-   baseExposure:35,regularExposure:14.0,baseLayers:2,transitionLayers:5,
+   baseExposure:35,regularExposure:14.0,baseLayers:2,transitionLayers:5,greyThreshold:144,preExposureWait:0,
    slowLiftDistance:1,fastLiftDistance:2,slowLiftFeedrate:40,fastLiftFeedrate:50,
    dropBackFeedrate:50,density:1.100,calFactor:1.0,calFixedMl:0.0,calSamples:0},
   {name:'slow-fine',display:'Slow fine',builtin:true,edited:false,overlay:false,layerHeight:0.05,
-   baseExposure:35,regularExposure:14.0,baseLayers:4,transitionLayers:5,
+   baseExposure:35,regularExposure:14.0,baseLayers:4,transitionLayers:5,greyThreshold:144,preExposureWait:0,
    slowLiftDistance:1,fastLiftDistance:2,slowLiftFeedrate:40,fastLiftFeedrate:50,
    dropBackFeedrate:50,density:1.100,calFactor:1.0,calFixedMl:0.0,calSamples:0},
   {name:'anycubic-ww-clear',display:'Anycubic WW Clear',builtin:false,edited:false,overlay:true,layerHeight:0.10,testedBy:'TinyMakerWiFi',testedOn:'2026-08',
-   baseExposure:30,regularExposure:11.5,baseLayers:3,transitionLayers:5,
+   baseExposure:30,regularExposure:11.5,baseLayers:3,transitionLayers:5,greyThreshold:144,preExposureWait:0,
    slowLiftDistance:1,fastLiftDistance:2,slowLiftFeedrate:40,fastLiftFeedrate:50,
    dropBackFeedrate:50,density:1.100,calFactor:1.0,calFixedMl:0.0,calSamples:2}]};
 
@@ -391,6 +391,7 @@ function route(path,opt){
   // named profile (mode=new: a new one), rename moves an own profile.
   if(path.indexOf('/api/resin-profile/save')===0){
     var sn=bodyVal('name'),cur=null;
+    if(/^(fast|slow)(-draft|-fine)?$/.test(sn))return jresp({ok:false,error:'a built-in profile is locked - make a copy'},409);
     for(var si=0;si<RESIN.profiles.length;si++)if(RESIN.profiles[si].name===sn)cur=RESIN.profiles[si];
     if(bodyVal('mode')==='new'){
       if(cur)return jresp({ok:false,error:'a profile with that name exists'},409);
@@ -402,15 +403,16 @@ function route(path,opt){
       cur.display=bodyVal('display')||cur.display||sn;
       var F={layer_height:'layerHeight',base_exposure:'baseExposure',regular_exposure:'regularExposure',base_layers:'baseLayers',
         transition_layers:'transitionLayers',slow_lift_distance:'slowLiftDistance',fast_lift_distance:'fastLiftDistance',
-        slow_lift_feedrate:'slowLiftFeedrate',fast_lift_feedrate:'fastLiftFeedrate',drop_back_feedrate:'dropBackFeedrate',
+        slow_lift_feedrate:'slowLiftFeedrate',fast_lift_feedrate:'fastLiftFeedrate',drop_back_feedrate:'dropBackFeedrate',grey_threshold:'greyThreshold',pre_exposure_wait:'preExposureWait',
         density:'density',cal_factor:'calFactor',cal_fixed_ml:'calFixedMl'};
       for(var fk in F)if(bodyVal(fk)!=='')cur[F[fk]]=Number(bodyVal(fk));
+      if(bodyVal('mode')!=='edit'){if(bodyVal('tested_by'))cur.testedBy=bodyVal('tested_by');if(bodyVal('tested_on'))cur.testedOn=bodyVal('tested_on');if(bodyVal('buy_url'))cur.buyUrl=bodyVal('buy_url');}
+      if(sn===RESIN.selected)for(var fk2 in F)if(CONFIG[F[fk2]]!==undefined)CONFIG[F[fk2]]=cur[F[fk2]];
       return jresp({ok:true,selected:RESIN.selected});}
     if(!cur)return jresp({ok:false,error:'profile not found'},404);
     cur.display=bodyVal('display')||cur.display||sn;
     ['layerHeight','baseExposure','regularExposure','baseLayers','transitionLayers','slowLiftDistance',
      'fastLiftDistance','slowLiftFeedrate','fastLiftFeedrate','dropBackFeedrate'].forEach(function(k){cur[k]=CONFIG[k];});
-    if(cur.builtin)cur.edited=true;
     RESIN.selected=sn;CONFIG.resinProfile=sn;
     return jresp({ok:true,name:sn});}
   if(path.indexOf('/api/resin-profile/rename')===0){
@@ -420,8 +422,12 @@ function route(path,opt){
     rp2.name=to;rp2.display=bodyVal('display')||to;
     if(RESIN.selected===from){RESIN.selected=to;CONFIG.resinProfile=to;}
     return jresp({ok:true,name:to});}
-  if(path.indexOf('/api/resin-profile/delete')===0)
-    return jresp({ok:false,error:'Demo mode: no SD card to write profiles to'},400);
+  if(path.indexOf('/api/resin-profile/delete')===0){
+    var dn=bodyVal('name'),dl=RESIN.profiles.length;
+    RESIN.profiles=RESIN.profiles.filter(function(p){return p.builtin||p.name!==dn;});
+    if(RESIN.profiles.length===dl)return jresp({ok:false,error:'profile not found'},404);
+    if(RESIN.selected===dn)RESIN.selected=CONFIG.resinProfile='';
+    return jresp({ok:true,selected:RESIN.selected});}
   if(path.indexOf('/api/resin-profile')===0)return jresp(RESIN);
   if(path.indexOf('/api/vat/weight')===0){
     var g=Number(bodyVal('grams'))||0,empty=Number(CONFIG.vatEmptyG)||0;
