@@ -41,7 +41,7 @@ function advise(prints,center){
   if(p.a.inside==='open')return{h:found(p.t),why:'The channels are open and the bottom is flat.',go:[{l:take(p.t),end:1,t:p.t}]};
   const n=r1(p.t-Z);
   if(n<RULES.minTime||(low!==null&&n<=low+.05))return{h:found(p.t),why:'The inside is not quite clean, but there is nowhere shorter to go'+(low!==null?(': '+f1(low)+' s was already too short.'):'.'),go:[{l:take(p.t),end:1,t:p.t}].concat(midBtn)};
-  return{h:'Shorter: '+f1(n)+' s',why:'The bottom is flat, but the channels are '+(p.a.inside==='clog'?'filled in':'partly filled in')+': resin inside cures where it should not.',go:[{l:cube(n),t:n}]};
+  return{h:'Shorter: '+f1(n)+' s',why:'The bottom is flat, but the channels are '+(p.a.inside==='clog'?'filled in':'partly filled in')+': resin inside cures where it should not. If '+f1(p.t)+' s is good enough for you, take it.',go:[{l:cube(n),t:n},{l:take(p.t),end:1,t:p.t,sec:1}]};
 }
 
 /* First layers. tries: [{base, a:{fell,six,nine}}], the last one is judged. Two pads, 9 and 6 mm, with
@@ -53,11 +53,16 @@ function advise(prints,center){
    {stick,off,slot}: baseNorm reads them as held tight, or fell. Once a time holds too weakly the
    answer is the shortest one that held tight: one step of margin. Buttons: {l, base, end?}. */
 const baseNorm=a=>a.fell?a:a.stick==='no'?{fell:'yes'}:{fell:'no',six:'push',nine:'push'};
+/* soft: the 6 mm pad needed a push, but less than at the time above - the felt limit. */
+const baseOdd=a=>a.fell==='no'&&a.nine==='easy'&&a.six==='push',baseWeak=a=>!baseOdd(a)&&(a.fell==='yes'||a.six==='easy'||a.six==='soft'||a.nine==='easy'),baseTight=a=>!baseOdd(a)&&!baseWeak(a);
+/* The shortest time that held tight and is longer than b: what a softer hold goes back to. */
+const baseAbove=(tries,b)=>{const up=tries.filter(x=>baseTight(baseNorm(x.a))&&x.base>b).map(x=>x.base);return up.length?Math.min(...up):0};
 function adviseBase(tries){
   const N=tries.map(x=>({base:x.base,a:baseNorm(x.a)})),p=N[N.length-1],b=p.base,[min,max]=RULES.limits.base,lim=v=>clamp(Math.round(v+1e-9),[min,max]);
-  const odd=x=>x.a.fell==='no'&&x.a.nine==='easy'&&x.a.six==='push',weak=x=>!odd(x)&&(x.a.fell==='yes'||x.a.six==='easy'||x.a.nine==='easy'),tight=x=>!odd(x)&&!weak(x);
+  const odd=x=>baseOdd(x.a),weak=x=>baseWeak(x.a),tight=x=>baseTight(x.a);
   const vat=' Take the pieces out of the vat before the next print.';
   const take=(n,why)=>({h:'First layers: '+n+' s',why,go:[{l:'Take '+n+' s',base:n,end:1}]}),again=(h,n,why)=>({h,why,go:[{l:'Print at '+n+' s',base:n}]});
+  if(p.a.six==='soft'&&p.a.nine!=='easy'&&p.a.fell==='no'){const hi=baseAbove(tries,b);if(hi)return take(hi,b+' s held, but weaker than '+hi+' s. '+hi+' s keeps one step of margin.')}
   if(odd(p))return again('Check the plate',b,'The 9 mm pad went easily while the 6 mm one held, so the time is not to blame: the plate is not level or not clean. Level and clean it, then print the same time again.');
   if(weak(p)){
     const up=N.filter(x=>tight(x)&&x.base>b).map(x=>x.base),hi=up.length?Math.min(...up):0;
@@ -69,7 +74,8 @@ function adviseBase(tries){
   if(b<=min)return take(min,'This is the shortest the printer allows.');
   const n=lim(b*RULES.baseDown);
   if(lo&&n<=lo||n>=b)return take(b,lo?lo+' s held too weakly, so '+b+' s is the shortest that holds tight.':'Both pads held tight.');
-  return again('Shorter: '+n+' s',n,'Both pads held tight, so a shorter time may still hold. The test goes down until a pad holds too weakly.');
+  const r=again('Shorter: '+n+' s',n,'Both pads held tight, so a shorter time may still hold. The test goes down until a pad holds too weakly. If '+b+' s is good enough for you, take it.');
+  r.go.push({l:'Take '+b+' s',base:b,end:1,sec:1});return r;
 }
 
 /* Wait before light. tries: [{a:{s:'0'|'1', w:'same'|'rough'}}], the last one is judged. One
