@@ -59,7 +59,8 @@ const qh=(h,id)=>`<div class="qh"><div>${h}</div>${q(id)}</div>`;
 
 function draw(){const home=!S;if(!home&&!V[S.scr])S.scr='path';$('#main').innerHTML=home?V.home():V[S.scr]();$('#side').hidden=home||S.scr==='path'||S.scr==='resin';$('.cols').classList.toggle('one',$('#side').hidden);if(!$('#side').hidden)side();$('#sync').textContent=syncText();for(const i of root.querySelectorAll('input[type=file]'))i.onchange=picked;fillPhotos()}
 const V={
- home:()=>{const rows=Object.values(RECS).sort((x,y)=>y.upd-x.upd);
+ home:()=>{const rows=Object.values(RECS).sort((x,y)=>y.upd-x.upd),s=B.status();
+  if(!rows.length&&!cardRead)return`<h2>My resin tests</h2><p class="mut">${s&&s.busy?'The printer is printing, so your tests cannot be read from it now. They will show here when it is free.':'Reading your tests from the printer...'}</p>`;
   const body=rows.map(d=>{const{k,n,run,w,fin}=sum(d);S=d;
    const c=ORD.map(i=>!k.includes(i)?['','','not needed']:st(i)==='done'?['ok','✓','done']:st(i)==='wait'?['wt','…','waits for your verdict']:['td','○','to do']);
    const state=(d.paused&&!run?'<span class="mut">Paused</span> · ':'')+(run?'<span class="run">'+(d.step==='strip'?'Strips on the printer':'Printing')+'</span>':fin?`<span class="ok">Finished</span>`:n||w?(n+' of ')+k.length+(w?', waits for your verdict':''):'Not started');

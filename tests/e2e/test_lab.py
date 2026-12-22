@@ -73,6 +73,7 @@ class Lab:
         self.page.goto('about:blank')          # the address alone, with its #, would not reload
         self.page.goto('http://127.0.0.1:%d/#lab' % self.srv.server_port)
         self.page.wait_for_selector('#labHost h1', timeout=20000)
+        self.page.locator('#labHost #main', has_not_text='Reading your tests').wait_for(timeout=20000)
 
     def go(self, act):
         self.page.locator('#labHost [data-go=%s]' % act).first.click()
@@ -312,6 +313,49 @@ def test_nuotrauka_ir_iskart_next(lab, printer, tmp_path):
     ph = card(printer)[0]['prints'][0]['ph']
     assert len(ph) == 1 and (printer.card.root / 'tmlab' / ph[0]['n']).exists()
     assert lab.errors == []
+
+
+def test_kol_kortele_skaitoma(lab, printer, browser):
+    """A browser without a copy says it is reading the card, or that the printer is busy, not that there are no tests."""
+    lab.new('On the card', 'std', False)
+    lab.settled()
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    page.route('**/api/lab/files', lambda r: None)                         # the card does not answer yet
+    page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)
+    main = page.locator('#labHost #main')
+    main.filter(has_text='Reading your tests from the printer...').wait_for(timeout=20000)
+    assert main.locator('button').count() == 0
+    page.wait_for_function('()=>statusData')
+    page.evaluate("()=>{window.realStatus=statusData;statusData={...statusData,busy:true};labUi.test.draw()}")
+    main.filter(has_text='They will show here when it is free.').wait_for(timeout=5000)
+    page.unroute('**/api/lab/files')                                       # lets the held request go
+    main.filter(has_text='On the card').wait_for(timeout=15000)
+    ctx.close()
+
+
+def test_kortele_buvo_uzimta(lab, printer, browser):
+    """The lab opened while the printer was busy reads the card by itself once it is free."""
+    lab.new('After the print', 'std', False)
+    lab.settled()
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    busy = [True]
+
+    def status(route):
+        r = route.fetch()
+        j = r.json()
+        j['busy'] = j['busy'] or busy[0]
+        route.fulfill(response=r, json=j)
+    page.goto('http://127.0.0.1:%d/' % printer.server_port)
+    page.wait_for_function('()=>typeof openView==="function"&&statusData')
+    page.route('**/api/status*', status)
+    page.evaluate("()=>{statusData={...statusData,busy:true};openView('lab')}")
+    main = page.locator('#labHost #main')
+    main.filter(has_text='They will show here when it is free.').wait_for(timeout=20000)
+    busy[0] = False
+    main.filter(has_text='After the print').wait_for(timeout=20000)
+    ctx.close()
 
 
 def test_uzdaryta_spausdinant(lab, printer):

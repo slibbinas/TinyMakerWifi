@@ -94,10 +94,14 @@ async function settle(id,there){
 function adopt(id,there){const r=tidy({...there,id});RECS[id]=r;SREV[id]=r.rev;delete DIRTY[id];put('rec',{id,rec:r,srev:r.rev,dirty:0})}
 
 /* Read the card: what is new there comes here. */
+let cardRead=false;                // until then an empty table may only mean: not read yet
+const sayRead=()=>{if(!S&&!Object.keys(RECS).length)draw()};
 const pull=inTurn(async()=>{
- if(cardBusy()){if(cardBusy()==='wait')setSync('wait');return false}
- let list;try{list=(await B.api('/api/lab/files',null,15000)).files}catch(e){setSync('err',e.message);return false}
- if(!Array.isArray(list)){setSync('err','this firmware cannot store the tests');return false}
+ if(cardBusy()==='wait'){setSync('wait');sayRead();return false}
+ const fail=t=>{setSync('err',t);cardRead=true;sayRead();return false};
+ if(cardBusy())return fail(cardBusy());
+ let list;try{list=(await B.api('/api/lab/files',null,15000)).files}catch(e){return fail(e.message)}
+ if(!Array.isArray(list))return fail('this firmware cannot store the tests');
  const names=list.map(f=>f.name),homeNow=!S;let changed=false;
  for(const n of names){const id=n.replace(/\.json$/,'');if(id!=='settings'&&!/^r-[a-z0-9]+$/.test(id)||DEL[n])continue;
   try{const there=await readCard(n);if(!there)continue;const rev=+there.rev||0;
@@ -107,7 +111,7 @@ const pull=inTurn(async()=>{
  /* Gone from the card after having been there: deleted on another device. An empty list is
     more likely another or a freshly formatted card, so it deletes nothing here. */
  if(names.length)for(const id of Object.keys(RECS))if(SREV[id]&&!DIRTY[id]&&!names.includes(id+'.json')&&names.length<64){delete RECS[id];delete SREV[id];drop('rec',id);if(S&&S.id===id)S=null;changed=true}
- runs();if(sync.s!=='err'||!Object.keys(DIRTY).length)setSync('ok');if(changed||homeNow&&!S)draw();if(Object.keys(DIRTY).length)schedule();return true});
+ cardRead=true;runs();if(sync.s!=='err'||!Object.keys(DIRTY).length)setSync('ok');if(changed||homeNow&&!S)draw();if(Object.keys(DIRTY).length)schedule();return true});
 
 async function removeRec(id){const r=RECS[id];if(!r)return;photosOf(r).forEach(dropPhoto);delete RECS[id];delete DIRTY[id];drop('rec',id);if(SREV[id]){DEL[id+'.json']=1;put('del',{name:id+'.json'})}delete SREV[id];runs();schedule()}
 function dropPhoto(n){const p=PH[n];delete PH[n];drop('ph',n);if(urls[n]){URL.revokeObjectURL(urls[n]);delete urls[n]}if(!p||p.up){DEL[n]=1;put('del',{name:n})}}
