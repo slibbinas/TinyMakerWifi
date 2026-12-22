@@ -133,6 +133,9 @@ def test_isskleidus_oficialus_pirmi(namai):
     rows = row_texts(p)
     assert len(rows) == 8
     # Official rows install from the library, shared ones open their own window.
+    # Official profiles have no photo tile, shared ones have their photo.
+    tiles = p.js("[...document.querySelectorAll('#cvR .cvIn .cvV')].map(r=>r.querySelectorAll('img,.ph').length)")
+    assert tiles[:2] == [0, 0] and set(tiles[2:]) == {1}, tiles
     btns = p.js("[...document.querySelectorAll('#cvR .cvIn .cvV button')].map(b=>b.textContent)")
     assert btns[:2] == ['Install', 'Install'] and set(btns[2:]) == {'View'}
     p.click('#cvR .cvIn .cvV:nth-child(3) button')
@@ -166,6 +169,22 @@ def test_filtrai(namai):
     assert g == sorted(g, key=str.lower)
     p.page.select_option('#cvO', 'new')
     assert groups(p)[0] == 'Elegoo Standard 2.0'
+
+
+@pytest.mark.tinklas(LIB, lib_route)
+@pytest.mark.tinklas(COMM, comm_route)
+def test_paieska_rasant_viduryje(namai):
+    """Paieškos laukas rašant nepersikuria: įrašius „nlu“, Home ir „su“ lauke „sunlu“, laukas tas pats elementas, randama Sunlu."""
+    p = namai
+    opened(p)
+    q = p.page.query_selector('#cvQ')
+    p.type_into('#cvQ', 'nlu')
+    p.key('Home')
+    p.page.keyboard.type('su')
+    p.wait(300)
+    assert p.page.input_value('#cvQ') == 'sunlu'
+    assert p.page.evaluate("e=>e===document.getElementById('cvQ')&&document.activeElement===e", q)
+    assert groups(p) == ['Sunlu Toughness']
 
 
 @pytest.mark.tinklas(LIB, lib_route)

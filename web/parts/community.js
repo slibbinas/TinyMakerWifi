@@ -147,43 +147,52 @@ const commScore=e=>(e.official?1e6:0)+(e.verified?1e5:0)+(e.up+1)/(e.up+e.down+2
 const commF1=x=>Number(x).toFixed(1);
 const commViewDraw=()=>{
   const v=$('commView');if(!v||v.classList.contains('hidden'))return;
-  const keep=document.activeElement&&document.activeElement.id==='cvQ';
-  v.innerHTML='';
-  v.appendChild(commEl('h2',null,'Community resins'));
-  const hint=commEl('div',null,'Resin settings other TinyMaker owners found. ');hint.className='hint';
-  hint.appendChild(Object.assign(commEl('span',null,'✓ verified'),{className:'cvOk'}));
-  hint.appendChild(document.createTextNode(' means TinyMakerWiFi printed with them. The rest are not tested by us: check the first print.'));
-  v.appendChild(hint);
-  if(commState==='fail'){const f=commEl('div','color:var(--warncol);font-size:13px;margin-top:6px',
-    'Could not reach TinyMaker Community - this list comes from the internet, not from the printer. Only the tested library is shown. ');
-    const a=commEl('a',null,'Try again');a.href='#';a.addEventListener('click',e=>{e.preventDefault();commLoad(true);});f.appendChild(a);v.appendChild(f);}
-  const all=commAll();
-  const bar=commEl('div');bar.className='cvBar';
-  const q=document.createElement('input');q.type='search';q.id='cvQ';q.placeholder='Search a resin, e.g. Elegoo';q.value=commF.q;
-  q.addEventListener('input',()=>{commF.q=q.value;commCap=10;commViewDraw();});
-  bar.appendChild(q);
-  const seg=commEl('div');seg.className='cvSeg';seg.id='cvS';bar.appendChild(seg);
-  const lay=document.createElement('select');lay.id='cvL';lay.setAttribute('aria-label','Layer height');lay.add(new Option('Any layer',''));
-  [...new Set(all.map(e=>e.vals.layer_height).filter(x=>x>0))].sort((a,b)=>a-b)
-    .forEach(x=>lay.add(new Option(x.toFixed(2)+' mm',String(x))));
+  // The header, search and filters are made once: redrawing them would take the
+  // caret and the phone keyboard's word guess away while the user types.
+  if(!$('cvR')){
+    v.innerHTML='';
+    v.appendChild(commEl('h2',null,'Community resins'));
+    const hint=commEl('div',null,'Resin settings other TinyMaker owners found. ');hint.className='hint';
+    hint.appendChild(Object.assign(commEl('span',null,'✓ verified'),{className:'cvOk'}));
+    hint.appendChild(document.createTextNode(' means TinyMakerWiFi printed with them. The rest are not tested by us: check the first print.'));
+    v.appendChild(hint);
+    const f=commEl('div','color:var(--warncol);font-size:13px;margin-top:6px',
+      'Could not reach TinyMaker Community - this list comes from the internet, not from the printer. Only the tested library is shown. ');
+    f.id='cvF';const a=commEl('a',null,'Try again');a.href='#';a.addEventListener('click',e=>{e.preventDefault();commLoad(true);});f.appendChild(a);v.appendChild(f);
+    const bar=commEl('div');bar.className='cvBar';
+    const q=document.createElement('input');q.type='search';q.id='cvQ';q.placeholder='Search a resin, e.g. Elegoo';q.value=commF.q;
+    q.addEventListener('input',()=>{commF.q=q.value;commCap=10;commViewDraw();});
+    bar.appendChild(q);
+    const seg=commEl('div');seg.className='cvSeg';seg.id='cvS';bar.appendChild(seg);
+    ['all','ok'].forEach(k=>{const b=commEl('button');b.type='button';b.dataset.v=k;
+      b.addEventListener('click',()=>{commF.s=k;commViewDraw();});seg.appendChild(b);});
+    const lay=document.createElement('select');lay.id='cvL';lay.setAttribute('aria-label','Layer height');
+    lay.addEventListener('change',()=>{commF.l=lay.value;commViewDraw();});bar.appendChild(lay);
+    const ord=document.createElement('select');ord.id='cvO';ord.setAttribute('aria-label','Order');
+    [['n','Most shared first'],['new','Newest first'],['az','A to Z']].forEach(([k,t])=>ord.add(new Option(t,k)));
+    ord.value=commF.o;ord.addEventListener('change',()=>{commF.o=ord.value;commViewDraw();});bar.appendChild(ord);
+    v.appendChild(bar);
+    const o=commEl('div');o.id='cvR';v.appendChild(o);
+  }
+  $('cvF').hidden=commState!=='fail';
+  const all=commAll(),lay=$('cvL');
+  const lhs=[...new Set(all.map(e=>e.vals.layer_height).filter(x=>x>0))].sort((a,b)=>a-b);
+  if(lay.dataset.k!==lhs.join('|')){
+    lay.dataset.k=lhs.join('|');lay.innerHTML='';lay.add(new Option('Any layer',''));
+    lhs.forEach(x=>lay.add(new Option(x.toFixed(2)+' mm',String(x))));
+  }
   lay.value=commF.l;if(lay.value!==commF.l){commF.l='';lay.value='';}
-  lay.addEventListener('change',()=>{commF.l=lay.value;commViewDraw();});bar.appendChild(lay);
-  const ord=document.createElement('select');ord.id='cvO';ord.setAttribute('aria-label','Order');
-  [['n','Most shared first'],['new','Newest first'],['az','A to Z']].forEach(([k,t])=>ord.add(new Option(t,k)));
-  ord.value=commF.o;ord.addEventListener('change',()=>{commF.o=ord.value;commViewDraw();});bar.appendChild(ord);
-  v.appendChild(bar);
   const ql=commF.q.trim().toLowerCase();
   const base=all.filter(e=>(!ql||e.display.toLowerCase().includes(ql))&&(!commF.l||e.vals.layer_height===Number(commF.l)));
   const list=commF.s==='ok'?base.filter(e=>e.verified):base;
-  [['all','All ('+base.length+')'],['ok','✓ Verified ('+base.filter(e=>e.verified).length+')']].forEach(([k,t])=>{
-    const b=commEl('button',null,t);b.type='button';b.dataset.v=k;if(commF.s===k)b.className='on';
-    b.addEventListener('click',()=>{commF.s=k;commViewDraw();});seg.appendChild(b);});
+  const cnt={all:'All ('+base.length+')',ok:'✓ Verified ('+base.filter(e=>e.verified).length+')'};
+  document.querySelectorAll('#cvS button').forEach(b=>{b.textContent=cnt[b.dataset.v];b.className=commF.s===b.dataset.v?'on':'';});
   const g={};list.forEach(e=>{const k=e.display.trim().toLowerCase();(g[k]=g[k]||[]).push(e);});
   const keys=Object.keys(g),newest=k=>Math.max(...g[k].map(e=>e.created));
   keys.forEach(k=>g[k].sort((a,b)=>commScore(b)-commScore(a)));
   keys.sort(commF.o==='az'?(a,b)=>g[a][0].display.localeCompare(g[b][0].display):commF.o==='new'?(a,b)=>newest(b)-newest(a)
     :(a,b)=>g[b].length-g[a].length||g[a][0].display.localeCompare(g[b][0].display));
-  const out=commEl('div');out.id='cvR';v.appendChild(out);
+  const out=$('cvR');out.innerHTML='';
   if(!keys.length)out.appendChild(Object.assign(commEl('div',null,
     commState==='load'||resinLibState==='load'?'Loading…':(ql||commF.l||commF.s!=='all')?'Nothing matches. Try a shorter name.':'Nothing shared yet.'),{className:'hint'}));
   const have=commLs('tmCommunityInstalled')||{};
@@ -203,8 +212,8 @@ const commViewDraw=()=>{
       const inn=commEl('div');inn.className='cvIn';const m=commFull[k]?rows.length:4;
       rows.slice(0,m).forEach(e=>{
         const r=commEl('div');r.className='cvV';const vv=e.vals;
-        if(e.official)r.appendChild(Object.assign(commEl('span'),{className:'ph'}));
-        else{const im=document.createElement('img');im.loading='lazy';im.alt='Test print';im.src=commPhoto(e.id,0);
+        // Official profiles have no test print photo: no tile at all.
+        if(!e.official){const im=document.createElement('img');im.loading='lazy';im.alt='Test print';im.src=commPhoto(e.id,0);
           im.addEventListener('click',()=>commDetail(e));
           // A photo that does not load leaves the blank tile, not its alt text.
           im.addEventListener('error',()=>im.replaceWith(Object.assign(commEl('span'),{className:'ph'})));r.appendChild(im);}
@@ -232,7 +241,6 @@ const commViewDraw=()=>{
   });
   if(keys.length>commCap){const b=commEl('button',null,'Show '+(keys.length-commCap)+' more resins');b.type='button';b.className='cvMore';
     b.addEventListener('click',()=>{commCap+=20;commViewDraw();});out.appendChild(b);}
-  if(keep){const nq=$('cvQ');nq.focus();nq.setSelectionRange(nq.value.length,nq.value.length);}
 };
 
 /* ---- one modal for the share form and for a community profile ---- */
