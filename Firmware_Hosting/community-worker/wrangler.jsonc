@@ -1,0 +1,20 @@
+// TinyMaker Community - shared resin profiles. Docs: ../community-worker.md
+{
+  "name": "tinymaker-community",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "community.tinymakerwifi.com", "custom_domain": true }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "tinymaker-community", "database_id": "REPLACE_AFTER_D1_CREATE" }
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "tinymaker-community" }],
+  // Free plan: only to a verified address of the account, and from a domain with Email Routing on.
+  "send_email": [{ "name": "EMAIL", "destination_address": "slibbinas@gmail.com" }],
+  "vars": {
+    "ADMIN_EMAIL": "slibbinas@gmail.com",
+    "FROM_EMAIL": "community@tinymakerwifi.com",
+    "PUBLIC_URL": "https://community.tinymakerwifi.com"
+  },
+  // ADMIN_KEY: npx wrangler secret put ADMIN_KEY
+  "observability": { "enabled": true }
+}
