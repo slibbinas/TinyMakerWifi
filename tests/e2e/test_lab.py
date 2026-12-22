@@ -1248,6 +1248,47 @@ def test_atidetas_vertinimas_po_perkrovimo(lab, printer):
     assert lab.errors == []
 
 
+@pytest.mark.parametrize('phone', [False, True])
+def test_perkrauta_rasant_i_kortele(lab, printer, phone):
+    """The card took the answers, but the page was reloaded before it heard so: that copy is its own, nothing is
+    asked and later answers win. If another device has written after that, the user is asked."""
+    lab.new('Race', 'std', False)
+    lab.strips()
+    lab.settled()
+    page, held = lab.page, []
+
+    def no_answer(r):
+        if r.request.method == 'POST':
+            r.fetch()
+            held.append(r)
+        else:
+            r.continue_()
+    page.route('**/api/lab/file*', no_answer)
+    lab.go('all')
+    page.locator('#labHost [data-skip=det]').click()
+    for _ in range(100):
+        page.wait_for_timeout(100)
+        if held:
+            break
+    page.locator('#labHost [data-skip=mini]').click()                # after the copy that is on its way
+    page.wait_for_timeout(300)
+    page.goto('about:blank')
+    page.unroute('**/api/lab/file*')
+    f, = (printer.card.root / 'tmlab').glob('r-*.json')
+    j = json.loads(f.read_text('utf-8'))
+    assert (j['sel']['det'], j['sel']['mini']) == (False, True)
+    if phone:
+        f.write_text(json.dumps(dict(j, rev=j['rev'] + 1, dev='phone')), 'utf-8')
+    lab.open()
+    if phone:
+        page.locator('#labHost dialog', has_text='Changed on another device').wait_for()
+        return
+    page.wait_for_function('()=>!Object.keys(labUi.test.state().DIRTY).length', timeout=15000)
+    assert not page.locator('#labHost dialog[open]').count()
+    j = json.loads(f.read_text('utf-8'))
+    assert (j['sel']['det'], j['sel']['mini']) == (False, False) and lab.errors == []
+
+
 def test_profilis_pervadintas(lab, printer):
     """The dashboard renames a profile: its test, the resin to give back and the one in the vat follow."""
     lab.new('Old name', 'std', False)

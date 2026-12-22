@@ -7,7 +7,7 @@
    Writing checks the revision on the card first: two devices never overwrite each other
    silently. */
 const DB='tmlab-'+location.host;
-let db=null,RECS={},DIRTY={},SREV={},PH={},DEL={},urls={};
+let db=null,RECS={},DIRTY={},SREV={},SENT={},PH={},DEL={},urls={};
 let SET={v:1,id:'settings',rev:0,models:{},prev:'',vat:null,owner:false};   // shared: which card model serves which test, the resin to give back, the one poured in for a test, whose printer it is
 let sync={s:'idle',t:''},pushT=null;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -18,6 +18,10 @@ const put=(s,v)=>idb(s,'readwrite',o=>o.put(v)),drop=(s,k)=>idb(s,'readwrite',o=
 const openDb=()=>new Promise(res=>{let q;try{q=indexedDB.open(DB,1)}catch(e){return res()}
  q.onupgradeneeded=()=>{q.result.createObjectStore('rec',{keyPath:'id'});q.result.createObjectStore('ph',{keyPath:'name'});q.result.createObjectStore('del',{keyPath:'name'})};
  q.onsuccess=()=>{db=q.result;res()};q.onerror=q.onblocked=()=>res()});
+
+/* A resin or the settings as this browser holds them. sent: the copy that went to the card last,
+   noted before it goes. If its answer never comes (a reload, WiFi), that copy is known as our own. */
+const putRec=(id,rec)=>put('rec',{id,rec,srev:SREV[id]||0,dirty:DIRTY[id]?1:0,sent:SENT[id]||''}),copyOf=r=>r.rev+' '+r.upd+' '+r.dev;
 
 /* A record may come from another browser or a hand-edited file: keep only what we know. */
 const numOr=(v,d,lim)=>{v=+v;return isFinite(v)&&v>0?(lim?clamp(v,lim):v):d};
@@ -60,7 +64,7 @@ const syncText=()=>({clash:'Changed on another device too. The answers of this b
 /* Why the card cannot be used right now; '' = it can. */
 const cardBusy=()=>{const s=B.status();return!s||s.busy?'wait':!s.sdReady?'no SD card':''};
 const save=()=>{if(S&&!(blank(S)&&!RECS[S.id]))mark(S);schedule()};
-function mark(r){if(seen())delete CLASH[r.id];r.upd=Date.now();if(r.id!=='settings'){r.dev=DEV;RECS[r.id]=r;sayRuns()}DIRTY[r.id]=1;put('rec',{id:r.id,rec:r,srev:SREV[r.id]||0,dirty:1})}
+function mark(r){if(seen())delete CLASH[r.id];r.upd=Date.now();if(r.id!=='settings'){r.dev=DEV;RECS[r.id]=r;sayRuns()}DIRTY[r.id]=1;putRec(r.id,r)}
 const schedule=()=>{clearTimeout(pushT);pushT=setTimeout(()=>flush().catch(()=>{}),1200)};
 
 /* ---- card access ----
@@ -83,8 +87,9 @@ const flush=inTurn(async()=>{
    const there=await readCard(id+'.json');
    if(there&&(+there.rev||0)>(SREV[id]||0)){if(!await settle(id,there))continue}
    const rev=Math.max(SREV[id]||0,there?+there.rev||0:0)+1,cur=id==='settings'?SET:RECS[id],stamp=cur.upd,body=JSON.stringify({ok:true,...cur,rev});
+   SENT[id]=copyOf({...cur,rev});await putRec(id,cur);
    await writeCard(id+'.json',new Blob([body],{type:'application/json'}));
-   cur.rev=rev;SREV[id]=rev;if(cur.upd===stamp)delete DIRTY[id];put('rec',{id,rec:cur,srev:rev,dirty:DIRTY[id]?1:0})}
+   cur.rev=rev;SREV[id]=rev;if(cur.upd===stamp)delete DIRTY[id];putRec(id,cur)}
   for(const n of Object.keys(DEL)){await B.api('/api/lab/delete',{method:'POST',body:new URLSearchParams({name:n})});delete DEL[n];drop('del',n)}
   settled()}
  catch(e){setSync(e.busy||cardBusy()==='wait'?'wait':'err',e.message);throw e}
@@ -94,13 +99,14 @@ const flush=inTurn(async()=>{
    false = theirs is taken, or not decided (CLASH). */
 async function settle(id,there){
  if(id==='settings'){SET={...SET,models:{...(there.models||{}),...SET.models},prev:SET.prev||String(there.prev||''),vat:there.vat&&RECID.test(there.vat.id)?{id:there.vat.id,sel:String(there.vat.sel||'')}:SET.vat,owner:SET.owner||there.owner===true};SREV[id]=+there.rev||0;return true}
+ if(copyOf(there)===SENT[id]){SREV[id]=+there.rev||0;return true}
  const mine=RECS[id],k=await ask('Changed on another device',esc(mine.name||'This resin')+': '+'the printer has newer answers than this browser. Which ones stay?',
   [['The ones on the printer','there'],['The ones in this browser','mine']]);
  if(k===null){CLASH[id]=1;settled();sayRuns();return false}
  delete CLASH[id];
  if(k==='mine'){SREV[id]=+there.rev||0;return true}
  adopt(id,there);if(S&&S.id===id){S=RECS[id];draw()}return false}
-function adopt(id,there){const r=tidy({...there,id});RECS[id]=r;SREV[id]=r.rev;delete DIRTY[id];put('rec',{id,rec:r,srev:r.rev,dirty:0})}
+function adopt(id,there){const r=tidy({...there,id});RECS[id]=r;SREV[id]=r.rev;delete DIRTY[id];putRec(id,r)}
 
 /* Read the card: what is new there comes here. */
 let cardRead=false;                // until then an empty table may only mean: not read yet
@@ -114,7 +120,7 @@ const pull=inTurn(async()=>{
  const names=list.map(f=>f.name),homeNow=!S;let changed=false;
  for(const n of names){const id=n.replace(/\.json$/,'');if(id!=='settings'&&!RECID.test(id)||DEL[n]||CLASH[id])continue;
   try{const there=await readCard(n);if(!there)continue;const rev=+there.rev||0;
-   if(id==='settings'){if(rev>(SREV.settings||0)){await settle(id,there);put('rec',{id,rec:SET,srev:rev,dirty:DIRTY[id]?1:0})}continue}
+   if(id==='settings'){if(rev>(SREV.settings||0)){await settle(id,there);putRec(id,SET)}continue}
    if(rev<=(SREV[id]||0)&&RECS[id])continue;
    if(RECS[id]&&DIRTY[id]){if(await settle(id,there))schedule()}else{adopt(id,there);if(S&&S.id===id)S=RECS[id]}changed=true}catch(e){if(e.busy)return changed}}
  /* Gone from the card after having been there: deleted on another device. An empty list is
@@ -135,5 +141,5 @@ const photoBlob=async n=>{if(PH[n])return PH[n].blob;const r=await fetch('/api/l
 async function fillPhotos(){for(const i of root.querySelectorAll('img[data-ph]')){const n=i.dataset.ph;try{if(!urls[n])urls[n]=URL.createObjectURL(await photoBlob(n));i.src=urls[n]}catch(e){i.title='The photo is on the printer, readable when it is free'}}}
 
 async function loadStore(){await openDb();
- for(const x of await all('rec')||[]){SREV[x.id]=x.srev;if(x.dirty)DIRTY[x.id]=1;if(x.id==='settings')SET={...SET,...x.rec};else RECS[x.id]=tidy(x.rec)}
+ for(const x of await all('rec')||[]){SREV[x.id]=x.srev;SENT[x.id]=x.sent;if(x.dirty)DIRTY[x.id]=1;if(x.id==='settings')SET={...SET,...x.rec};else RECS[x.id]=tidy(x.rec)}
  for(const p of await all('ph')||[])PH[p.name]=p;for(const d of await all('del')||[])DEL[d.name]=1}
