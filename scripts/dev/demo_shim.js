@@ -392,7 +392,6 @@ function route(path,opt){
   // named profile (mode=new: a new one), rename moves an own profile.
   if(path.indexOf('/api/resin-profile/save')===0){
     var sn=bodyVal('name'),cur=null;
-    if(/^(fast|slow)(-draft|-fine)?$/.test(sn))return jresp({ok:false,error:'a built-in profile is locked - make a copy'},409);
     for(var si=0;si<RESIN.profiles.length;si++)if(RESIN.profiles[si].name===sn)cur=RESIN.profiles[si];
     if(bodyVal('mode')==='new'){
       if(cur)return jresp({ok:false,error:'a profile with that name exists'},409);
@@ -414,6 +413,7 @@ function route(path,opt){
     cur.display=bodyVal('display')||cur.display||sn;
     ['layerHeight','baseExposure','regularExposure','baseLayers','transitionLayers','slowLiftDistance',
      'fastLiftDistance','slowLiftFeedrate','fastLiftFeedrate','dropBackFeedrate'].forEach(function(k){cur[k]=CONFIG[k];});
+    if(cur.builtin)cur.edited=cur.overlay=true;
     RESIN.selected=sn;CONFIG.resinProfile=sn;
     return jresp({ok:true,name:sn});}
   if(path.indexOf('/api/resin-profile/rename')===0){

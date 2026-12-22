@@ -5353,8 +5353,7 @@ void handleApiResinProfileSelect() {
 // mode=new is "Save current as...": it refuses to land on a name that already
 // exists, so a new profile can never silently overwrite Fast or somebody's own.
 // mode=edit changes the numbers that were sent in an existing profile and keeps
-// the rest of it: who tested it, the Buy link, its weighed prints. Built-ins are
-// locked - the dashboard offers a copy instead.
+// the rest of it: who tested it, the Buy link, its weighed prints.
 void handleApiResinProfileSave() {
   if (rejectIfWebControlOff()) return;
   if (rejectIfBusy()) return;
@@ -5372,11 +5371,9 @@ void handleApiResinProfileSave() {
   }
   bool edit = server.arg("mode") == "edit";
   ResinProfileInfo old;
-  // Built-ins are locked: there is always something to go back to.
-  if (resinBuiltinIndex(name) >= 0) { sendApiError(409, "a built-in profile is locked - make a copy"); return; }
   if (edit) {
     if (!server.hasArg("base_exposure")) { sendApiError(400, "values required"); return; }
-    if (!resinProfileFileExists(name)) { sendApiError(404, "profile not found"); return; }
+    if (resinBuiltinIndex(name) < 0 && !resinProfileFileExists(name)) { sendApiError(404, "profile not found"); return; }
     if (!resinProfileInfo(name, old)) { sendApiError(500, "could not read the profile"); return; }
   }
   String display = formString("display", "", 40);
