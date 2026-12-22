@@ -147,7 +147,16 @@ def test_gamyklinis_uzrakintas_kopija(namai):
     p.page.fill('#rzForm [data-k=regular_exposure]', '9.5')
     press(p, 'save:my-resin')
     p.until("resinById('my-resin').regularExposure===9.5")
+    p.wait(500)
+    press(p, 'edit:my-resin')
+    p.page.click('.rzD summary')
+    p.page.fill('#rzName', 'Mano derva')
+    press(p, 'save:my-resin')
+    p.until("!!resinById('mano-derva')")
+    p.wait(500)
+    assert p.js("document.querySelector('#rzBody h2').firstChild.textContent") == 'Mano derva'
     a = profiles(p)
+    a['my-resin'] = a['mano-derva']
     assert a['fast']['regularExposure'] == 8.0 and a['my-resin']['baseExposure'] == 18
 
 

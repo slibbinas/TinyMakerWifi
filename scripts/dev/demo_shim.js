@@ -319,6 +319,7 @@ function route(path,opt){
       if(typeof CONFIG[k]==='number')CONFIG[k]=parseFloat(v)||0;
       else if(typeof CONFIG[k]==='boolean')CONFIG[k]=(v==='1'||v==='true'||v==='on');
       else CONFIG[k]=v;});
+    if(bodyVal('vat_ml'))CONFIG.vatMl=Number(bodyVal('vat_ml'));
     if(bodyVal('regular_exposure')){var nv=parseFloat(bodyVal('regular_exposure'));
       if(nv&&nv!==CONFIG.regularExposure){CONFIG.prevRegularExposure=CONFIG.regularExposure;CONFIG.regularExposure=nv;}}
     return jresp({ok:true});}

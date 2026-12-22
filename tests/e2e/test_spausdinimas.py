@@ -71,7 +71,7 @@ def test_spausdinant_uzrakinta(namai):
     p.click('#configViewButton')
     p.wait(1500)
     p.shot('Nustatymai spausdinant', ('#configView',))
-    assert p.js("document.getElementById('cfgLayerHeight').disabled")
+    assert p.js("document.getElementById('cfgVatMl').disabled")
 
 
 def test_pauze_ir_tesimas(namai):

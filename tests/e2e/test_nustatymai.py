@@ -39,25 +39,23 @@ def test_print_reiksmes_is_printerio(namai):
     p = namai
     pane(p, 'print')
     c = p.js(CFG)
-    shown = {k: float(val(p, i)) for k, i in (('layerHeight', 'cfgLayerHeight'), ('baseExposure', 'cfgBaseExposure'),
-                                               ('regularExposure', 'cfgRegularExposure'), ('baseLayers', 'cfgBaseLayers'),
-                                               ('vatMl', 'cfgVatMl'))}
+    shown = {k: float(val(p, i)) for k, i in (('vatMl', 'cfgVatMl'), ('lowResinMl', 'cfgLowResinMl'), ('uiTimeoutSecs', 'cfgUiTimeout'))}
     p.shot('Print', ('#configView',))
     assert shown == {k: float(c[k]) for k in shown}, (shown, c)
 
 
 @pytest.mark.stendas(WRITES)
 def test_riba_neleidzia_issaugoti(namai):
-    """Reikšmė už ribų (ekspozicija 99 s) neišsaugoma: naršyklė parodo ribą, printerio reikšmė nepasikeičia."""
+    """Reikšmė už ribų (vonelė 99 ml) neišsaugoma: naršyklė parodo ribą, printerio reikšmė nepasikeičia."""
     p = namai
     pane(p, 'print')
-    before = p.js(CFG)['regularExposure']
-    p.type_into('#cfgRegularExposure', '99')
+    before = p.js(CFG)['vatMl']
+    p.type_into('#cfgVatMl', '99')
     p.click('#pane-print [type=submit]')
     p.wait(1000)
-    assert p.js("document.getElementById('cfgRegularExposure').validationMessage")
+    assert p.js("document.getElementById('cfgVatMl').validationMessage")
     assert msg(p) != 'Config saved.'
-    assert p.js(CFG)['regularExposure'] == before
+    assert p.js(CFG)['vatMl'] == before
 
 
 @pytest.mark.stendas(WRITES)
@@ -65,82 +63,16 @@ def test_issaugoma_ir_islieka(namai):
     """„Save printer settings“ išsaugo naują reikšmę: grįžus į nustatymus ji ateina iš printerio."""
     p = namai
     pane(p, 'print')
-    p.type_into('#cfgRegularExposure', '12.5')
+    resin = {k: v for k, v in p.js(CFG).items() if k in ('layerHeight', 'baseExposure', 'regularExposure')}
+    p.type_into('#cfgVatMl', '22')
     p.click('#pane-print [type=submit]')
     p.until("document.getElementById('statusMsg').textContent.includes('Config saved')")
     p.click('#homeViewButton')
     p.wait(500)
     pane(p, 'print')
-    assert float(val(p, 'cfgRegularExposure')) == 12.5
-    assert p.js(CFG)['regularExposure'] == 12.5
-
-
-def test_pakeitimas_atmetamas(namai):
-    """Pakeitus reikšmę atsiranda „Discard“; jį paspaudus grįžta profilio reikšmė (printeryje nieko neįrašoma)."""
-    p = namai
-    pane(p, 'print')
-    before = val(p, 'cfgRegularExposure')
-    p.type_into('#cfgRegularExposure', '9.5')
-    assert p.visible('#resinDiscardButton')
-    p.click('#resinDiscardButton')
-    p.wait(400)
-    assert val(p, 'cfgRegularExposure') == before
-    assert not p.visible('#resinDiscardButton')
-
-
-@pytest.mark.stendas(WRITES)
-def test_derva_save_as(namai):
-    """„Save as…“ paklausia vardo; įvedus jį ekrane esančios reikšmės išsaugomos naujame profilyje, ir jis tampa pasirinktu."""
-    p = namai
-    pane(p, 'print')
-    p.type_into('#cfgRegularExposure', '10.5')
-    p.click('#resinSaveAsButton')
-    prompt(p, 'Mano derva')
-    p.until("document.getElementById('statusMsg').textContent.includes('Saved as')")
-    assert p.text('cfgResinName').startswith('Mano derva')
-    assert '10.5s' in p.text('cfgResinName')
-    assert p.visible('#resinRenameButton')
-    p.shot('Naujas profilis', ('#configView',))
-
-
-@pytest.mark.stendas(WRITES)
-def test_derva_save_as_atsaukiamas(namai):
-    """„Save as…“ ir „Cancel“: naujas profilis nesukuriamas."""
-    p = namai
-    pane(p, 'print')
-    n = len(p.js("fetch('/api/resin-profile').then(r=>r.json())")['profiles'])
-    p.click('#resinSaveAsButton')
-    p.page.wait_for_selector('#promptModal:not(.hidden)')
-    p.click('#promptCancel')
-    p.wait(800)
-    assert not p.visible('#promptModal')
-    assert len(p.js("fetch('/api/resin-profile').then(r=>r.json())")['profiles']) == n
-
-
-@pytest.mark.stendas(WRITES)
-def test_derva_pervadinama(namai):
-    """Savo profilį „Rename…“ pervadina: pasirinkta derva rodoma nauju vardu."""
-    p = namai
-    pane(p, 'print')
-    p.click('#resinSaveAsButton')
-    prompt(p, 'Mano derva')
-    p.until("document.getElementById('resinRenameButton').offsetWidth>0")
-    p.click('#resinRenameButton')
-    prompt(p, 'Pervadinta')
-    p.until("document.getElementById('statusMsg').textContent.includes('Renamed')")
-    assert p.text('cfgResinName').startswith('Pervadinta')
-
-
-@pytest.mark.stendas(WRITES)
-def test_derva_save(namai):
-    """„Save“ įrašo pakeistą reikšmę į pasirinktą profilį."""
-    p = namai
-    pane(p, 'print')
-    p.type_into('#cfgRegularExposure', '9')
-    p.click('#resinSaveButton')
-    p.until("document.getElementById('statusMsg').textContent.includes('Saved into')")
-    prof = [x for x in p.js("fetch('/api/resin-profile').then(r=>r.json())")['profiles'] if x['name'] == 'fast'][0]
-    assert prof['regularExposure'] == 9
+    assert float(val(p, 'cfgVatMl')) == 22
+    c = p.js(CFG)
+    assert c['vatMl'] == 22 and {k: c[k] for k in resin} == resin       # the resin's numbers are not in this form
 
 
 @pytest.mark.stendas(WRITES)
