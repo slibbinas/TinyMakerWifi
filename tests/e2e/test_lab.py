@@ -955,6 +955,26 @@ def test_pauze_is_testu_saraso(lab, printer):
     assert lab.errors == []
 
 
+def test_pauze_testo_ekranuose(lab, printer):
+    """Pause test on the print and judging screens; the note typed on the judging screen stays."""
+    lab.new('Screen resin')
+    lab.strips(base=False)
+    lab.start('base')
+    lab.go('pause')                                                        # the print screen
+    lab.page.locator('#labHost tr', has_text='Screen resin').filter(has_text='Paused').wait_for(timeout=5000)
+    lab.page.locator('#labHost [data-resin]').first.click()
+    lab.start('base')
+    lab.print_()
+    lab.see('Judge: First layers, 35 s')
+    lab.page.locator('#labHost #nt').fill('half lifted')
+    lab.go('pause')                                                        # the judging screen
+    lab.page.locator('#labHost tr', has_text='Screen resin').filter(has_text='Paused').wait_for(timeout=5000)
+    lab.page.locator('#labHost [data-resin]').first.click()
+    lab.see('Judge: First layers, 35 s')
+    assert lab.page.locator('#labHost #nt').input_value() == 'half lifted'
+    assert lab.errors == []
+
+
 def test_pirmu_sluoksniu_taisykles(lab):
     """The search always ends, inside 5-60 s, never repeats a time it knows, and keeps one step of margin."""
     ask = lambda tries: lab.page.evaluate('t=>labUi.test.adviseBase(t)', tries)
