@@ -52,7 +52,7 @@ def printer(tmp_path, pages):
     install(srv, pages)
     png = io.BytesIO()
     Image.new('L', (320, 240)).save(png, 'PNG')
-    for name in ('TMLab-pads', 'TMLab-wait', 'TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
+    for name in ('TMLab-pads', 'TMLab-wait-S', 'TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
                  'TMLab-clear-steps', 'TMLab-tower', 'my-own-model'):
         with zipfile.ZipFile(tmp_path / 'card' / 'models' / (name + '.zip'), 'w') as z:
             for i in range(25):
@@ -73,6 +73,7 @@ class Lab:
         self.page.goto('about:blank')          # the address alone, with its #, would not reload
         self.page.goto('http://127.0.0.1:%d/#lab' % self.srv.server_port)
         self.page.wait_for_selector('#labHost h1', timeout=20000)
+        self.page.locator('#labHost #main', has_not_text='Reading your tests').wait_for(timeout=20000)
 
     def go(self, act):
         self.page.locator('#labHost [data-go=%s]' % act).first.click()
@@ -273,6 +274,7 @@ def test_kitas_irenginys_ir_perkrovimas(lab, printer, browser, tmp_path):
     lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'a.jpg'))
     lab.answer(stick='yes', inside='clog', bottom='flat')
     lab.go('eval')
+    lab.see('Shorter: 9.8 s')                                        # Next waits for the photo
     lab.settled()
     lab.open()                                                       # the same browser, reloaded
     lab.page.locator('#labHost [data-resin]').click()
@@ -293,6 +295,68 @@ def test_kitas_irenginys_ir_perkrovimas(lab, printer, browser, tmp_path):
     lab.see('Time found: 11.9 s')
     assert card(printer)[0]['prints'][0]['a']['inside'] == 'open' and two.errors == []
     two.ctx.close()
+
+
+def test_nuotrauka_ir_iskart_next(lab, printer, tmp_path):
+    """Next right after a photo was picked waits until it is shrunk: the photo stays with the test."""
+    lab.new('Quick', 'std', False)
+    lab.strips()
+    lab.start('time')
+    lab.print_()
+    lab.see('Judge: Exact time')
+    lab.answer(stick='yes', inside='clog', bottom='flat')
+    lab.page.evaluate("()=>{const o=createImageBitmap;window.createImageBitmap=async(...a)=>{await new Promise(r=>setTimeout(r,1500));return o(...a)}}")
+    lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'a.jpg'))
+    lab.go('eval')
+    assert lab.page.locator('#labHost #evb').inner_text() == 'Adding the photo...'
+    lab.see('Shorter: 9.8 s')
+    lab.settled()
+    ph = card(printer)[0]['prints'][0]['ph']
+    assert len(ph) == 1 and (printer.card.root / 'tmlab' / ph[0]['n']).exists()
+    assert lab.errors == []
+
+
+def test_kol_kortele_skaitoma(lab, printer, browser):
+    """A browser without a copy says it is reading the card, or that the printer is busy, not that there are no tests."""
+    lab.new('On the card', 'std', False)
+    lab.settled()
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    page.route('**/api/lab/files', lambda r: None)                         # the card does not answer yet
+    page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)
+    main = page.locator('#labHost #main')
+    main.filter(has_text='Reading your tests from the printer...').wait_for(timeout=20000)
+    assert main.locator('button').count() == 0
+    page.wait_for_function('()=>statusData')
+    page.evaluate("()=>{window.realStatus=statusData;statusData={...statusData,busy:true};labUi.test.draw()}")
+    main.filter(has_text='They will show here when it is free.').wait_for(timeout=5000)
+    page.unroute('**/api/lab/files')                                       # lets the held request go
+    main.filter(has_text='On the card').wait_for(timeout=15000)
+    ctx.close()
+
+
+def test_kortele_buvo_uzimta(lab, printer, browser):
+    """The lab opened while the printer was busy reads the card by itself once it is free."""
+    lab.new('After the print', 'std', False)
+    lab.settled()
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    busy = [True]
+
+    def status(route):
+        r = route.fetch()
+        j = r.json()
+        j['busy'] = j['busy'] or busy[0]
+        route.fulfill(response=r, json=j)
+    page.goto('http://127.0.0.1:%d/' % printer.server_port)
+    page.wait_for_function('()=>typeof openView==="function"&&statusData')
+    page.route('**/api/status*', status)
+    page.evaluate("()=>{statusData={...statusData,busy:true};openView('lab')}")
+    main = page.locator('#labHost #main')
+    main.filter(has_text='They will show here when it is free.').wait_for(timeout=20000)
+    busy[0] = False
+    main.filter(has_text='After the print').wait_for(timeout=20000)
+    ctx.close()
 
 
 def test_uzdaryta_spausdinant(lab, printer):
@@ -566,7 +630,7 @@ def test_visi_ekranai_telefone(browser, printer):
 
 
 @pytest.mark.skipif(not GHP.is_dir() or not STLS.is_dir(), reason="needs the published slicer module and the model files")
-@pytest.mark.parametrize('test,name,sup', [('base', 'TMLab-pads', 'no'), ('rest', 'TMLab-wait', 'no'), ('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no')])
+@pytest.mark.parametrize('test,name,sup', [('base', 'TMLab-pads', 'no'), ('rest', 'TMLab-wait-S', 'no'), ('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no')])
 def test_pjaustymas(browser, tmp_path, test, name, sup):
     """The wizard hands its model to the dashboard's slicer, the user sends it, the test is ready to print."""
     out = tmp_path / 'ghp'
@@ -591,7 +655,7 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     assert x.page.locator('#labHost [data-go=ask]').is_enabled()
     n = srv.card.models()[name]
     print(name, n, 'layers')
-    assert n * .05 == pytest.approx({'base': 8, 'rest': 2.5, 'time': 21.2, 'det': 6.5, 'steps': 8}[test], abs=.4)
+    assert n * .05 == pytest.approx({'base': 8, 'rest': 8, 'time': 21.2, 'det': 6.5, 'steps': 8}[test], abs=.4)
     assert x.errors == []
     x.ctx.close()
     srv.shutdown()
@@ -935,7 +999,7 @@ def test_juosta_pulte(lab, printer):
     lab.page.reload()                                                      # a reload: the lab opens at the table
     lab.page.wait_for_function('()=>typeof openView==="function"')
     lab.page.evaluate("()=>openView('lab')")
-    lab.see('My resins')
+    lab.see('My resin tests')
     lab.page.evaluate("()=>openView('home')")                               # the test still waits for its answers
     bar.filter(has_text='waiting for your answers').wait_for(timeout=5000)
     bar.locator('[data-a=back]').click()                                   # opens its judging screen
@@ -1160,7 +1224,7 @@ def test_laukimas_tirstai_dervai(lab, printer):
     lab.see('Judge: Exact time')
     assert printer.card.p['profiles']['tinymakerlab']['preExposureWait'] == 1
     j = lab.page.evaluate("()=>JSON.parse(new TextDecoder().decode(labUi.test.contents().list.find(x=>x[0]==='tests.json')[1]))")
-    assert [t['result'] for t in j['tests'] if t['test'] == 'rest'] == ['0 s: the big one rougher', '1 s: sides the same']
+    assert [t['result'] for t in j['tests'] if t['test'] == 'rest'] == ['0 s: waves on the sides', '1 s: sides smooth']
     assert (j['thick'], j['settings']['pre_exposure_wait']) == (True, 1)
 
 
