@@ -230,6 +230,9 @@ class H(BaseHTTPRequestHandler):
             return self.fail(409, "printer busy")
         if p.startswith("/api/resin-profile/"):
             return self.profile(p.rsplit("/", 1)[1], form)
+        if p == "/api/config/dry-run":
+            c.mock["dryRun"] = form.get("enabled") not in ("0", "false", None)
+            return self.send({"ok": True})
         if p == "/api/config":
             c.p["config"].update({j: round(float(form[f]), 2) for f, (j, *_r) in FIELDS.items() if f in form and j in c.p["config"]})
             c.save()

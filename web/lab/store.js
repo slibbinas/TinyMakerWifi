@@ -8,7 +8,7 @@
    silently. */
 const DB='tmlab-'+location.host;
 let db=null,RECS={},DIRTY={},SREV={},PH={},DEL={},urls={};
-let SET={v:1,id:'settings',rev:0,models:{},prev:'',owner:false};   // shared: which card model serves which test, the resin to give back, whose printer it is
+let SET={v:1,id:'settings',rev:0,models:{},prev:'',vat:null,owner:false};   // shared: which card model serves which test, the resin to give back, the one poured in for a test, whose printer it is
 let sync={s:'idle',t:''},pushT=null;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const DEV=(()=>{try{let d=localStorage.getItem('tmLabDev');if(!d)localStorage.setItem('tmLabDev',d=uid());return d}catch(e){return uid()}})();
@@ -23,12 +23,13 @@ const openDb=()=>new Promise(res=>{let q;try{q=indexedDB.open(DB,1)}catch(e){ret
 const numOr=(v,d,lim)=>{v=+v;return isFinite(v)&&v>0?(lim?clamp(v,lim):v):d};
 const SLUG=/^[a-z0-9_-]{1,80}$/,BUY=/^https:\/\/tinymakerwifi\.com\/[\w\/.-]{1,80}$/;
 const WG=/^[\d.,]{1,8}$/;        // a weight or a density, as it was typed
+const RECID=/^r-[a-z0-9]+$/;
 const PHN=/^[a-z0-9-]{1,48}\.jpg$/;
 function tidyTest(c){c=c||{};const a={};Object.entries(c.a||{}).forEach(([k,v])=>{if(/^[a-z]{1,8}$/.test(k))a[k]=String(v).slice(0,12)});
  return{t:numOr(c.t,14,RULES.limits.time),base:Math.round(numOr(c.base,35,RULES.limits.base)),model:String(c.model||'').slice(0,12),a,ph:(c.ph||[]).filter(p=>p&&PHN.test(p.n)).map(p=>({n:p.n,kb:Math.round(+p.kb||0)})),note:String(c.note||'').slice(0,2000),at:+c.at||0,...(c.w&&WG.test(c.w.b)?{w:{b:c.w.b,a:WG.test(c.w.a)?c.w.a:'',raw:+c.w.raw||0}}:{})}}
 function tidy(r){const o=NEW(),s={...o};
  ['name','dec','step','fig','dev'].forEach(k=>{if(typeof r[k]==='string')s[k]=r[k].slice(0,60)});
- s.id=r.id;s.rev=+r.rev||0;s.upd=+r.upd||0;s.type=TYPES[r.type]?r.type:'std';s.clear=!!r.clear||r.type==='clear';s.ww=!!r.ww;s.thick=!!r.thick;s.wait=+r.wait===1?1:0;s.paused=!!r.paused;   // clear was a type until 0.1.4
+ s.id=r.id;s.rev=+r.rev||0;s.upd=+r.upd||0;s.type=TYPES[r.type]?r.type:'std';s.clear=!!r.clear||r.type==='clear';s.ww=!!r.ww;s.thick=!!r.thick;s.wait=+r.wait===1?1:0;   // clear was a type until 0.1.4
  s.saved=!!r.saved;s.lh=+r.lh===.1?.1:.05;
  s.center=numOr(r.center,14,RULES.limits.time);s.base=Math.round(numOr(r.base,35,RULES.limits.base));s.bl=Math.round(numOr(r.bl,4,RULES.limits.layers));
  s.t=numOr(r.t,null,RULES.limits.time);s.start=numOr(r.start,s.center,RULES.limits.time);s.found=numOr(r.found,null,RULES.limits.time);
@@ -41,10 +42,10 @@ function tidy(r){const o=NEW(),s={...o};
  s.prints=(r.prints||[]).map(tidyTest).filter(p=>p.model==='cube'||p.model==='town');s.figs=(r.figs||[]).map(tidyTest).filter(f=>FIG[f.a.fig]);s.clr=(r.clr||[]).map(tidyTest);
  s.later=(r.later||[]).filter(l=>T[l.id]&&/^\d{4}-\d\d-\d\d$/.test(l.d)).map(l=>({id:l.id,d:l.d}));
  if(!T[s.step])s.step=null;if(!FIG[s.fig])s.fig=null;s.cur=r.cur&&s.step?tidyTest(r.cur):null;
- s.run=r.run&&typeof r.run.model==='string'&&s.step?{model:r.run.model.slice(0,64),at:+r.run.at||0,lp:+r.run.lp||0,seen:!!r.run.seen,dry:!!r.run.dry,ended:String(r.run.ended||'')}:null;
+ s.run=r.run&&typeof r.run.model==='string'&&s.step?{model:r.run.model.slice(0,64),at:+r.run.at||0,lp:+r.run.lp||0,seen:!!r.run.seen,ended:String(r.run.ended||'')}:null;
  s.tall=numOr(r.tall,null,RULES.limits.time);s.known=numOr(r.known,null,RULES.limits.time);s.from=SLUG.test(r.from)?r.from:'';s.slug=SLUG.test(r.slug)?r.slug:'';s.buy=BUY.test(r.buy)?r.buy:'';s.own={};Object.keys(REST_OF).forEach(k=>{const v=r.own&&r.own[k];if(typeof v==='number'&&isFinite(v)&&v>=0)s.own[k]=v});
  s.scr=V[r.scr]&&r.scr!=='home'?r.scr:'path';
- if((['eval','printed','run','ended'].includes(s.scr)&&!s.cur)||(s.scr==='advice'&&!(s.step==='base'?s.bases:s.step==='rest'?s.rests:s.prints).length)||(s.scr==='print'&&!s.step))s.scr='path';return s}
+ if((['eval','printed','run','ended'].includes(s.scr)&&!s.cur)||(s.scr==='advice'&&!(s.step==='base'?s.bases:s.step==='rest'?s.rests:s.prints).length)||(['print','next'].includes(s.scr)&&!s.step))s.scr='path';return s}
 
 const setSync=(s,t)=>{sync={s,t:t||''};const e=root&&$('#sync');if(e)e.textContent=syncText()};
 /* Said only when the answers are not on the printer: that they are is how it should be. */
@@ -53,7 +54,7 @@ const syncText=()=>({wait:'Saved in this browser only, goes to the printer when 
 /* Why the card cannot be used right now; '' = it can. */
 const cardBusy=()=>{const s=B.status();return!s||s.busy?'wait':!s.sdReady?'no SD card':''};
 const save=()=>{if(S&&!(blank(S)&&!RECS[S.id]))mark(S);schedule()};
-function mark(r){r.upd=Date.now();if(r.id!=='settings'){r.dev=DEV;RECS[r.id]=r;runs()}DIRTY[r.id]=1;put('rec',{id:r.id,rec:r,srev:SREV[r.id]||0,dirty:1})}
+function mark(r){r.upd=Date.now();if(r.id!=='settings'){r.dev=DEV;RECS[r.id]=r;sayRuns()}DIRTY[r.id]=1;put('rec',{id:r.id,rec:r,srev:SREV[r.id]||0,dirty:1})}
 const schedule=()=>{clearTimeout(pushT);pushT=setTimeout(()=>flush().catch(()=>{}),1200)};
 
 /* ---- card access ----
@@ -85,7 +86,7 @@ const flush=inTurn(async()=>{
 
 /* The card holds a newer copy than the one we started from. Returns true = write ours. */
 async function settle(id,there){
- if(id==='settings'){SET={...SET,models:{...(there.models||{}),...SET.models},prev:SET.prev||String(there.prev||''),owner:SET.owner||there.owner===true};SREV[id]=+there.rev||0;return true}
+ if(id==='settings'){SET={...SET,models:{...(there.models||{}),...SET.models},prev:SET.prev||String(there.prev||''),vat:there.vat&&RECID.test(there.vat.id)?{id:there.vat.id,sel:String(there.vat.sel||'')}:SET.vat,owner:SET.owner||there.owner===true};SREV[id]=+there.rev||0;return true}
  const mine=RECS[id],k=await ask('Changed on another device',esc(mine.name||'This resin')+': '+'the printer has newer answers than this browser. Which ones stay?',
   [['The ones on the printer','there'],['The ones in this browser','mine']]);
  if(k===null)throw Object.assign(new Error('later'),{busy:true});       // closed without an answer: nothing is written, asked again
@@ -103,7 +104,7 @@ const pull=inTurn(async()=>{
  let list;try{list=(await B.api('/api/lab/files',null,15000)).files}catch(e){return fail(e.message)}
  if(!Array.isArray(list))return fail('this firmware cannot store the tests');
  const names=list.map(f=>f.name),homeNow=!S;let changed=false;
- for(const n of names){const id=n.replace(/\.json$/,'');if(id!=='settings'&&!/^r-[a-z0-9]+$/.test(id)||DEL[n])continue;
+ for(const n of names){const id=n.replace(/\.json$/,'');if(id!=='settings'&&!RECID.test(id)||DEL[n])continue;
   try{const there=await readCard(n);if(!there)continue;const rev=+there.rev||0;
    if(id==='settings'){if(rev>(SREV.settings||0)){await settle(id,there);put('rec',{id,rec:SET,srev:rev,dirty:DIRTY[id]?1:0})}continue}
    if(rev<=(SREV[id]||0)&&RECS[id])continue;
@@ -111,9 +112,9 @@ const pull=inTurn(async()=>{
  /* Gone from the card after having been there: deleted on another device. An empty list is
     more likely another or a freshly formatted card, so it deletes nothing here. */
  if(names.length)for(const id of Object.keys(RECS))if(SREV[id]&&!DIRTY[id]&&!names.includes(id+'.json')&&names.length<64){delete RECS[id];delete SREV[id];drop('rec',id);if(S&&S.id===id)S=null;changed=true}
- cardRead=true;runs();if(sync.s!=='err'||!Object.keys(DIRTY).length)setSync('ok');if(changed||homeNow&&!S)draw();if(Object.keys(DIRTY).length)schedule();return true});
+ cardRead=true;sayRuns();if(sync.s!=='err'||!Object.keys(DIRTY).length)setSync('ok');if(changed||homeNow&&!S)draw();if(Object.keys(DIRTY).length)schedule();return true});
 
-async function removeRec(id){const r=RECS[id];if(!r)return;photosOf(r).forEach(dropPhoto);delete RECS[id];delete DIRTY[id];drop('rec',id);if(SREV[id]){DEL[id+'.json']=1;put('del',{name:id+'.json'})}delete SREV[id];runs();schedule()}
+async function removeRec(id){const r=RECS[id];if(!r)return;photosOf(r).forEach(dropPhoto);delete RECS[id];delete DIRTY[id];drop('rec',id);if(SREV[id]){DEL[id+'.json']=1;put('del',{name:id+'.json'})}delete SREV[id];sayRuns();schedule()}
 function dropPhoto(n){const p=PH[n];delete PH[n];drop('ph',n);if(urls[n]){URL.revokeObjectURL(urls[n]);delete urls[n]}if(!p||p.up){DEL[n]=1;put('del',{name:n})}}
 
 /* ---- photos ---- */
