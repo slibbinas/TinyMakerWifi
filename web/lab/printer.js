@@ -115,7 +115,7 @@ async function prepare(key){
  if(m.file){work('Loading the model...');
   try{const r=await fetch(B.GHP+'lab/models/'+m.file+'.stl.gz');if(!r.ok)throw new Error('HTTP '+r.status);file=new File([await gunzip(await r.arrayBuffer())],m.card+'.stl')}
   catch(e){done();return note('Could not download the model, the internet is needed once. '+e.message)}}
- done();flow={key,own:!file};left='';B.openView('home');B.slicerOpen(true);
+ done();flow={key,own:!file};B.openView('home');B.slicerOpen(true);
  if(!await B.slicerLoadMod()){flow=null;B.openLab();return note('The slicer did not load. Check the internet connection and try again.')}
  /* The support type goes first: with "no" the slicer keeps the part as the file has it. */
  radio('slicerFitBy','flat');radio('slicerSize','keep');radio('slicerSupType',m.sup);radio('slicerRaft',m.raft);radio('slicerPlace',m.place);radio('slicerTip','0');radio('slicerSupDens','1');
@@ -127,26 +127,29 @@ async function prepare(key){
 /* ---------- THE STRIP: one line above the dashboard while a test is under way ----------
    Like the dry run banner, but narrow. It shows outside the lab view only: the test print
    running, the model handed to the slicer (flow), or a test opened at its print or judging
-   screen. Leave puts the test aside: the strip goes, the answers stay, and the lab opens at
-   the same step. A running print has no Leave: Stop on the dashboard stops it, and the
+   screen. Pause test marks the resin paused on the printer: no strip and no Lab button until
+   Continue in the table of resins, which opens the same step. The answers stay. A running print has no Pause: Stop on the dashboard stops it, and the
    user's profile comes back by itself when it ends (tick). */
-let flow=null,left='',strip=null;
+let flow=null,paused=null,strip=null;
 const STRIP_CSS='#labBar{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:6px 10px 6px 12px;border:1px solid var(--accent);border-left-width:4px;border-radius:8px;background:var(--banner);font-size:13px;line-height:1.3}#labBar[hidden],#labBar [hidden]{display:none}#labBar .lm{flex:1;min-width:0}#labBar b{color:var(--warncol)}#labBar button{width:auto;flex:none;margin:0;padding:6px 10px;font-size:12.5px}#labBar button.sec{background:var(--btnsec);color:var(--btnsec-t)}';
 const SAY={print:'ready to print',eval:'waiting for your answers',printed:'printed, judge it when it has rested',ended:'the print ended, see what happened'};
+/* A test printed and waiting for its answers, though not open: the one changed last. */
+const toJudge=()=>Object.values(RECS).filter(x=>!x.paused&&x.step&&T[x.step]&&(x.scr==='eval'||x.scr==='ended')).sort((a,b)=>(b.upd||0)-(a.upd||0))[0]||null;
 function stripState(){
- const r=Object.values(RECS).find(x=>x.run&&!x.run.ended),rec=r||(flow&&S)||(S&&S.step&&SAY[S.scr]&&S);if(!rec)return null;
- const t=rec.step==='strip'?'':' '+(rec.step==='base'?rec.base:rec.step==='rest'?rec.wait:f1(rec.t))+' s',head='<b>Resin lab</b> · '+esc(nm(rec))+' · '+esc(T[rec.step].n+t)+' · ';
+ const r=Object.values(RECS).find(x=>x.run&&!x.run.ended),rec=r||(flow&&S)||(S&&!S.paused&&S.step&&SAY[S.scr]&&S)||toJudge();if(!rec)return null;
+ const t=rec.step==='strip'?'':' '+(rec.step==='base'?rec.base:rec.step==='rest'?rec.wait:f1(rec.t))+' s',what=T[rec.step].n+t,head='<b>Resin lab</b> · '+esc(nm(rec))+' · '+esc(what)+' · ';
  if(r){const s=B.status()||{},mine=s.busy&&s.model===r.run.model,n=s.totalLayers?Math.round(s.currentLayer/s.totalLayers*100):0;
-  return{rec,key:'',h:head+(r.step==='strip'?'the exposure test runs on the printer screen':(mine?'printing '+n+' %':'starting the print')+' · the printer uses the test profile')}}
+  return{rec,what,key:'',h:head+(r.step==='strip'?'the exposure test runs on the printer screen':(mine?'printing '+n+' %':'starting the print')+' · the printer uses the test profile')}}
  if(flow){const m=modelOf(flow.key),on=cards().includes(m.card);
-  return{rec,key:'flow',h:head+esc(on?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer')}}
- return{rec,key:rec.id+'|'+rec.step+'|'+rec.scr,h:head+SAY[rec.scr]}}
+  return{rec,what,key:'flow',h:head+esc(on?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer')}}
+ return{rec,what,key:rec.id+'|'+rec.step+'|'+rec.scr,h:head+SAY[rec.scr]}}
 function drawStrip(){
  const at=document.getElementById('dryRunBanner'),lab=document.getElementById('labView');if(!at)return;
  if(!strip){const c=document.createElement('style');c.textContent=STRIP_CSS;document.head.append(c);
-  strip=document.createElement('section');strip.id='labBar';strip.hidden=true;strip.innerHTML='<span class="lm"></span><button type="button" data-a="back">Back to the test</button><button type="button" class="sec" data-a="leave">Leave</button>';
-  strip.onclick=e=>{const a=e.target.dataset.a;if(!a)return;const st=stripState();flow=null;if(a==='leave')left=st?st.key:'';else{if(st&&S!==st.rec){S=st.rec;draw()}B.openLab()}drawStrip()};
+  strip=document.createElement('section');strip.id='labBar';strip.hidden=true;strip.innerHTML='<span class="lm"></span><button type="button" data-a="back">Back to the test</button><button type="button" class="sec" data-a="pause">Pause test</button>';
+  strip.onclick=e=>{const a=e.target.dataset.a;if(!a)return;const st=stripState();flow=null;if(a==='pause'){if(st&&st.key){st.rec.paused=true;mark(st.rec);schedule();if(S===st.rec)S=null}paused=st&&{at:Date.now(),h:'<b>Resin lab</b> · Test paused. Open Resin lab to go on from '+esc(st.what)+'.'}}else{paused=null;if(st&&S!==st.rec){S=st.rec;draw()}B.openLab()}drawStrip()};
   at.before(strip)}
- const st=lab&&!lab.classList.contains('hidden')?null:stripState(),show=!!st&&!(st.key&&st.key===left);
+ const inLab=lab&&!lab.classList.contains('hidden');if(paused&&(inLab||Date.now()-paused.at>5000))paused=null;
+ const st=inLab?null:stripState(),show=!!paused||!!st,h=paused?paused.h:st&&st.h;
  strip.hidden=!show;if(!show)return;
- const lm=strip.querySelector('.lm');if(lm.innerHTML!==st.h)lm.innerHTML=st.h;strip.querySelector('[data-a=leave]').hidden=!st.key}
+ const lm=strip.querySelector('.lm');if(lm.innerHTML!==h)lm.innerHTML=h;strip.querySelector('[data-a=pause]').hidden=!!paused||!st.key}
