@@ -146,7 +146,7 @@ const RZ_IN=[['Seconds per layer','regularExposure','regular_exposure',1,30,.1],
   ['Slow lift speed','slowLiftFeedrate','slow_lift_feedrate',20,50,10],['Fast lift speed','fastLiftFeedrate','fast_lift_feedrate',20,50,10],
   ['Drop back speed','dropBackFeedrate','drop_back_feedrate',20,50,10],['Grey threshold','greyThreshold','grey_threshold',0,255,1],
   ['Wait before exposure, s','preExposureWait','pre_exposure_wait',0,10,.5]];
-const rzForm=p=>{const ro=p.builtin?' disabled':'',inp=([t,k,n,a,b,s])=>`<label>${t}<input data-k='${n}' type='number' min='${a}' max='${b}' step='${s}' value='${p[k]}'${ro}></label>`;
+const rzForm=p=>{const ro=p.builtin?' disabled':'',inp=([t,k,n,a,b,s])=>`<label>${t}<input data-k='${n}' type='number' min='${a}' max='${b}' step='${s}' value='${p[k]??''}'${ro}></label>`;
   return `<div class='rzE' id='rzForm'>${RZ_IN.slice(0,3).map(inp).join('')}</div><details class='rzD'><summary>${p.builtin?'':'Name, movement'+' and other settings'}${p.builtin?'Movement and other settings':''}</summary><div class='rzE' id='rzForm2'>`+
     (p.builtin?'':`<label class='w'>Name<input id='rzName' type='text' maxlength='40' value='${rzEsc(p.display)}'></label><label>Layer height<select data-k='layer_height'>${[.05,.1].map(h=>`<option value='${h}'${Math.abs(p.layerHeight-h)<.01?' selected':''}>${rzMm(h)}</option>`).join('')}</select></label>`)+
     RZ_IN.slice(3).map(inp).join('')+`</div>${p.builtin?'':`<div class='hint'>The printed layer height is set here, not by the sliced file. Always slice with 0.05 mm layers.</div>`}</details><div class='rzB rzFB'>${p.builtin?rzB('view:'+p.name,'Close',1):rzB('save:'+p.name,'Save')+rzB('view:'+p.name,'Cancel',1)}</div>`;};
