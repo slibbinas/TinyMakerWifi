@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   model_title   TEXT NOT NULL DEFAULT '',
   model_checks  TEXT NOT NULL DEFAULT '',
   model_license TEXT NOT NULL DEFAULT '',
+  lab           TEXT NOT NULL DEFAULT '',   -- JSON from Resin lab (cleanLab in src/lib.mjs), '' = not from Lab
   photos        INTEGER NOT NULL,           -- how many: R2 ph/<id>/0.jpg ...
   photo_types   TEXT NOT NULL DEFAULT '',   -- one letter a photo: j = jpeg, p = png
   status        TEXT NOT NULL,              -- pending | published | rejected | hidden | withdrawn

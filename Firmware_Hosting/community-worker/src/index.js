@@ -19,7 +19,7 @@
 //   GET  /v1/admin/list?status=pending|all
 //   POST /v1/admin/:id/publish | reject {reason} | verify {on} | hide | delete
 import {
-  cleanValues, cleanText, cleanNotes, LICENSES, REJECT_REASONS, TM_MODELS, LIMITS,
+  cleanValues, cleanText, cleanNotes, cleanLab, LICENSES, REJECT_REASONS, TM_MODELS, LIMITS,
   isJpeg, isPng, stripJpeg, stripPng, isStl, newId, keyOk, sha256hex,
 } from './lib.mjs';
 import ADMIN_HTML from './admin.html';
@@ -79,7 +79,7 @@ export default {
 
 // ---- reading ---------------------------------------------------------------------------
 
-const PUBLIC_COLS = `id, nick, display, vals, notes, model_kind, model_ref, model_title, model_checks,
+const PUBLIC_COLS = `id, nick, display, vals, notes, lab, model_kind, model_ref, model_title, model_checks,
   model_license, photos, verified, created, decided, installs, up, down`;
 
 function publicRow(r) {
@@ -88,6 +88,7 @@ function publicRow(r) {
     model: r.model_kind === 'none' ? null : {
       kind: r.model_kind, ref: r.model_ref, title: r.model_title, checks: r.model_checks, license: r.model_license,
     },
+    lab: r.lab ? JSON.parse(r.lab) : null,
     photos: r.photos, verified: !!r.verified, created: r.created, published: r.decided,
     installs: r.installs, up: r.up, down: r.down,
   };
@@ -154,6 +155,8 @@ async function share(request, env, ctx) {
   try { raw = JSON.parse(String(form.get('values') || '')); } catch (e) { return fail(400, 'Bad values'); }
   const v = cleanValues(raw);
   if (v.error) return fail(400, v.error);
+  const lab = cleanLab(form.get('lab'));
+  if (lab.error) return fail(400, lab.error);
 
   // Test model: none, one of ours, one already shared, or a new STL.
   const kind = String(form.get('model_kind') || 'none');
@@ -216,13 +219,13 @@ async function share(request, env, ctx) {
 
   const nick = cleanText(form.get('nick'), 30);
   const notes = cleanNotes(form.get('notes'), 600);
-  await env.DB.prepare(`INSERT INTO profiles (id, owner, local_name, nick, display, vals, notes, model_kind, model_ref,
+  await env.DB.prepare(`INSERT INTO profiles (id, owner, local_name, nick, display, vals, notes, lab, model_kind, model_ref,
       model_title, model_checks, model_license, photos, photo_types, status, created)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`)
-    .bind(id, owner, localName, nick, display, JSON.stringify(v.vals), notes, kind, modelRef, modelTitle,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`)
+    .bind(id, owner, localName, nick, display, JSON.stringify(v.vals), notes, lab.lab ? JSON.stringify(lab.lab) : '', kind, modelRef, modelTitle,
       modelChecks, modelLicense, photos.length, photos.map(x => x.t).join(''), Date.now()).run();
 
-  ctx.waitUntil(mailMaintainer(env, { id, display, nick, vals: v.vals, notes, kind, modelTitle, modelChecks, photos: photos.length }));
+  ctx.waitUntil(mailMaintainer(env, { id, display, nick, vals: v.vals, notes, lab: lab.lab, kind, modelTitle, modelChecks, photos: photos.length }));
   return json({ ok: true, id, status: 'pending' });
 }
 
@@ -246,13 +249,15 @@ async function reserve(env, bytes) {
 async function mailMaintainer(env, s) {
   if (!env.EMAIL || !env.ADMIN_EMAIL) return;
   const vals = Object.entries(s.vals).map(([k, v]) => `  ${k}: ${v}`).join('\n');
+  const lab = !s.lab ? 'Resin lab: not used\n' : 'Resin lab ' + s.lab.v + (s.lab.finishedEarly ? ', finished early' : '') + ':\n' +
+    s.lab.tests.map(t => `  ${t.name}: ${t.done ? t.result || 'done' : 'not done'}`).join('\n') + '\n';
   const model = s.kind === 'none' ? 'none' : `${s.modelTitle}${s.modelChecks ? ' - ' + s.modelChecks : ''} (${s.kind})`;
   try {
     await env.EMAIL.send({
       from: env.FROM_EMAIL, to: env.ADMIN_EMAIL,
       subject: `New resin profile to review: ${s.display}`,
       text: `${s.nick || 'Somebody'} shared "${s.display}" with ${s.photos} photo(s).\n\n` +
-        `Review: ${env.PUBLIC_URL}/admin#${s.id}\n\nTest model: ${model}\n\nValues:\n${vals}\n` +
+        `Review: ${env.PUBLIC_URL}/admin#${s.id}\n\n${lab}\nTest model: ${model}\n\nValues:\n${vals}\n` +
         (s.notes ? `\nNotes:\n${s.notes}\n` : ''),
     });
   } catch (e) {

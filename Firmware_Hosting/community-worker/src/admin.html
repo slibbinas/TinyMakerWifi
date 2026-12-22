@@ -54,6 +54,15 @@ async function load(){
   for(const p of d.profiles)L.appendChild(card(p));
   const h=location.hash.slice(1);if(h){const c=document.getElementById('c-'+h);if(c){c.classList.add('hl');c.scrollIntoView({block:'start'})}}
 }
+function labBlock(l){
+  if(!l)return '<div class="sm muted">Not from Resin lab</div>';
+  const li=a=>a.map(x=>'<li>'+esc(x)+'</li>').join('');
+  return '<div class="notes"><b>Resin lab '+esc(l.v)+(l.finishedEarly?' · finished early':'')+'</b>'
+   +(l.good.length?'<div>What is good:</div><ul>'+li(l.good)+'</ul>':'')
+   +(l.limits.length?'<div>Keep in mind:</div><ul>'+li(l.limits)+'</ul>':'')
+   +'<div>'+l.tests.map(t=>esc(t.name)+': '+(t.done?esc(t.result||'done'):'<span class="err">not done</span>')).join('<br>')+'</div>'
+   +(l.notes?'<div>Notes:</div><ul>'+l.notes.map(n=>'<li>'+esc(n.key)+': '+esc(n.text)+'</li>').join('')+'</ul>':'')+'</div>';
+}
 function card(p){
   const c=document.createElement('div');c.className='card';c.id='c-'+p.id;
   const m=p.model;
@@ -65,6 +74,7 @@ function card(p){
    <div class="photos"></div>
    <div class="sm"><b>Test model:</b> ${model} <span class="dl"></span></div>
    ${p.notes?'<div class="notes">'+esc(p.notes)+'</div>':''}
+   ${labBlock(p.lab)}
    <div class="grid">${Object.entries(p.vals).map(([k,v])=>'<div><span>'+esc(k)+'</span> '+esc(v)+'</div>').join('')}</div>
    <div class="acts"></div>`;
   for(let i=0;i<p.photos;i++){const img=document.createElement('img');img.alt='Photo '+(i+1);c.querySelector('.photos').appendChild(img);

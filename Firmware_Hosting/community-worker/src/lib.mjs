@@ -55,6 +55,53 @@ export function cleanNotes(s, max) {
     .replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
 }
 
+// Resin lab summary, sent by the Lab wizard with a share. Public: the server keeps only these
+// fields. Test keys are open (/^[a-z]{2,12}$/), so new Lab tests need no server change.
+// Returns { lab: null } when absent, { lab } when good, { error } otherwise.
+const LAB_KEY = /^[a-z]{2,12}$/;
+export function cleanLab(s) {
+  if (s == null || s === '') return { lab: null };
+  s = String(s);
+  if (new TextEncoder().encode(s).length > LIMITS.labBytes) return { error: 'Resin lab summary too large' };
+  let r;
+  try { r = JSON.parse(s); } catch (e) { return { error: 'Bad Resin lab summary' }; }
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return { error: 'Bad Resin lab summary' };
+  const v = String(r.v || '');
+  if (!/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v)) return { error: 'Bad Resin lab version' };
+  const lines = a => {
+    if (a == null) return [];
+    if (!Array.isArray(a) || a.length > 8) return null;
+    return a.map(x => cleanText(x, 160)).filter(Boolean);
+  };
+  const good = lines(r.good), limits = lines(r.limits);
+  if (!good || !limits) return { error: 'Bad Resin lab verdict' };
+  if (!Array.isArray(r.tests) || !r.tests.length || r.tests.length > 20) return { error: 'Bad Resin lab tests' };
+  const seen = new Set(), tests = [];
+  for (const t of r.tests) {
+    const key = t && String(t.key || '');
+    if (!LAB_KEY.test(key) || seen.has(key)) return { error: 'Bad Resin lab test key' };
+    seen.add(key);
+    const name = cleanText(t.name, 40);
+    if (!name || typeof t.done !== 'boolean') return { error: 'Bad Resin lab test ' + key };
+    const one = { key, name, done: t.done };
+    if (t.done) one.result = cleanText(t.result, 160);
+    tests.push(one);
+  }
+  let notes = null;
+  if (r.notes != null) {
+    if (!Array.isArray(r.notes) || r.notes.length > 10) return { error: 'Bad Resin lab notes' };
+    notes = [];
+    for (const n of r.notes) {
+      const key = n && String(n.key || '');
+      if (!LAB_KEY.test(key)) return { error: 'Bad Resin lab note key' };
+      const text = cleanNotes(n.text, 300);
+      if (text) notes.push({ key, text });
+    }
+    if (!notes.length) notes = null;
+  }
+  return { lab: { v, good, limits, tests, finishedEarly: tests.some(t => !t.done), notes } };
+}
+
 export const LICENSES = ['CC-BY-4.0', 'CC0-1.0'];
 
 // The reasons offered on Reject: the dashboard shows the text to the sender.
@@ -85,6 +132,7 @@ export const LIMITS = {
   stlBytes: 20 * 1024 * 1024,
   perKeyDay: 5,      // shares from one printer a day
   allDay: 60,        // shares from everyone a day: past this, nobody can flood the inbox
+  labBytes: 8192,    // Resin lab summary, JSON
   storeBytes: 8e9,   // all photos and models together: R2 is free up to 10 GB, so it never bills
 };
 
