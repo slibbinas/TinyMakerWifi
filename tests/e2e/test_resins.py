@@ -4,8 +4,67 @@ The library, the queue and the community server answer with fixed data (marker `
 import re
 
 import pytest
-from test_community import COMM, CORS, LIB, LIB_TIMES, comm_route, lib_route
 from test_spausdinimas import start
+
+LIB = 'https://slibbinas.github.io/TinyMakerWifi/resin/**'
+COMM = 'https://community.tinymakerwifi.com/**'
+CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'}
+PNG = bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010806000000'
+                    '1f15c4890000000d49444154789c6360f8cfc0000003010100c9fe92ef0000000049454e44ae426082')
+
+# The library: two resins, one of them in two layer heights. "anycubic-ww-clear"
+# is a profile the demo printer already has, so it shows "Installed".
+MANIFEST = {'profiles': [
+    {'name': 'anycubic-ww-clear', 'display': 'Anycubic WW Clear', 'file': 'anycubic-ww-clear.json', 'layerHeight': 0.1,
+     'testedBy': 'TinyMakerWiFi', 'testedOn': '2026-08'},
+    {'name': 'sunlu-tough', 'display': 'Sunlu Toughness', 'file': 'sunlu-tough.json', 'layerHeight': 0.05,
+     'testedBy': 'TinyMakerWiFi', 'testedOn': '2026-10'},
+    {'name': 'sunlu-tough-010', 'display': 'Sunlu Toughness', 'file': 'sunlu-tough-010.json', 'layerHeight': 0.1,
+     'testedBy': 'TinyMakerWiFi', 'testedOn': '2026-11'}]}
+LIB_TIMES = {'anycubic-ww-clear': 9.5, 'sunlu-tough': 12.4, 'sunlu-tough-010': 13.2}
+
+
+def vals(lh, t):
+    return dict(layer_height=lh, base_exposure=25, regular_exposure=t, base_layers=3, transition_layers=2,
+                slow_lift_distance=2, fast_lift_distance=2, slow_lift_feedrate=30, fast_lift_feedrate=45,
+                drop_back_feedrate=40)
+
+
+def share(n, display, lh, t, nick='', up=0, down=0, verified=False, day=10):
+    d = '2026-12-%02d' % day
+    return dict(id='p%010d' % n, nick=nick, display=display, vals=vals(lh, t), notes='', model=None, photos=1,
+                verified=verified, created=d, published=d, installs=0, up=up, down=down)
+
+
+# Shared by others: 6 profiles of Sunlu Toughness (beside the library's 2), one
+# verified Elegoo, and 10 more resins with one profile each = 13 resins in all.
+SHARES = ([share(i, 'Sunlu Toughness', 0.05, 11 + i, nick='printnerd' if i % 2 else '', up=i) for i in range(1, 7)]
+          + [share(7, 'Elegoo Standard 2.0', 0.05, 8.5, nick='mk3d', verified=True, day=20)]
+          + [share(10 + i, 'Resin %02d' % i, 0.1, 10, nick='a%d' % i, day=1) for i in range(10)])
+def lib_route(r):
+    name = r.request.url.split('?')[0].split('/')[-1]
+    if name == 'manifest.json':
+        return r.fulfill(json=MANIFEST, headers=CORS)
+    key = name[:-5]
+    if key in LIB_TIMES:
+        lh = next(e['layerHeight'] for e in MANIFEST['profiles'] if e['name'] == key)
+        return r.fulfill(json=dict(vals(lh, LIB_TIMES[key]), name=key, tested_by='TinyMakerWiFi'), headers=CORS)
+    r.continue_()
+
+
+def comm_route(r):
+    u = r.request.url.split('?')[0]
+    if r.request.method == 'OPTIONS':
+        return r.fulfill(status=204, headers=CORS)
+    if u.endswith('/v1/profiles'):
+        return r.fulfill(json={'ok': True, 'profiles': SHARES}, headers=CORS)
+    if u.endswith('/v1/mine'):
+        return r.fulfill(json={'ok': True, 'shares': [], 'acts': []}, headers=CORS)
+    if '/v1/photo/' in u:
+        return r.fulfill(body=PNG, headers=dict(CORS, **{'Content-Type': 'image/png'}))
+    r.fulfill(status=404, json={'ok': False, 'error': 'Not found'}, headers=CORS)
+
 
 QUEUE = {'v': 1, 'resins': [
     {'slug': 'resione-g217-clear', 'name': 'Resione G217', 'type': 'tough', 'wash': 'ipa', 'state': 'testing', 'by': 'admin'},
@@ -271,3 +330,28 @@ def test_telefone(namai_tel):
     p.wait(600)
     fits(p)
     p.shot('Derva telefone', ('#resinsView',))
+
+
+@online
+@pytest.mark.stendas('writes to the printer')
+def test_kito_savininko_profilis(namai):
+    """Kito savininko profilis: įdiegiamas, rašoma „from <autorius>“ ir „Did it print well?“, eilutė tampa „Installed“; kitas to paties aukščio klausia „Replace it“ ir pakeičia, ne dubliuoja."""
+    p = namai
+    go(p)
+    press(p, 'open:sunlu toughness')
+    press(p, 'cin:p0000000005')
+    p.page.wait_for_selector('#confirmModal:not(.hidden)')
+    p.page.locator('#confirmButtons').get_by_text('Not yet', exact=True).click()
+    p.wait(900)
+    mine = [x for x in profiles(p).values() if not x['builtin'] and x['display'] == 'Sunlu Toughness']
+    assert len(mine) == 1 and mine[0]['regularExposure'] == 16
+    t = p.text('rzBody')
+    assert 'from printnerd' in t and 'Did it print well?' in t and 'Installed' in t
+    press(p, 'cin:p0000000003')
+    p.page.locator('#confirmButtons').get_by_text('Replace it', exact=True).click()
+    p.page.get_by_text('Is this resin in the vat now?').wait_for()
+    p.page.locator('#confirmButtons').get_by_text('Not yet', exact=True).click()
+    p.wait(900)
+    mine = [x for x in profiles(p).values() if not x['builtin'] and x['display'] == 'Sunlu Toughness']
+    assert len(mine) == 1 and mine[0]['regularExposure'] == 14
+    p.shot('Įdiegtas kito savininko', ('#resinsView',))

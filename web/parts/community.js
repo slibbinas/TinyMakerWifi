@@ -121,7 +121,7 @@ const commShareForm=async p=>{
   const card=commModal();card.innerHTML='';show('commModal',true);
   card.appendChild(commEl('h2','margin:0 0 4px','Share to TinyMaker Community'));
   card.appendChild(commEl('div','color:var(--muted);font-size:13px;margin-bottom:12px',
-    p.display+' · '+resinSub(p).replace(' · edited','')));
+    p.display+' · '+rzNums(p)));
   const wait=commEl('div',null,'Loading…');wait.className='hint';card.appendChild(wait);
   try{if(!commMeta)commMeta=await commFetch('/v1/meta');if(!commList)await commLoad(false);}
   catch(e){wait.textContent='Could not reach TinyMaker Community. '+e.message;commBtns(card,[['Close',commClose,1]]);return;}

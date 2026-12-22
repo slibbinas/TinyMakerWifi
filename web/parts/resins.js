@@ -33,7 +33,7 @@ const rzChanged=p=>{
   const l=rzLib[p.name];
   return !!l&&RZ_CMP.some(([a,b])=>l[b]!=null&&p[a]!=null&&Math.abs(Number(l[b])-Number(p[a]))>.001);
 };
-const rzFrom=p=>typeof commInstalledFrom==='function'?commInstalledFrom(p.name):null;
+const rzFrom=p=>commInstalledFrom(p.name);
 const rzBy=p=>{
   if(rzChanged(p))return 'changed by you';
   if(p.builtin)return 'starting point';
@@ -151,10 +151,10 @@ const rzForm=p=>{const ro=p.builtin?' disabled':'',inp=([t,k,n,a,b,s])=>`<label>
 const rzProfile=p=>{
   const on=p.name===resinSel,sh=!p.builtin&&commShareOf(p.name),e=rzFrom(p),v=e?commVoteOf(e.id):0;
   return `<div class='rzR rzA'><span class='n'>${rzNums(p)}${on?`<span class='rzTag v'>In the vat</span>`:''}<small>${rzFull(p)} · ${rzBy(p)}`+
-    (sh?' · '+rzEsc(typeof commShareLabel==='function'?commShareLabel(sh):sh.status):'')+`</small>${sh&&sh.status==='rejected'&&sh.reason?`<small class='rzNet'>Reason: ${rzEsc(sh.reason)}</small>`:''}</span>`+
+    (sh?' · '+rzEsc(commShareLabel(sh)):'')+`</small>${sh&&sh.status==='rejected'&&sh.reason?`<small class='rzNet'>Reason: ${rzEsc(sh.reason)}</small>`:''}</span>`+
     (on?'':rzB('use:'+p.name,'Use'))+(p.builtin?rzB('view:'+p.name,'View',1):rzB('edit:'+p.name,'Edit',1))+rzB('copy:'+p.name,'Copy',1)+
     (rzChanged(p)?rzB('restore:'+p.name,'Restore',1):'')+(!p.builtin&&!e&&!sh?rzB('share:'+p.name,'Share',1):'')+
-    (e&&typeof commVote==='function'?`<span class='rzV'>Did it print well? <button type='button' class='b s x${v===1?' on':''}' data-a='vote:${e.id}:1' aria-label='It printed well'>👍</button><button type='button' class='b s x${v===-1?' on':''}' data-a='vote:${e.id}:-1' aria-label='It did not print well'>👎</button></span>`:'')+
+    (e?`<span class='rzV'>Did it print well? <button type='button' class='b s x${v===1?' on':''}' data-a='vote:${e.id}:1' aria-label='It printed well'>👍</button><button type='button' class='b s x${v===-1?' on':''}' data-a='vote:${e.id}:-1' aria-label='It did not print well'>👎</button></span>`:'')+
     (p.builtin?'':`<button type='button' class='b s x' data-a='del:${p.name}' title='Remove from the printer' aria-label='Remove from the printer'>✕</button>`)+`</div>`+(rz.edit===p.name?rzForm(p):'');
 };
 const rzOne=g=>{
