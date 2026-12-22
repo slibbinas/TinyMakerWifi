@@ -45,7 +45,7 @@ export const VERSION=VER;
 export async function mount(host,bridge){
  B=bridge;
  root=host.attachShadow({mode:'open'});root.innerHTML='<style>'+CSS_TEXT+'</style><div class="wrap"><header id="top"></header><p id="sync" class="sm mut" role="status"></p><div id="gd" hidden></div><main class="card" id="main"></main></div><dialog id="dlg"></dialog>';
- const theme=()=>{host.dataset.theme=document.documentElement.dataset.theme||'dark'};theme();new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ const theme=()=>{host.dataset.theme=themeNow()};theme();LIGHT.addEventListener('change',theme);new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
  await loadStore();head();wire();draw();sayRuns();readSel().then(drawStrip);setInterval(tick,2000);setInterval(drawStrip,700);
  return{show,runs,activate,postpone,model:ownerOf,list,discard,renamed,pull,share,test:{draw,advise,adviseBase,adviseRest,calibrate,greyOf,stripStart,RULES,state:()=>({S,RECS,SET,DIRTY,SREV}),flush,pull,contents}}}
 /* The lab view was opened (again); want: the resin it was opened for, see enter(). Without

@@ -64,7 +64,7 @@ def printer(tmp_path, pages):
 def old_dashboard(r):
     """The page of a printer without the Resins page (firmware before 1.3): the wizard keeps its own lists."""
     a = r.fetch()
-    r.fulfill(response=a, body=re.sub(r'openResins:resinsGoRun,.*?dryRunSet\(false\),', '', a.text()))
+    r.fulfill(response=a, body=re.sub(r'strip:true,openLabs:.*?dryRunSet\(false\),', '', a.text()))
 
 
 class Lab:
@@ -1103,7 +1103,7 @@ PAGE = """()=>{const v=document.createElement('section');v.id='rzView';v.hidden=
 @pytest.fixture
 def rz(lab):
     """The dashboard with the Resins page: the same module, a bridge that has openResins()."""
-    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'openResins:resinsGoRun,.*?dryRunSet\(false\),', '', a.text()).replace(
+    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'strip:true,openLabs:.*?dryRunSet\(false\),', '', a.text()).replace(
         "openLab:()=>openView('lab')", "openResins:id=>rzOpen(id),resinsChanged:()=>{window.RC=(window.RC||0)+1},dryRunOff:()=>api('/api/config/dry-run?enabled=0',{method:'POST'}),openLab:()=>openView('lab')")
         .replace("const openView=view=>", "let openView=view=>")))
     lab.page.goto('about:blank')
@@ -1640,7 +1640,7 @@ def test_testas_pradetas_sena_versija(lab, printer, cubes):
 @pytest.fixture
 def labs(lab):
     """The dashboard with "Resin labs": it lists the tests and draws the line above every page itself."""
-    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'openResins:resinsGoRun,.*?dryRunSet\(false\),', '', a.text()).replace(
+    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'strip:true,openLabs:.*?dryRunSet\(false\),', '', a.text()).replace(
         "openLab:()=>openView('lab')", "strip:true,openLabs:()=>{window.LABS=(window.LABS||0)+1;openView('stats')},saved:(n,i)=>{window.SAVED=[n,i]},resin:()=>({name:resinSel,display:resinTitle(resinSel)}),openLab:()=>openView('lab')")))
     lab.page.goto('about:blank')
     lab.page.goto('http://127.0.0.1:%d/' % lab.srv.server_port)
@@ -1756,7 +1756,7 @@ def test_labs_sverimas_ir_rezultatas(labs, printer):
     page.wait_for_function('window.SAVED')
     assert page.evaluate('SAVED') == ['alpha', rid] and p['selected'] == 'alpha' and 'alpha-010' not in p['profiles']
     assert (p['profiles']['alpha']['regularExposure'], p['profiles']['alpha']['density'], p['config']['regularExposure']) == (7.8, 1.123, 7.8)
-    assert runs(lab)['Alpha']['state'] == 'finished' and page.evaluate('i=>labUi.share(i).then(x=>!!x)', rid)
+    assert runs(lab)['Alpha']['state'] == 'finished' and runs(lab)['Alpha']['saved'] is True and page.evaluate('i=>labUi.share(i).then(x=>!!x)', rid)
     assert lab.errors == []
 
 
@@ -1783,8 +1783,23 @@ def test_labs_nauja_salia_ir_palikti(labs, printer):
             page.wait_for_function("document.getElementById('labView').classList.contains('hidden')")
     assert page.evaluate('SAVED') == ['alpha-mine', ids['Alpha']]
     assert [p['profiles'][k]['regularExposure'] for k in ('alpha', 'alpha-mine', 'beta')] == [14, 7.8, 14]
-    assert {n: r['state'] for n, r in runs(lab).items()} == {'Alpha': 'finished', 'Beta': 'finished'}
+    assert {n: (r['state'], r['saved']) for n, r in runs(lab).items()} == {'Alpha': ('finished', True), 'Beta': ('finished', False)}
     assert lab.errors == []
+
+
+def test_labs_tema_pagal_kompiuteri(labs):
+    """The dashboard's theme on "System": the wizard follows the computer, also when it changes; a chosen theme wins."""
+    page = labs.page
+    page.evaluate("document.documentElement.removeAttribute('data-theme')")
+    page.emulate_media(color_scheme='light')
+    labs_new(labs, 'Alpha')
+    ok = "getComputedStyle(document.querySelector('#labHost')).getPropertyValue('--ok').trim()"
+    assert page.evaluate(ok) == '#1f7a3a'
+    assert page.evaluate("getComputedStyle(document.querySelector('#labHost').shadowRoot.querySelector('.card')).backgroundColor") == 'rgb(255, 255, 255)'
+    page.emulate_media(color_scheme='dark')
+    page.wait_for_function(ok + "==='#4fbf6b'")
+    page.evaluate("document.documentElement.dataset.theme='light'")
+    page.wait_for_function(ok + "==='#1f7a3a'")
 
 
 def test_labs_modelis_is_saraso(labs, printer):

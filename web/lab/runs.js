@@ -24,7 +24,7 @@ function sayRun(ph,id){
 const doRun=ph=>ph==='printing'||ph==='answer'&&['run','ended'].includes(S.scr)?'Open':({answer:'Answer',ready:'Continue'})[ph]||'See the result';
 /* While its model is in the slicer the line on the dashboard says what to press there. */
 const sayFlow=()=>{const m=modelOf(flow.key);return cards().includes(m.card)?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer'};
-const runOf=r=>as(r,()=>{const p=sum(r),clash=!!CLASH[r.id],ph=clash?'answer':phase(),id=atStep(),fl=!clash&&!!flow&&flow.id===r.id;return{id:r.id,name:nm(r),from:r.from,slug:r.slug,state:stateOf(r),why:r.why,done:p.n,total:p.k.length,on:p.on,ph,...(ph==='printing'?{pct:pct(r)}:{}),step:id?T[id].n:'',text:clash?'changed on another device too, choose which answers stay':fl?sayFlow():sayRun(ph,id),action:clash?'Choose':fl?'Back to the test':doRun(ph),last:r.upd}});
+const runOf=r=>as(r,()=>{const p=sum(r),clash=!!CLASH[r.id],ph=clash?'answer':phase(),id=atStep(),fl=!clash&&!!flow&&flow.id===r.id;return{id:r.id,name:nm(r),from:r.from,slug:r.slug,state:stateOf(r),why:r.why,done:p.n,total:p.k.length,on:p.on,saved:r.saved&&ph==='finished',ph,...(ph==='printing'?{pct:pct(r)}:{}),step:id?T[id].n:'',text:clash?'changed on another device too, choose which answers stay':fl?sayFlow():sayRun(ph,id),action:clash?'Choose':fl?'Back to the test':doRun(ph),last:r.upd}});
 const runs=()=>Object.values(RECS).filter(r=>r!==draft).map(runOf);
 let told='';
 function sayRuns(news){const l=runs(),k=JSON.stringify(l.map(({last,...x})=>x));if(news===1&&k===told)return;
@@ -102,7 +102,7 @@ function list(host,id){
    S=r;if(d.go)GO[d.go]();else pickTest(d);B.openLab()})}
  lists.set(host,id);drawLists()}
 function drawLists(){for(const[h,id]of lists){if(!h.isConnected){lists.delete(h);continue}
- const r=RECS[id],w=h.shadowRoot.querySelector('.wrap'),t=r?as(r,testList):'';h.dataset.theme=document.documentElement.dataset.theme||'dark';
+ const r=RECS[id],w=h.shadowRoot.querySelector('.wrap'),t=r?as(r,testList):'';h.dataset.theme=themeNow();
  if(h.said!==t){h.said=t;const open=w.querySelector('details[open]');w.innerHTML=t;if(open&&w.querySelector('details'))w.querySelector('details').open=true}}}
 /* The dashboard has given a profile another name: its tests go with it. */
 async function renamed(was,now){
