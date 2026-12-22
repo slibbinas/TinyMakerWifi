@@ -242,6 +242,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
 <div class='toolbar'>
   <button id='homeViewButton' type='button' class='active'>Dashboard</button>
   <button id='connectViewButton' type='button' class='hidden' title='TinyMaker Connect is in preview - under active development'>Connect<span class='navTag'>preview</span></button>
+  <button id='commViewButton' type='button' title='Resin profiles other TinyMaker owners shared'>Community</button>
   <button id='configViewButton' type='button'>Settings<span id='cfgBtnDot' class='updDot hidden'></span></button>
   <button id='statsViewButton' type='button'>Statistics</button>
   <button id='labViewButton' type='button' class='hidden' title='Resin lab - a resin test is under way'>Lab</button>
@@ -1051,6 +1052,8 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     <div><div class='label'>Plate height</div><div id='abZ' class='value'>-</div></div>
   </div>
 </section>
+<!-- TinyMaker Community: drawn by commViewDraw (parts/community.js). -->
+<section id='commView' class='card hidden'></section>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -2213,7 +2216,7 @@ const renderResinQueue=(wrap,runs)=>{
 // Built on the same .modal/.modalCard shell as every other dialog, rather than
 // a bespoke dropdown: a custom popup would be the only widget of its kind in
 // the dashboard, and would need its own keyboard, focus and touch handling.
-let resinModalOpen=false,resinModalLib=false;
+let resinModalOpen=false,resinModalLib=false,resinLibOpen=false;
 const closeResinModal=()=>{resinModalOpen=false;show('resinModal',false);};
 // showLib: only the picker opened from Settings offers the library.
 const openResinModal=(showLib)=>{
@@ -2230,7 +2233,7 @@ const openResinModal=(showLib)=>{
 const renderResinModal=()=>{
   const h=$('resinModalHint');
   if(h)h.textContent=resinModalLib
-    ? 'Pick what is in the vat. The pencil opens its settings, the bin removes it (a built-in goes back to factory values). Tested resins you do not have yet are listed at the bottom.'
+    ? 'Pick what is in the vat. The pencil opens its settings, the bin removes it (a built-in goes back to factory values). Ready-made profiles are at the bottom.'
     : 'Pick what is in the vat.';
   /* Dingusiam profiliui - atskira eilute rinkiklio virsuje. Rinkiklis rodo tik
      tuos, kuriu failai yra, tad be sios eilutes ijungtas profilis cia tiesiog
@@ -2321,7 +2324,7 @@ const renderResinModal=()=>{
       a.href='#';a.textContent=missing.length+' tested '+(missing.length===1?'resin':'resins')+' available';
       a.style.color='var(--link)';
       a.addEventListener('click',e=>{e.preventDefault();closeResinModal();
-        openView('config');setCfgPane('print');openResinModal(true);});
+        openView('config');setCfgPane('print');resinLibOpen=true;openResinModal(true);});
       tip.appendChild(a);
       tip.appendChild(document.createTextNode(' - ready-made profiles you can install.'));
       wrap.appendChild(tip);
@@ -2329,30 +2332,23 @@ const renderResinModal=()=>{
   }
   if(resinModalLib){
     const missing=(resinLib||[]).filter(e=>!resinRows.some(p=>p.name===e.name));
-    const head=document.createElement('div');
-    head.className='subhead';
-    head.style.cssText='display:flex;justify-content:space-between;align-items:baseline;gap:10px';
-    const ht=document.createElement('span');
-    ht.textContent='Tested resin library';
-    head.appendChild(ht);
-    const rf=document.createElement('a');
-    rf.href='#';rf.style.cssText='color:var(--link);font-size:11px;text-transform:none;letter-spacing:0';
-    rf.textContent=resinLibState==='load'?'checking…':'refresh';
-    rf.addEventListener('click',e=>{e.preventDefault();loadResinLib(true);});
-    head.appendChild(rf);
-    wrap.appendChild(head);
-    if(resinLibState==='fail'){
-      const err=document.createElement('div');
-      err.className='hint';
-      err.textContent='Could not reach the library - this list comes from the internet, not from the printer.';
-      wrap.appendChild(err);
-    }else if(resinLibState!=='load'&&!missing.length){
-      const none=document.createElement('div');
-      none.className='hint';
-      none.textContent=(resinLib&&resinLib.length)?'You already have every tested resin.':'Nothing published yet.';
-      wrap.appendChild(none);
-    }
-    if(missing.length){
+    // Two rows, the way the Community list shows them: the library opens here,
+    // the profiles of other owners open the Community view (parts/community.js).
+    wrap.appendChild(commLinkRow('✓ Tested by TinyMakerWiFi',
+      resinLibState==='load'?'checking…':resinLibState==='fail'?'Could not reach the library'
+        :missing.length?missing.length+' you do not have yet':(resinLib&&resinLib.length)?'You already have every tested resin':'Nothing published yet',
+      resinLibOpen?'▾':'▸',()=>{resinLibOpen=!resinLibOpen;renderResinModal();}));
+    if(resinLibOpen){
+      if(resinLibState==='fail'){
+        const err=document.createElement('div');
+        err.className='hint';
+        err.textContent='Could not reach the library - this list comes from the internet, not from the printer. ';
+        const rf=document.createElement('a');
+        rf.href='#';rf.style.color='var(--link)';rf.textContent='Try again';
+        rf.addEventListener('click',e=>{e.preventDefault();loadResinLib(true);});
+        err.appendChild(rf);
+        wrap.appendChild(err);
+      }
       missing.forEach(function(e){
         const row=document.createElement('div');
         row.className='rbRow';
@@ -2777,9 +2773,12 @@ const openView=view=>{
   show('configView',view==='config');
   show('statsView',view==='stats');
   show('labView',view==='lab');
+  show('commView',view==='community');
+  if(view==='community')commViewOpen();
   renderLabButton();
   $('homeViewButton').classList.toggle('active',view==='home'||view==='model');
   $('connectViewButton').classList.toggle('active',view==='connect');
+  $('commViewButton').classList.toggle('active',view==='community');
   $('configViewButton').classList.toggle('active',view==='config');
   $('statsViewButton').classList.toggle('active',view==='stats');
   $('labViewButton').classList.toggle('active',view==='lab');
@@ -7521,6 +7520,7 @@ $('helpModal').addEventListener('click',e=>{if(e.target===$('helpModal'))show('h
 $('tgTestButton').addEventListener('click',async()=>{msg('Sending a test message...',false,true);try{await api('/api/config',{method:'POST',body:configFormData()});const r=await api('/api/telegram/test',{method:'POST'},12000);msg(r.message||'Test message sent.',false,false,true);loadConfig();}catch(e){msg(e.message,true,false,true);loadConfig();}});
 $('homeViewButton').addEventListener('click',()=>openView('home'));
 $('connectViewButton').addEventListener('click',()=>openView('connect'));
+$('commViewButton').addEventListener('click',()=>openView('community'));
 $('configViewButton').addEventListener('click',()=>openView('config'));
 $('fwVersion').addEventListener('click',e=>{e.preventDefault();openView('config');setCfgPane('update');});
 $('statsViewButton').addEventListener('click',()=>openView('stats'));
@@ -7883,7 +7883,7 @@ refreshSlicerCard();
 /*#include parts/lab.js*/
 /*#include parts/community.js*/
 try{setLabCard(localStorage.getItem('tmLabVer'));}catch(e){}
-openView({'#settings':'config','#connect':'connect','#lab':'lab'}[location.hash]||'home');refreshStatus().catch(()=>{}).then(restoreDashPreview);loadConfig();loadResinProfiles();checkPublishedVersion();setInterval(tickLocalStatus,1000);setInterval(()=>{refreshStatus();retryPendingPrintCommand();},2000);
+openView({'#settings':'config','#connect':'connect','#lab':'lab','#community':'community'}[location.hash]||'home');refreshStatus().catch(()=>{}).then(restoreDashPreview);loadConfig();loadResinProfiles();checkPublishedVersion();setInterval(tickLocalStatus,1000);setInterval(()=>{refreshStatus();retryPendingPrintCommand();},2000);
 // 1-35: the pre-reload page left a note that the firmware changed under us.
 try{const fwUpd=sessionStorage.getItem('tmFwUpd');if(fwUpd){sessionStorage.removeItem('tmFwUpd');msg('Firmware updated - now running '+fwUpd+'.',false,false,false,4000);}}catch(err){}
 </script>
