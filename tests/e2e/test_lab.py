@@ -965,8 +965,9 @@ def test_pirmi_sluoksniai_uztenka(lab, printer):
     assert lab.errors == []
 
 
-def test_pirmi_sluoksniai_silpniau(lab, printer):
-    """After a tight try, the 6 mm pad can say it held, but weaker: the test goes back to that time."""
+@pytest.mark.parametrize('k, found', [(0, 35), (1, 25)])
+def test_pirmi_sluoksniai_silpniau(lab, printer, k, found):
+    """After a tight try, the 6 mm pad can say it held, but weaker: the user takes that time or this one."""
     lab.new('Softer resin')
     lab.strips(base=False)
     lab.start('base')
@@ -983,12 +984,17 @@ def test_pirmi_sluoksniai_silpniau(lab, printer):
     assert 'less than at 35 s' in lab.page.locator('#labHost [data-q=six][data-v=soft]').inner_text()
     lab.answer(six='soft', nine='push')
     lab.go('eval')
-    lab.see('First layers: 35 s')
-    assert 'weaker than 35 s' in lab.text()
-    lab.adv()
-    assert 'found 35 s' in lab.text()
+    lab.see('Which time do you take?')
+    assert 'weaker than 35 s' in lab.text() and 'with the time you choose' in lab.text()
+    assert [lab.page.locator('#labHost [data-adv="%d"]' % n).inner_text() for n in (0, 1)] == ['Take 35 s, holds tighter', 'Take 25 s, good enough']
+    lab.page.locator('#labHost [data-adv="%d"]' % k).click()
+    assert 'found %d s' % found in lab.text()
     j = lab.page.evaluate("()=>JSON.parse(new TextDecoder().decode(labUi.test.contents().list.find(x=>x[0]==='tests.json')[1]))")
     assert [t['result'] for t in j['tests'] if t['test'] == 'base'] == ['held tight', 'held, but weaker than before']
+    lab.start('time')
+    lab.print_()
+    lab.see('Judge: Exact time')
+    assert printer.card.p['profiles']['tinymakerlab']['baseExposure'] == found
     assert lab.errors == []
 
 
@@ -1059,7 +1065,7 @@ def test_pirmu_sluoksniu_taisykles(lab):
     assert step((35, old), (25, old))['base'] == 18                                               # 0.1.8 records still read
     soft = dict(fell='no', six='soft', nine='push')                                               # less push than the time above
     s = ask([dict(base=35, a=tight), dict(base=25, a=tight), dict(base=18, a=soft)])
-    assert s['h'] == 'First layers: 25 s' and s['go'] == [{'l': 'Take 25 s', 'base': 25, 'end': 1}]
+    assert [(g['base'], g['end']) for g in s['go']] == [(25, 1), (18, 1)]                          # the user chooses
     assert 'weaker than 25 s' in s['why']
     assert step((35, tight), (25, soft))['base'] == 35 and step((35, tight), (25, soft))['end'] == 1
 

@@ -62,7 +62,7 @@ function adviseBase(tries){
   const odd=x=>baseOdd(x.a),weak=x=>baseWeak(x.a),tight=x=>baseTight(x.a);
   const vat=' Take the pieces out of the vat before the next print.';
   const take=(n,why)=>({h:'First layers: '+n+' s',why,go:[{l:'Take '+n+' s',base:n,end:1}]}),again=(h,n,why)=>({h,why,go:[{l:'Print at '+n+' s',base:n}]});
-  if(p.a.six==='soft'&&p.a.nine!=='easy'&&p.a.fell==='no'){const hi=baseAbove(tries,b);if(hi)return take(hi,b+' s held, but weaker than '+hi+' s. '+hi+' s keeps one step of margin.')}
+  if(p.a.six==='soft'&&p.a.nine!=='easy'&&p.a.fell==='no'){const hi=baseAbove(tries,b);if(hi)return{h:'Which time do you take?',why:b+' s held, but weaker than '+hi+' s.',go:[{l:'Take '+hi+' s, holds tighter',base:hi,end:1},{l:'Take '+b+' s, good enough',base:b,end:1,sec:1}]}}
   if(odd(p))return again('Check the plate',b,'The 9 mm pad went easily while the 6 mm one held, so the time is not to blame: the plate is not level or not clean. Level and clean it, then print the same time again.');
   if(weak(p)){
     const up=N.filter(x=>tight(x)&&x.base>b).map(x=>x.base),hi=up.length?Math.min(...up):0;
