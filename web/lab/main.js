@@ -2,14 +2,21 @@
 const keep=fn=>{if($('#nt')&&S&&S.cur)S.cur.note=$('#nt').value;fn();save();draw()};
 /* File pickers listen themselves, not through the root: the screen may redraw while the
    picker (or the phone's camera) is open, and what was chosen must still arrive. */
-async function picked(e){const t=e.target;
+let adding=null;                   // photos still being shrunk
+function picked(e){const t=e.target;
  if(t.id==='imp'){if(t.files[0])importRec(t.files[0]);return}
- const c=S&&S.cur;if(!c)return;
- for(const f of[...t.files]){try{c.ph.push(addPhoto(await shrink(f)))}catch(_){note(f.name+': '+'the browser cannot read this format. Try JPG or PNG.')}}if(S&&S.cur===c)keep(()=>{})}
+ const r=S,c=S&&S.cur,fs=[...t.files];if(!c||!fs.length)return;
+ const p=adding=(adding||Promise.resolve()).then(async()=>{
+  for(const f of fs){try{c.ph.push(addPhoto(r.id,await shrink(f)))}catch(_){note(f.name+': '+'the browser cannot read this format. Try JPG or PNG.')}}
+  if(adding===p)adding=null;
+  if(S&&S.cur===c)keep(()=>{});else{mark(r);schedule()}})}
+/* A button that leaves the screen waits for the photo, or the photo would be left behind. */
+let leaving=false;
+async function leave(x){if(leaving)return;leaving=true;x.disabled=true;x.textContent='Adding the photo...';while(adding)await adding;leaving=false;GO[x.dataset.go]()}
 function wire(){
  root.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;const d=x.dataset;
   if(d.ans!==undefined)return close(+d.ans);
-  if(d.go)return GO[d.go]();
+  if(d.go)return adding?leave(x):GO[d.go]();
   if(d.help)return help(d.help);
   if(d.at)return root.getElementById('g-'+d.at).scrollIntoView();
   if(d.pick)return PICK[+d.pick]();

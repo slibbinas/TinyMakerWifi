@@ -95,6 +95,7 @@ async function startStrip(){
 
 /* Every two seconds: where is the running test? */
 function tick(){
+ if(!cardRead&&!working&&!cardBusy())pull();          // the card was busy when the lab opened
  const s=B.status();if(!s||starting)return;
  const r=Object.values(RECS).find(x=>x.run&&!x.run.ended);
  if(r){const u=r.run;
