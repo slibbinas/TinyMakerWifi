@@ -48,15 +48,15 @@ const labOpen=async()=>{
 /* A begun test, or a test print under way (the printer uses the wizard's profile), on a page
    that has not opened the wizard: load it quietly, so the strip on the dashboard shows it.
    A test may be begun on another phone: the card is asked for it once, when the Resins page
-   is opened (ask) - not by every dashboard, each record is a request to the printer. */
-let labAsked=false,labNext=0;
-const labQuiet=async ask=>{
+   is opened (labAsk) - not by every dashboard, each record is a request to the printer. */
+let labAsk=false,labNext=0;
+const labQuiet=async()=>{
   if(labUi||labLoading||!statusData||Date.now()<labNext)return;
   const busy=!!statusData.busy;
   if(busy?resinSel!==RZ_LAB:!labCard)return;
-  if(!busy&&!labRuns().some(r=>r.on)){if(!ask||labAsked)return;labAsked=true;}
+  if(!busy&&!labRuns().some(r=>r.on)){if(!labAsk)return;labAsk=false;}
   labNext=Date.now()+60000;                     // could not be read: not again for a minute
   const u=await labEnsure();
   if(u&&u.pull&&!statusData.busy)try{await u.pull();resinsDraw();}catch(e){}
 };
-setInterval(()=>labQuiet(false),3000);
+setInterval(labQuiet,3000);

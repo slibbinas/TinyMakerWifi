@@ -201,7 +201,8 @@ const resinsOpen=()=>{
   if(resinLib===null||resinLibState==='fail')loadResinLib(true).then(rzLibLoad);else rzLibLoad();
   if(commState!=='load'&&!commOthers().length)commLoad(true);
   if(!resinQueue.length)loadResinQueue();
-  readLabCard().then(()=>{labQuiet(true);resinsDraw();});
+  if(!labUi)labAsk=true;
+  readLabCard().then(()=>{labQuiet();resinsDraw();});
   resinsDraw();
 };
 const resinsGo=id=>{rz.page=id||null;rz.edit='';rz.more=false;rzHtml='';closeResinModal();openView('resins');window.scrollTo(0,0);};

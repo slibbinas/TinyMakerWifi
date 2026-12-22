@@ -64,7 +64,7 @@ def printer(tmp_path, pages):
 def old_dashboard(r):
     """The page of a printer without the Resins page (firmware before 1.3): the wizard keeps its own lists."""
     a = r.fetch()
-    r.fulfill(response=a, body=a.text().replace('openResins:resinsGoRun,', ''))
+    r.fulfill(response=a, body=re.sub(r'openResins:resinsGoRun,.*?dryRunSet\(false\),', '', a.text()))
 
 
 class Lab:
@@ -1092,15 +1092,15 @@ def test_panasus_vardas(lab, printer):
     assert lab.errors == []
 
 
-PAGE = """()=>{const v=document.createElement('section');v.id='rzView';v.hidden=true;document.getElementById('labView').after(v);window.RZ=[];
-  window.rzOpen=id=>{RZ.push(id||'');openView('stats');v.hidden=false;v.innerHTML='<div id="rzTests"></div>';if(id)labUi.list(document.getElementById('rzTests'),id)};
+PAGE = """()=>{const v=document.createElement('section');v.id='rzView';v.hidden=true;document.getElementById('labView').after(v);window.RZIDS=[];
+  window.rzOpen=id=>{RZIDS.push(id||'');openView('stats');v.hidden=false;v.innerHTML='<div id="rzTests"></div>';if(id)labUi.list(document.getElementById('rzTests'),id)};
   const o=openView;openView=x=>{v.hidden=true;o(x)}}"""
 
 
 @pytest.fixture
 def rz(lab):
     """The dashboard with the Resins page: the same module, a bridge that has openResins()."""
-    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=a.text().replace('openResins:resinsGoRun,', '').replace(
+    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'openResins:resinsGoRun,.*?dryRunSet\(false\),', '', a.text()).replace(
         "openLab:()=>openView('lab')", "openResins:id=>rzOpen(id),resinsChanged:()=>{window.RC=(window.RC||0)+1},dryRunOff:()=>api('/api/config/dry-run?enabled=0',{method:'POST'}),openLab:()=>openView('lab')")
         .replace("const openView=view=>", "let openView=view=>")))
     lab.page.goto('about:blank')
@@ -1130,7 +1130,7 @@ def test_su_resins_puslapiu(rz, printer, tmp_path):
     lab.go('on')
     lab.see('First layers')
     lab.go('all')                                                    # the list on the page
-    assert page.evaluate('RZ') == [rid]
+    assert page.evaluate('RZIDS') == [rid]
     tests.locator('[data-test=base] [data-open]').wait_for()
     r = page.evaluate('labUi.runs()')[0]
     assert {k: r[k] for k in ('id', 'name', 'ph', 'step', 'text', 'action', 'done', 'on')} == dict(
@@ -1161,7 +1161,7 @@ def test_su_resins_puslapiu(rz, printer, tmp_path):
     lab.go('pset')
     page.locator('#labHost dialog', has_text='Is this resin in the vat now?').wait_for()
     lab.yes()
-    page.wait_for_function('id=>RZ.at(-1)===id&&RZ.length>2', arg=rid)
+    page.wait_for_function('id=>RZIDS.at(-1)===id&&RZIDS.length>2', arg=rid)
     assert printer.card.p['selected'] == 'page-resin'
     r = page.evaluate('labUi.runs()')[0]
     assert (r['ph'], r['action'], r['from']) == ('finished', 'See the result', 'page-resin')
@@ -1176,7 +1176,7 @@ def test_su_resins_puslapiu(rz, printer, tmp_path):
     page.evaluate("openView('lab')")
     page.evaluate("()=>{labUi.test.state()}")
     lab.go('home')
-    page.wait_for_function("RZ.at(-1)===''")
+    page.wait_for_function("RZIDS.at(-1)===''")
     assert lab.errors == []
 
 
