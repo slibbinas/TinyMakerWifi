@@ -1,4 +1,4 @@
-# TinyMaker Community - resin profiles shared by owners
+# TinyMaker Community - resin profiles shared by owners - DEPLOYED
 
 Owners share a resin profile they tuned, with a photo of its test print and,
 optionally, the test model. The maintainer reviews each one before anybody else
@@ -13,7 +13,9 @@ sees it. Other owners install it from Settings > Print > Resin, section
   (binding `FILES`: photos `ph/<id>/<n>.jpg|png`, models `md/<id>.stl`)
 - **Mail:** `send_email` binding `EMAIL`, one mail per new share to the verified address
   in `destination_address`; needs Email Routing on `tinymakerwifi.com`.
-- **Secret:** `ADMIN_KEY` (`npx wrangler secret put ADMIN_KEY`). Never in git or chat.
+- **Secret:** `ADMIN_KEY` (`npx wrangler secret put ADMIN_KEY`). Never in git or chat; the
+  maintainer's copy is `TinyOwl\keystore\tinymaker-community-admin-key.txt`.
+- Deployed 2026-12-22 (version d34aa02a), D1 id `43a0bc96-1e61-48d2-a2a1-f061f68839e5`.
 
 The printer itself never talks to this Worker. The browser does, and installs a
 profile through the printer's own `/api/resin-profile/save`. Firmware is unchanged.

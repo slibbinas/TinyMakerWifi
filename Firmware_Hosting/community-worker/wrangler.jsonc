@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   "routes": [{ "pattern": "community.tinymakerwifi.com", "custom_domain": true }],
   "d1_databases": [
-    { "binding": "DB", "database_name": "tinymaker-community", "database_id": "REPLACE_AFTER_D1_CREATE" }
+    { "binding": "DB", "database_name": "tinymaker-community", "database_id": "43a0bc96-1e61-48d2-a2a1-f061f68839e5" }
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "tinymaker-community" }],
   // Free plan: only to a verified address of the account, and from a domain with Email Routing on.
