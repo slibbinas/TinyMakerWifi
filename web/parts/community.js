@@ -3,8 +3,9 @@
    the printer never does. Installing goes through the same /api/resin-profile/save a
    library profile uses. No account: a random key made here, kept in this browser
    (localStorage is per printer address), identifies this printer's shares; the server
-   stores only its hash. The list is its own view (button "Community", commView);
-   Settings > Print > Resin links to it and shares from there (resinModalLib). */
+   stores only its hash. This part gives data and two windows (share, profile
+   details); the list itself is the Resins page (parts/resins.js), which gets
+   resinsDraw() after the data changes. */
 const COMM_URL=(()=>{try{return localStorage.getItem('tmCommunityUrl')||'';}catch(e){return '';}})()   // dev: a local worker
   ||'https://community.tinymakerwifi.com';
 const commKey=()=>{
@@ -17,6 +18,8 @@ const commKey=()=>{
 };
 const commLs=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v));}catch(e){}return null;};
 let commList=null,commState='',commMine=null,commMeta=null;   // commState: '' | 'load' | 'fail'
+// The Resins page draws the lists (parts/resins.js); it may not be loaded in an older dashboard.
+const commRedraw=()=>{if(typeof resinsDraw==='function')resinsDraw();};
 const commFetch=async(path,opt)=>{
   const r=await fetch(COMM_URL+path,{cache:'no-cache',...(opt||{}),signal:AbortSignal.timeout(20000)});
   let j=null;try{j=await r.json();}catch(e){}
@@ -27,13 +30,12 @@ const commPost=(path,body)=>commFetch(path,{method:'POST',headers:{'Content-Type
   body:JSON.stringify({key:commKey(),...(body||{})})});
 const commLoad=async force=>{
   if(commState==='load'||(commList&&!force))return;
-  commState='load';if(resinModalOpen)renderResinModal();
+  commState='load';commRedraw();
   try{
     const [l,m]=await Promise.all([commFetch('/v1/profiles'),commPost('/v1/mine')]);
     commList=l.profiles;commMine=m;commState='';
   }catch(e){if(!commList)commList=[];commState='fail';}
-  if(resinModalOpen)renderResinModal();
-  commViewDraw();
+  commRedraw();
 };
 // The newest share of one of this printer's profiles, for the badge next to it.
 const commShareOf=name=>commMine&&commMine.shares.find(s=>s.local_name===name);
@@ -42,208 +44,36 @@ const commSub=e=>{const v=e.vals;return (v.layer_height?Number(v.layer_height).t
   ' · '+v.base_exposure+'s / '+Number(v.regular_exposure).toFixed(1)+'s'+(e.nick?' · by '+e.nick:'');};
 const commPhoto=(id,n)=>COMM_URL+'/v1/photo/'+id+'/'+n;
 
-/* ---- hooks called from renderResinModal ---- */
-const commRowExtras=(p,row,sub)=>{
-  if(!resinModalLib||p.name==='tinymakerlab'||(p.builtin&&!p.edited))return;
-  const s=commShareOf(p.name);
-  if(s){
-    const b=document.createElement('span');
-    b.className='rbWho';b.style.marginLeft='6px';
-    b.textContent=s.status==='pending'?'In review':s.status==='published'?(s.verified?'Shared · verified':'Shared')
-      :s.status==='rejected'?'Not published':'Hidden';
-    if(s.reason)b.title=s.reason;
-    sub.appendChild(b);
-    if(s.status==='rejected'&&s.reason){const r=document.createElement('span');r.className='rbSub';r.style.color='var(--warncol)';
-      r.textContent='Reason: '+s.reason;sub.parentNode.appendChild(r);}
-  }
-  const sh=document.createElement('button');
-  sh.type='button';sh.className='rbIcon';sh.textContent='⤴';
-  sh.title='Share this profile with other TinyMaker owners';
-  sh.addEventListener('click',()=>commShareForm(p));
-  row.appendChild(sh);
-};
+// A share's state in a few words, for the badge next to the profile.
+const commShareLabel=sh=>sh.status==='pending'?'In review':sh.status==='published'?(sh.verified?'Shared · verified':'Shared')
+  :sh.status==='rejected'?'Not published':'Hidden';
 // The shares of other owners: this printer's own ones stay out of the list.
 const commOthers=()=>{const mine=new Set(((commMine&&commMine.shares)||[]).map(s=>s.id));
   return (commList||[]).filter(e=>!mine.has(e.id));};
-// One row of the resin window that leads somewhere: the library (opens in place)
-// and "From other owners" (opens the Community view). Used by renderResinModal too.
-const commLinkRow=(title,sub,mark,fn)=>{
-  const b=document.createElement('button');b.type='button';b.className='cvLink';
-  const t=document.createElement('b');t.textContent=title;
-  const s=document.createElement('small');s.textContent=sub;t.appendChild(s);
-  b.appendChild(t);b.appendChild(commEl('span',null,mark));
-  b.addEventListener('click',fn);return b;
+// The share profile `name` of this printer was installed from, or null.
+const commInstalledFrom=name=>{const h=commLs('tmCommunityInstalled')||{};
+  const id=Object.keys(h).find(k=>h[k]===name);
+  return id&&(commList||[]).find(e=>e.id===id)||null;};
+// Saves a shared profile on the printer: a new one, or over `replace` (an
+// existing profile's name). Resolves with the profile name; shows nothing, throws.
+const commInstall=async(e,opt)=>{
+  const replace=opt&&opt.replace;
+  let slug=replace;
+  if(!slug){slug=resinSlug(e.display)||'community';let n=2;
+    const base=slug.slice(0,36);while(resinById(slug))slug=base+'-'+(n++);}
+  const body=new URLSearchParams({name:slug,display:e.display});
+  if(!replace)body.append('mode','new');
+  Object.entries(e.vals).forEach(([k,val])=>body.append(k,val));
+  await api('/api/resin-profile/save',{method:'POST',body});
+  // A profile comes from one share: the one it was overwritten with now.
+  const h=commLs('tmCommunityInstalled')||{};Object.keys(h).forEach(k=>{if(h[k]===slug)delete h[k];});
+  h[e.id]=slug;commLs('tmCommunityInstalled',h);
+  commPost('/v1/profiles/'+e.id+'/installed').catch(()=>{});
+  return slug;
 };
-const commSection=wrap=>{
-  if(!resinModalLib)return;
-  if(commList===null&&commState!=='fail')commLoad(false);
-  const n=commOthers().length;
-  wrap.appendChild(commLinkRow('From other owners',
-    commState==='load'||commList===null?'checking…':commState==='fail'?'Could not reach TinyMaker Community'
-      :n?n+(n===1?' profile':' profiles')+', search and compare':'Nothing shared yet',
-    '→',()=>{closeResinModal();openView('community');}));
-};
+// One vote per printer, changeable: 1, -1 or 0 (taken back).
+const commVote=async(e,v)=>{await commPost('/v1/profiles/'+e.id+'/vote',{v});await commLoad(true);};
 
-/* ---- the Community view: one list, the tested library and the shared profiles ---- */
-(()=>{const st=document.createElement('style');st.textContent=
-  ".cvBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}"+
-  ".cvBar input[type=search]{flex:1 1 240px;width:auto;margin:0;height:42px;box-sizing:border-box;padding:0 12px;font:inherit;font-size:14px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);color:var(--text)}"+
-  ".cvBar select{flex:0 0 auto;width:auto;margin:0;height:42px;padding:0 10px}"+
-  ".cvSeg{display:flex;flex:0 0 auto;border:1px solid var(--line2);border-radius:8px;overflow:hidden}"+
-  ".cvSeg button{width:auto;margin:0;border:0;border-radius:0;background:transparent;color:var(--text);height:42px;padding:0 14px;font-size:13.5px;white-space:nowrap}"+
-  ".cvSeg button.on{background:var(--accent);color:#fff}"+
-  ".cvG{border-top:1px solid var(--line)}"+
-  ".cvG>button{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:11px 4px;background:transparent;color:var(--text);text-align:left;border-radius:0;font-weight:400;min-height:52px}"+
-  ".cvG>button:hover{background:var(--btnsec)}"+
-  ".cvG .n{flex:1 1 auto;min-width:0;font-size:15px}"+
-  ".cvG .n small,.cvV .m small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;font-weight:400}"+
-  ".cvG .car{flex:0 0 14px;color:var(--muted)}"+
-  ".cvOk{display:inline-block;padding:0 7px;border:1px solid var(--accent);border-radius:999px;color:var(--accent);font-size:11px;white-space:nowrap;vertical-align:1px}"+
-  ".cvIn{padding:0 0 10px 24px}"+
-  ".cvV{display:flex;align-items:center;gap:10px;padding:7px 0}"+
-  ".cvV+.cvV{border-top:1px solid var(--line)}"+
-  ".cvV img,.cvV .ph{flex:0 0 44px;width:44px;height:44px;border-radius:6px;object-fit:cover;background:var(--tile)}"+
-  ".cvV img{cursor:pointer}"+
-  ".cvV .m{flex:1 1 auto;min-width:0;font-size:14px;font-variant-numeric:tabular-nums}"+
-  ".cvV .r{flex:0 0 auto;font-size:12.5px;color:var(--muted);white-space:nowrap}"+
-  ".cvV button{margin:0}"+
-  ".cvV .m .rr{display:none}"+
-  ".cvMore{color:var(--link);background:none;border:0;width:auto;margin:6px 0 0;padding:6px 0;font-size:13px;font-weight:400}"+
-  ".cvLink{display:flex;align-items:center;gap:10px;width:100%;margin:10px 0 0;padding:11px 8px;background:var(--tile);color:var(--text);text-align:left;font-weight:400;border-radius:8px}"+
-  ".cvLink b{font-weight:600;flex:1 1 auto}.cvLink b small{display:block;font-weight:400;color:var(--muted);font-size:12.5px;margin-top:2px}"+
-  "@media(max-width:640px){.cvG>button{flex-wrap:wrap}.cvG>button .n{flex:1 1 calc(100% - 24px)}.cvG>button .cvOk{margin:-4px 0 0 24px}"+
-  ".cvIn{padding-left:0}.cvV .r{display:none}.cvV .m .rr{display:inline}.cvBar .cvSeg{flex:1 1 100%}.cvSeg button{flex:1}.cvBar select{flex:1 1 40%}}";
-  document.head.appendChild(st);})();
-const commF={q:'',s:'all',l:'',o:'n'},commOpen={},commFull={};let commCap=10;
-// Times of the library profiles: the manifest has none, each profile file has them.
-const commLibVals={};let commLibAsked=false;
-const commLibLoad=async()=>{
-  if(commLibAsked||!resinLib||!resinLib.length)return;
-  commLibAsked=true;
-  await Promise.all(resinLib.map(async e=>{
-    try{const r=await fetch(RESIN_LIB_URL+(e.file||(e.name+'.json')),{cache:'no-store',signal:AbortSignal.timeout(10000)});
-      if(r.ok)commLibVals[e.name]=await r.json();}catch(err){}
-  }));
-  commViewDraw();
-};
-const commViewOpen=()=>{
-  if(commList===null||commState==='fail')commLoad(true);
-  // The page loads the library at start; if that is still under way, wait for it.
-  if(resinLibState==='load'){const t=setInterval(()=>{if(resinLibState==='load')return;clearInterval(t);commLibLoad();commViewDraw();},300);}
-  else if(resinLib===null||resinLibState==='fail')loadResinLib(true).then(commLibLoad);
-  else commLibLoad();
-  commViewDraw();
-};
-// Everything as one kind of row: the library first-class, the shares after it.
-const commAll=()=>{
-  const lib=(resinLib||[]).map(e=>{const j=commLibVals[e.name]||{};return {lib:e,id:'lib:'+e.name,display:e.display,official:true,verified:true,
-    up:0,down:0,nick:'TinyMakerWiFi',created:0,vals:{layer_height:Number(j.layer_height||e.layerHeight||0),
-      regular_exposure:j.regular_exposure,base_exposure:j.base_exposure,base_layers:j.base_layers}};});
-  const others=commOthers().map(e=>({...e,nick:e.nick||'anonymous',created:Date.parse(e.published||e.created)||0,
-    vals:{...e.vals,layer_height:Number(e.vals.layer_height||0)}}));
-  return lib.concat(others);
-};
-const commScore=e=>(e.official?1e6:0)+(e.verified?1e5:0)+(e.up+1)/(e.up+e.down+2)*100+e.up;
-const commF1=x=>Number(x).toFixed(1);
-const commViewDraw=()=>{
-  const v=$('commView');if(!v||v.classList.contains('hidden'))return;
-  // The header, search and filters are made once: redrawing them would take the
-  // caret and the phone keyboard's word guess away while the user types.
-  if(!$('cvR')){
-    v.innerHTML='';
-    v.appendChild(commEl('h2',null,'Community resins'));
-    const hint=commEl('div',null,'Resin settings other TinyMaker owners found. ');hint.className='hint';
-    hint.appendChild(Object.assign(commEl('span',null,'✓ verified'),{className:'cvOk'}));
-    hint.appendChild(document.createTextNode(' means TinyMakerWiFi printed with them. The rest are not tested by us: check the first print.'));
-    v.appendChild(hint);
-    const f=commEl('div','color:var(--warncol);font-size:13px;margin-top:6px',
-      'Could not reach TinyMaker Community - this list comes from the internet, not from the printer. Only the tested library is shown. ');
-    f.id='cvF';const a=commEl('a',null,'Try again');a.href='#';a.addEventListener('click',e=>{e.preventDefault();commLoad(true);});f.appendChild(a);v.appendChild(f);
-    const bar=commEl('div');bar.className='cvBar';
-    const q=document.createElement('input');q.type='search';q.id='cvQ';q.placeholder='Search a resin, e.g. Elegoo';q.value=commF.q;
-    q.addEventListener('input',()=>{commF.q=q.value;commCap=10;commViewDraw();});
-    bar.appendChild(q);
-    const seg=commEl('div');seg.className='cvSeg';seg.id='cvS';bar.appendChild(seg);
-    ['all','ok'].forEach(k=>{const b=commEl('button');b.type='button';b.dataset.v=k;
-      b.addEventListener('click',()=>{commF.s=k;commViewDraw();});seg.appendChild(b);});
-    const lay=document.createElement('select');lay.id='cvL';lay.setAttribute('aria-label','Layer height');
-    lay.addEventListener('change',()=>{commF.l=lay.value;commViewDraw();});bar.appendChild(lay);
-    const ord=document.createElement('select');ord.id='cvO';ord.setAttribute('aria-label','Order');
-    [['n','Most shared first'],['new','Newest first'],['az','A to Z']].forEach(([k,t])=>ord.add(new Option(t,k)));
-    ord.value=commF.o;ord.addEventListener('change',()=>{commF.o=ord.value;commViewDraw();});bar.appendChild(ord);
-    v.appendChild(bar);
-    const o=commEl('div');o.id='cvR';v.appendChild(o);
-  }
-  $('cvF').hidden=commState!=='fail';
-  const all=commAll(),lay=$('cvL');
-  const lhs=[...new Set(all.map(e=>e.vals.layer_height).filter(x=>x>0))].sort((a,b)=>a-b);
-  if(lay.dataset.k!==lhs.join('|')){
-    lay.dataset.k=lhs.join('|');lay.innerHTML='';lay.add(new Option('Any layer',''));
-    lhs.forEach(x=>lay.add(new Option(x.toFixed(2)+' mm',String(x))));
-  }
-  lay.value=commF.l;if(lay.value!==commF.l){commF.l='';lay.value='';}
-  const ql=commF.q.trim().toLowerCase();
-  const base=all.filter(e=>(!ql||e.display.toLowerCase().includes(ql))&&(!commF.l||e.vals.layer_height===Number(commF.l)));
-  const list=commF.s==='ok'?base.filter(e=>e.verified):base;
-  const cnt={all:'All ('+base.length+')',ok:'✓ Verified ('+base.filter(e=>e.verified).length+')'};
-  document.querySelectorAll('#cvS button').forEach(b=>{b.textContent=cnt[b.dataset.v];b.className=commF.s===b.dataset.v?'on':'';});
-  const g={};list.forEach(e=>{const k=e.display.trim().toLowerCase();(g[k]=g[k]||[]).push(e);});
-  const keys=Object.keys(g),newest=k=>Math.max(...g[k].map(e=>e.created));
-  keys.forEach(k=>g[k].sort((a,b)=>commScore(b)-commScore(a)));
-  keys.sort(commF.o==='az'?(a,b)=>g[a][0].display.localeCompare(g[b][0].display):commF.o==='new'?(a,b)=>newest(b)-newest(a)
-    :(a,b)=>g[b].length-g[a].length||g[a][0].display.localeCompare(g[b][0].display));
-  const out=$('cvR');out.innerHTML='';
-  if(!keys.length)out.appendChild(Object.assign(commEl('div',null,
-    commState==='load'||resinLibState==='load'?'Loading…':(ql||commF.l||commF.s!=='all')?'Nothing matches. Try a shorter name.':'Nothing shared yet.'),{className:'hint'}));
-  const have=commLs('tmCommunityInstalled')||{};
-  keys.slice(0,commCap).forEach(k=>{
-    const rows=g[k],name=rows[0].display,box=commEl('div'),h=commEl('button');box.className='cvG';
-    h.type='button';h.setAttribute('aria-expanded',String(!!commOpen[k]));
-    h.appendChild(Object.assign(commEl('span',null,commOpen[k]?'▾':'▸'),{className:'car'}));
-    const t=Object.assign(commEl('span',null,name),{className:'n'});
-    const ts=rows.map(e=>e.vals.regular_exposure).filter(x=>x>0),lo=Math.min(...ts),hi=Math.max(...ts);
-    t.appendChild(commEl('small',null,rows.length+(rows.length===1?' profile':' profiles')+
-      (ts.length?' · '+commF1(lo)+(hi>lo?'-'+commF1(hi):'')+' s per layer':'')+(rows.length===1?' · by\u00a0'+rows[0].nick:'')));
-    h.appendChild(t);
-    if(rows.some(e=>e.verified))h.appendChild(Object.assign(commEl('span',null,
-      rows.some(e=>e.official)?'✓ tested by TinyMakerWiFi':'✓ verified'),{className:'cvOk'}));
-    h.addEventListener('click',()=>{commOpen[k]=!commOpen[k];commViewDraw();});box.appendChild(h);
-    if(commOpen[k]){
-      const inn=commEl('div');inn.className='cvIn';const m=commFull[k]?rows.length:4;
-      rows.slice(0,m).forEach(e=>{
-        const r=commEl('div');r.className='cvV';const vv=e.vals;
-        // Official profiles have no test print photo: no tile at all.
-        if(!e.official){const im=document.createElement('img');im.loading='lazy';im.alt='Test print';im.src=commPhoto(e.id,0);
-          im.addEventListener('click',()=>commDetail(e));
-          // A photo that does not load leaves the blank tile, not its alt text.
-          im.addEventListener('error',()=>im.replaceWith(Object.assign(commEl('span'),{className:'ph'})));r.appendChild(im);}
-        const mm=commEl('span',null,(vv.layer_height?vv.layer_height.toFixed(2)+' mm':'')+
-          (vv.regular_exposure>0?' · '+commF1(vv.regular_exposure)+' s':'')+' · by\u00a0'+e.nick+' ');mm.className='m';
-        if(e.verified)mm.appendChild(Object.assign(commEl('span',null,'✓ verified'),{className:'cvOk'}));
-        const votes=e.official?'':'👍 '+e.up+'  👎 '+e.down;
-        const sm=commEl('small',null,(vv.base_exposure>0?'bottom '+vv.base_exposure+' s × '+vv.base_layers:'')+
-          (e.official?(e.lib.testedOn?' · tested '+e.lib.testedOn:''):' · '+new Date(e.created).toISOString().slice(0,10)));
-        if(votes)sm.appendChild(Object.assign(commEl('span',null,' · '+votes.replace(/ +/g,'\u00a0')),{className:'rr'}));
-        mm.appendChild(sm);r.appendChild(mm);
-        r.appendChild(Object.assign(commEl('span',null,votes),{className:'r'}));
-        if(e.official){
-          const got=resinRows.some(p=>p.name===e.lib.name),b=smallBtn(got?'Installed':'Install');b.disabled=got;
-          b.addEventListener('click',async()=>{await installResinProfile(e.lib,b);await loadResinProfiles();commViewDraw();});
-          r.appendChild(b);
-        }else{const b=smallBtn(have[e.id]?'Installed':'View');b.addEventListener('click',()=>commDetail(e));r.appendChild(b);}
-        inn.appendChild(r);
-      });
-      if(rows.length>m){const b=commEl('button',null,'Show '+(rows.length-m)+' more for '+name);b.type='button';b.className='cvMore';
-        b.addEventListener('click',()=>{commFull[k]=true;commViewDraw();});inn.appendChild(b);}
-      box.appendChild(inn);
-    }
-    out.appendChild(box);
-  });
-  if(keys.length>commCap){const b=commEl('button',null,'Show '+(keys.length-commCap)+' more resins');b.type='button';b.className='cvMore';
-    b.addEventListener('click',()=>{commCap+=20;commViewDraw();});out.appendChild(b);}
-};
-
-/* ---- one modal for the share form and for a community profile ---- */
 const commModal=()=>{
   let m=$('commModal');
   if(!m){
@@ -423,15 +253,9 @@ const commDetail=e=>{
   rows.push([have[e.id]?'Install again':'Install',async b=>{
     b.disabled=true;b.textContent='Installing…';
     try{
-      let slug=resinSlug(e.display)||'community',n=2;
-      const base=slug.slice(0,36);while(resinById(slug))slug=base+'-'+(n++);
-      const body=new URLSearchParams({name:slug,mode:'new',display:e.display});
-      Object.entries(e.vals).forEach(([k,val])=>body.append(k,val));
-      await api('/api/resin-profile/save',{method:'POST',body});
-      const h=commLs('tmCommunityInstalled')||{};h[e.id]=slug;commLs('tmCommunityInstalled',h);
-      commPost('/v1/profiles/'+e.id+'/installed').catch(()=>{});
+      await commInstall(e);
       commClose();msg('Installed "'+e.display+'". Pick it in the list to use it.');
-      loadResinProfiles().then(commViewDraw);
+      loadResinProfiles().then(commRedraw);
     }catch(err){msg(err.message,true);b.disabled=false;b.textContent='Install';}
   }]);
   commBtns(card,rows);
@@ -443,7 +267,7 @@ const commDetail=e=>{
     [[1,'👍 Worked for me'],[-1,'👎 Did not work']].forEach(([val,t])=>{
       const b=smallBtn(t);if(cur===val)b.style.borderColor='var(--accent)';
       b.addEventListener('click',async()=>{
-        try{await commPost('/v1/profiles/'+e.id+'/vote',{v:cur===val?0:val});await commLoad(true);
+        try{await commVote(e,cur===val?0:val);
           const f=(commList||[]).find(x=>x.id===e.id);if(f)commDetail(f);}catch(err){msg(err.message,true);}
       });
       vr.appendChild(b);

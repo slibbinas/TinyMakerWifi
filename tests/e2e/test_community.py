@@ -1,26 +1,19 @@
-"""TinyMaker Community: the list of resins (the tested library and the profiles
-other owners shared), its filters, the two rows in the Settings resin window.
-The resin library and the community server answer with fixed data (marker
-`tinklas`), so the counts below are known exactly."""
+"""TinyMaker Community, the part parts/community.js keeps: sharing a profile,
+installing one (new or over an existing profile), the vote and the details
+window. The list of resins is the Resins page and is tested there. The
+community server answers with fixed data (marker `tinklas`) and remembers
+what it was sent (SENT), so the tests see exactly what left the browser."""
+import json
+
 import pytest
 
-LIB = 'https://slibbinas.github.io/TinyMakerWifi/resin/**'
 COMM = 'https://community.tinymakerwifi.com/**'
 CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type',
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'}
 PNG = bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010806000000'
                     '1f15c4890000000d49444154789c6360f8cfc0000003010100c9fe92ef0000000049454e44ae426082')
-
-# The library: two resins, one of them in two layer heights. "anycubic-ww-clear"
-# is a profile the demo printer already has, so it shows "Installed".
-MANIFEST = {'profiles': [
-    {'name': 'anycubic-ww-clear', 'display': 'Anycubic WW Clear', 'file': 'anycubic-ww-clear.json', 'layerHeight': 0.1,
-     'testedBy': 'TinyMakerWiFi', 'testedOn': '2026-08'},
-    {'name': 'sunlu-tough', 'display': 'Sunlu Toughness', 'file': 'sunlu-tough.json', 'layerHeight': 0.05,
-     'testedBy': 'TinyMakerWiFi', 'testedOn': '2026-10'},
-    {'name': 'sunlu-tough-010', 'display': 'Sunlu Toughness', 'file': 'sunlu-tough-010.json', 'layerHeight': 0.1,
-     'testedBy': 'TinyMakerWiFi', 'testedOn': '2026-11'}]}
-LIB_TIMES = {'anycubic-ww-clear': 9.5, 'sunlu-tough': 12.4, 'sunlu-tough-010': 13.2}
+META = {'ok': True, 'tm': {'TM_test_S16': 'Wait before exposure', 'TM_laukimas': 'Wait before light'},
+        'licenses': ['CC-BY-4.0', 'CC0-1.0'], 'limits': {}}
 
 
 def vals(lh, t):
@@ -35,35 +28,36 @@ def share(n, display, lh, t, nick='', up=0, down=0, verified=False, day=10):
                 verified=verified, created=d, published=d, installs=0, up=up, down=down)
 
 
-# Shared by others: 6 profiles of Sunlu Toughness (beside the library's 2), one
-# verified Elegoo, and 10 more resins with one profile each = 13 resins in all.
-SHARES = ([share(i, 'Sunlu Toughness', 0.05, 11 + i, nick='printnerd' if i % 2 else '', up=i) for i in range(1, 7)]
-          + [share(7, 'Elegoo Standard 2.0', 0.05, 8.5, nick='mk3d', verified=True, day=20)]
-          + [share(10 + i, 'Resin %02d' % i, 0.1, 10, nick='a%d' % i, day=1) for i in range(10)])
-N_RESINS = 13
-N_ALL = len(MANIFEST['profiles']) + len(SHARES)
-
-
-def lib_route(r):
-    name = r.request.url.split('?')[0].split('/')[-1]
-    if name == 'manifest.json':
-        return r.fulfill(json=MANIFEST, headers=CORS)
-    key = name[:-5]
-    if key in LIB_TIMES:
-        lh = next(e['layerHeight'] for e in MANIFEST['profiles'] if e['name'] == key)
-        return r.fulfill(json=dict(vals(lh, LIB_TIMES[key]), name=key, tested_by='TinyMakerWiFi'), headers=CORS)
-    r.continue_()
+SHARES = [share(1, 'Sunlu Toughness', 0.05, 12, nick='printnerd'),
+          share(2, 'Sunlu Toughness', 0.05, 14),
+          share(7, 'Elegoo Standard 2.0', 0.05, 8.5, nick='mk3d', verified=True, day=20)]
+SENT = []      # (path, body) of every POST the browser made
+VOTES = {}     # profile id -> this printer's vote
 
 
 def comm_route(r):
     u = r.request.url.split('?')[0]
+    path = u.split('community.tinymakerwifi.com')[1]
     if r.request.method == 'OPTIONS':
         return r.fulfill(status=204, headers=CORS)
-    if u.endswith('/v1/profiles'):
+    if r.request.method == 'POST':
+        ct = r.request.headers.get('content-type', '')
+        body = json.loads(r.request.post_data or '{}') if 'json' in ct else r.request.post_data_buffer
+        SENT.append((path, body))
+        if path.endswith('/vote'):
+            VOTES[path.split('/')[3]] = body['v']
+    if path == '/v1/meta':
+        return r.fulfill(json=META, headers=CORS)
+    if path == '/v1/profiles':
+        if r.request.method == 'POST':
+            return r.fulfill(json={'ok': True, 'id': 'p9999999999'}, headers=CORS)
         return r.fulfill(json={'ok': True, 'profiles': SHARES}, headers=CORS)
-    if u.endswith('/v1/mine'):
-        return r.fulfill(json={'ok': True, 'shares': [], 'acts': []}, headers=CORS)
-    if '/v1/photo/' in u:
+    if path == '/v1/mine':
+        acts = [{'pid': k, 'kind': 'v', 'v': v} for k, v in VOTES.items() if v]
+        return r.fulfill(json={'ok': True, 'shares': [], 'acts': acts}, headers=CORS)
+    if path.endswith('/vote') or path.endswith('/installed'):
+        return r.fulfill(json={'ok': True}, headers=CORS)
+    if path.startswith('/v1/photo/'):
         return r.fulfill(body=PNG, headers=dict(CORS, **{'Content-Type': 'image/png'}))
     r.fulfill(status=404, json={'ok': False, 'error': 'Not found'}, headers=CORS)
 
@@ -72,205 +66,119 @@ def comm_down(r):
     r.abort()
 
 
-online = [pytest.mark.tinklas(LIB, lib_route), pytest.mark.tinklas(COMM, comm_route)]
+@pytest.fixture(autouse=True)
+def svarus():
+    SENT.clear()
+    VOTES.clear()
 
 
-def opened(p):
-    """Community button, then wait until both lists are in."""
-    p.click('#commViewButton')
-    p.until("!!document.querySelector('#cvR .cvG')&&commState===''&&Object.keys(commLibVals).length===3")
+def loaded(p):
+    p.js("commLoad(true)")
+    p.until("commState===''&&commList&&commList.length===%d" % len(SHARES))
 
 
-def groups(p):
-    return p.js("[...document.querySelectorAll('#cvR .cvG>button .n')].map(e=>e.firstChild.textContent)")
+def modal(p):
+    return p.js("document.querySelector('#commModal .modalCard').innerText")
 
 
-def seg(p):
-    return p.js("[...document.querySelectorAll('#cvS button')].map(b=>b.textContent)")
+def buttons(p):
+    return p.js("[...document.querySelectorAll('#commModal .modalBtns button')].map(b=>b.textContent)")
 
 
-def row_texts(p):
-    return p.js("[...document.querySelectorAll('#cvR .cvIn .cvV .m')].map(e=>e.textContent)")
-
-
-@pytest.mark.tinklas(LIB, lib_route)
 @pytest.mark.tinklas(COMM, comm_route)
-def test_sarasas_ir_skaiciai(namai):
-    """Mygtukas „Community“ atidaro atskirą rodinį: viena eilutė vienai dervai, 10 dervų ir „Show 3 more resins“, skaičiai All ir Verified, dervos su oficialiu profiliu žymė."""
-    p = namai
-    opened(p)
-    assert p.visible('#commView') and not p.visible('#homeView')
-    assert p.js("document.getElementById('commViewButton').classList.contains('active')")
-    assert seg(p) == ['All (%d)' % N_ALL, '✓ Verified (4)']
-    g = groups(p)
-    assert len(g) == 10 and g[0] == 'Sunlu Toughness'            # most profiles first
-    assert len(set(g)) == len(g)
-    head = p.js("document.querySelector('#cvR .cvG>button').textContent")
-    assert '8 profiles' in head and '12.0-17.0 s per layer' in head and '✓ tested by TinyMakerWiFi' in head
-    elegoo = p.js("[...document.querySelectorAll('#cvR .cvG>button')].find(b=>b.textContent.includes('Elegoo')).textContent")
-    assert '✓ verified' in elegoo and 'by\u00a0mk3d' in elegoo          # one profile: author in the folded row
-    p.click("#cvR > button.cvMore")
-    assert len(groups(p)) == N_RESINS
-    assert not p.visible('#cvR > button.cvMore')
-    p.shot('Community sąrašas', ('#commView',))
+def test_busenos_tekstai(namai):
+    """Dalijimosi būsena trumpai: peržiūroje, paskelbtas, patikrintas, nepaskelbtas, paslėptas."""
+    got = namai.js("""[{status:'pending'},{status:'published'},{status:'published',verified:true},
+        {status:'rejected'},{status:'hidden'}].map(commShareLabel)""")
+    assert got == ['In review', 'Shared', 'Shared · verified', 'Not published', 'Hidden']
 
 
-@pytest.mark.tinklas(LIB, lib_route)
 @pytest.mark.tinklas(COMM, comm_route)
-def test_isskleidus_oficialus_pirmi(namai):
-    """Išskleista derva rodo 4 profilius, oficialius ir patvirtintus pirmus, autorių prie kiekvieno („by TinyMakerWiFi“, „by anonymous“), toliau „Show 4 more“."""
+def test_detales_langas(namai):
+    """Detalių langas: patikrintas profilis be įspėjimo, nepatikrintas su įspėjimu; balso nėra, kol neįdiegta."""
     p = namai
-    opened(p)
-    p.click('#cvR .cvG:first-child > button')
-    rows = row_texts(p)
-    assert len(rows) == 4
-    assert all('by\u00a0TinyMakerWiFi' in r for r in rows[:2]), rows
-    assert rows[0].startswith('0.05 mm · 12.4 s') or rows[0].startswith('0.10 mm · 13.2 s'), rows
-    assert 'by\u00a0anonymous' in rows[2] and '17.0 s' in rows[2], rows   # then most votes: 6, 5, ...
-    assert 'by\u00a0printnerd' in rows[3] and '16.0 s' in rows[3], rows
-    assert p.js("document.querySelector('#cvR .cvIn .cvMore').textContent") == 'Show 4 more for Sunlu Toughness'
-    p.click('#cvR .cvIn .cvMore')
-    rows = row_texts(p)
-    assert len(rows) == 8
-    # Official rows install from the library, shared ones open their own window.
-    # Official profiles have no photo tile, shared ones have their photo.
-    tiles = p.js("[...document.querySelectorAll('#cvR .cvIn .cvV')].map(r=>r.querySelectorAll('img,.ph').length)")
-    assert tiles[:2] == [0, 0] and set(tiles[2:]) == {1}, tiles
-    btns = p.js("[...document.querySelectorAll('#cvR .cvIn .cvV button')].map(b=>b.textContent)")
-    assert btns[:2] == ['Install', 'Install'] and set(btns[2:]) == {'View'}
-    p.click('#cvR .cvIn .cvV:nth-child(3) button')
-    p.page.wait_for_selector('#commModal:not(.hidden)', timeout=5000)
-    assert 'Sunlu Toughness' in p.text('commModal')
-    p.shot('Išskleista derva', ('#commView',))
-
-
-@pytest.mark.tinklas(LIB, lib_route)
-@pytest.mark.tinklas(COMM, comm_route)
-def test_filtrai(namai):
-    """Paieška, „✓ Verified“, sluoksnio storis ir rikiavimas „A to Z“ / „Newest first“ keičia sąrašą; nieko neradus - „Nothing matches“."""
-    p = namai
-    opened(p)
-    p.type_into('#cvQ', 'sunlu')
-    assert groups(p) == ['Sunlu Toughness']
-    assert seg(p) == ['All (8)', '✓ Verified (2)']
-    p.type_into('#cvQ', 'zzz')
-    assert 'Nothing matches' in p.text('cvR')
-    p.page.fill('#cvQ', '')
-    p.page.dispatch_event('#cvQ', 'input')
-    p.click("#cvS button[data-v='ok']")
-    assert groups(p) == ['Sunlu Toughness', 'Anycubic WW Clear', 'Elegoo Standard 2.0']
-    p.click("#cvS button[data-v='all']")
-    p.page.select_option('#cvL', '0.1')
-    assert 'Elegoo Standard 2.0' not in groups(p)
-    assert 'Resin 00' in groups(p)
-    p.page.select_option('#cvL', '')
-    p.page.select_option('#cvO', 'az')
-    g = groups(p)
-    assert g == sorted(g, key=str.lower)
-    p.page.select_option('#cvO', 'new')
-    assert groups(p)[0] == 'Elegoo Standard 2.0'
-
-
-@pytest.mark.tinklas(LIB, lib_route)
-@pytest.mark.tinklas(COMM, comm_route)
-def test_paieska_rasant_viduryje(namai):
-    """Paieškos laukas rašant nepersikuria: įrašius „nlu“, Home ir „su“ lauke „sunlu“, laukas tas pats elementas, randama Sunlu."""
-    p = namai
-    opened(p)
-    q = p.page.query_selector('#cvQ')
-    p.type_into('#cvQ', 'nlu')
-    p.key('Home')
-    p.page.keyboard.type('su')
-    p.wait(300)
-    assert p.page.input_value('#cvQ') == 'sunlu'
-    assert p.page.evaluate("e=>e===document.getElementById('cvQ')&&document.activeElement===e", q)
-    assert groups(p) == ['Sunlu Toughness']
-
-
-@pytest.mark.tinklas(LIB, lib_route)
-@pytest.mark.tinklas(COMM, comm_route)
-def test_perjungus_lieka_vienas_rodinys(namai):
-    """Iš Community į Settings ir atgal: matomas tik vienas rodinys, aktyvus tik jo mygtukas."""
-    p = namai
-    opened(p)
-    for btn, view in (('#configViewButton', 'configView'), ('#commViewButton', 'commView'),
-                      ('#statsViewButton', 'statsView'), ('#homeViewButton', 'homeView')):
-        p.click(btn)
-        p.wait(300)
-        shown = p.js("['homeView','configView','statsView','commView','connectView','labView']"
-                     ".filter(i=>!document.getElementById(i).classList.contains('hidden'))")
-        assert shown == [view], (btn, shown)
-        active = p.js("[...document.querySelectorAll('.toolbar button.active')].map(b=>b.id)")
-        assert active == [btn[1:]], (btn, active)
-
-
-@pytest.mark.tinklas(LIB, lib_route)
-@pytest.mark.tinklas(COMM, comm_route)
-def test_dervos_lange_dvi_eilutes(namai):
-    """Settings → Print → Resin: „✓ Tested by TinyMakerWiFi“ išsiskleidžia vietoje, „From other owners“ atidaro Community rodinį."""
-    p = namai
-    p.click('#configViewButton')
-    p.wait(400)
-    p.click("#cfgNav a[data-pane='print']")
-    p.wait(400)
-    p.click('#cfgResinButton')
-    p.until("document.querySelectorAll('#resinModalList .cvLink').length===2&&!/checking/.test(document.getElementById('resinModalList').textContent)")
-    links = p.js("[...document.querySelectorAll('#resinModalList .cvLink')].map(b=>b.textContent)")
-    assert links[0].startswith('✓ Tested by TinyMakerWiFi2 you do not have yet'), links
-    assert links[1].startswith('From other owners%d profiles' % len(SHARES)), links
-    before = p.js("document.querySelectorAll('#resinModalList .rbRow').length")
-    p.click('#resinModalList .cvLink >> nth=0')
-    p.wait(300)
-    assert p.js("document.querySelectorAll('#resinModalList .rbRow').length") == before + 2
-    p.shot('Dervos langas', ('#resinModal .modalCard',))
-    p.click('#resinModalList .cvLink >> nth=1')
-    p.wait(500)
-    assert not p.visible('#resinModal')
-    assert p.visible('#commView')
-
-
-@pytest.mark.tinklas(LIB, lib_route)
-@pytest.mark.tinklas(COMM, comm_down)
-def test_serveris_nepasiekiamas(namai):
-    """Community serveris neatsako: rodomas pranešimas, o oficiali biblioteka vis tiek sąraše."""
-    p = namai
-    p.click('#commViewButton')
-    p.until("commState==='fail'&&Object.keys(commLibVals).length===3")
-    assert 'Could not reach TinyMaker Community' in p.text('commView')
-    assert groups(p) == ['Sunlu Toughness', 'Anycubic WW Clear']
-    assert seg(p) == ['All (3)', '✓ Verified (3)']
+    loaded(p)
+    p.js("commDetail(commList.find(e=>e.id==='p0000000007'))")
+    t = modal(p)
+    assert 'Elegoo Standard 2.0' in t and 'verified by TinyMakerWiFi' in t and 'by mk3d' in t
+    assert 'not tested by TinyMakerWiFi' not in t
+    assert p.js("document.querySelectorAll('#commModal img').length") == 1
+    p.js("commDetail(commList.find(e=>e.id==='p0000000002'))")
+    t = modal(p)
+    assert 'not tested by TinyMakerWiFi' in t and 'Printed with it?' not in t
+    assert buttons(p) == ['Close', 'Install']
+    p.page.keyboard.press('Escape')
+    assert not p.visible('#commModal')
 
 
 @pytest.mark.stendas('installs a profile on the printer')
-@pytest.mark.tinklas(LIB, lib_route)
 @pytest.mark.tinklas(COMM, comm_route)
-def test_oficialus_idiegiamas(namai):
-    """Oficialus profilis įdiegiamas iš sąrašo per bibliotekos kelią; jau esantis rodomas „Installed“."""
+def test_idiegimas(namai):
+    """commInstall: naujas profilis gauna laisvą vardą, su replace įrašoma ant esamo; commInstalledFrom randa šaltinį."""
     p = namai
-    opened(p)
-    p.type_into('#cvQ', 'anycubic')
-    p.click('#cvR .cvG > button')
-    assert p.js("document.querySelector('#cvR .cvIn .cvV button').textContent") == 'Installed'
-    p.page.fill('#cvQ', '')
-    p.type_into('#cvQ', 'sunlu')
-    p.click('#cvR .cvG > button')
-    p.click('#cvR .cvIn .cvV button')
-    p.until("document.querySelector('#cvR .cvIn .cvV button').textContent==='Installed'")
-    # The demo printer keeps what /api/resin-profile/save got: the profile is in its list now.
-    assert p.js("resinRows.some(r=>r.name==='sunlu-tough')")
+    loaded(p)
+    a = p.page.evaluate("async()=>{const n=resinRows.length;const s=await commInstall(commList[0]);await loadResinProfiles();"
+                        "return {s,grew:resinRows.length-n,from:commInstalledFrom(s)&&commInstalledFrom(s).id}}")
+    assert a['s'] == 'sunlu-toughness' and a['grew'] == 1 and a['from'] == 'p0000000001'
+    b = p.page.evaluate("async()=>{const s=await commInstall(commList[1]);await loadResinProfiles();return s}")
+    assert b == 'sunlu-toughness-2', 'a second install of the same resin must not overwrite the first'
+    c = p.page.evaluate("async()=>{const n=resinRows.length;const s=await commInstall(commList[1],{replace:'sunlu-toughness'});"
+                        "await loadResinProfiles();const r=resinById(s);"
+                        "return {s,grew:resinRows.length-n,t:r.regularExposure,from:commInstalledFrom(s).id}}")
+    assert c == {'s': 'sunlu-toughness', 'grew': 0, 't': 14, 'from': 'p0000000002'}
+    assert [x[0] for x in SENT if x[0].endswith('/installed')] == [
+        '/v1/profiles/p0000000001/installed', '/v1/profiles/p0000000002/installed', '/v1/profiles/p0000000002/installed']
+    assert p.js("commInstalledFrom('no-such-profile')") is None
 
 
-@pytest.mark.tinklas(LIB, lib_route)
 @pytest.mark.tinklas(COMM, comm_route)
-def test_telefone(namai_tel):
-    """Telefono plotyje: Community mygtukas pasiekiamas, eilutės neišlenda už ekrano, „by vardas“ nelūžta į dvi eilutes."""
-    p = namai_tel
-    opened(p)
-    p.click('#cvR .cvG:first-child > button')
-    p.click('#cvR .cvIn .cvMore')
-    over = p.js("document.documentElement.scrollWidth-innerWidth")
-    assert over <= 0, 'the page scrolls sideways by %d px' % over
-    wide = p.js("[...document.querySelectorAll('#commView *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).map(e=>e.tagName+'.'+e.className).slice(0,5)")
-    assert not wide, wide
-    assert all('by\u00a0' in r for r in row_texts(p))
-    p.shot('Telefone', ('#commView',))
+def test_balsas(namai):
+    """Įdiegus balsuojama vienu balsu: 👍 nusiunčia 1, antras paspaudimas balsą atšaukia (0)."""
+    p = namai
+    p.js("localStorage.setItem('tmCommunityInstalled',JSON.stringify({p0000000001:'sunlu-toughness'}))")
+    loaded(p)
+    p.js("commDetail(commList[0])")
+    assert 'Printed with it?' in modal(p) and buttons(p)[-1] == 'Install again'
+    p.click("#commModal button:has-text('Worked for me')")
+    p.until("commVoteOf('p0000000001')===1")
+    assert p.js("[...document.querySelectorAll('#commModal button')].find(b=>/Worked/.test(b.textContent)).style.borderColor") == 'var(--accent)'
+    p.click("#commModal button:has-text('Worked for me')")
+    p.until("commVoteOf('p0000000001')===0")
+    assert [b['v'] for x, b in SENT if x.endswith('/vote')] == [1, 0]
+    p.page.evaluate("()=>commVote(commList[1],-1)")
+    assert p.js("commVoteOf('p0000000002')") == -1
+
+
+@pytest.mark.tinklas(COMM, comm_route)
+def test_dalijimasis(namai, tmp_path):
+    """Dalijimosi langas: be varnelės ir be nuotraukos nesiunčia; su jomis išsiunčia profilį, nuotrauką ir testo modelį."""
+    p = namai
+    photo = tmp_path / 'test.png'
+    photo.write_bytes(PNG)
+    p.js("commShareForm(resinRows.find(r=>!r.builtin))")
+    p.until("!!document.querySelector('#commModal input[type=checkbox]')")
+    p.click("#commModal button:has-text('Share')")
+    assert 'Tick the box above first.' in modal(p)
+    p.click('#commModal input[type=checkbox]')
+    p.click("#commModal button:has-text('Share')")
+    assert 'Add a photo of the printed test model.' in modal(p)
+    p.page.set_input_files("#commModal input[accept^='image']", str(photo))
+    p.page.select_option('#commModal select >> nth=1', 'TM_laukimas')
+    p.click("#commModal button:has-text('Share')")
+    p.until("document.getElementById('commModal').classList.contains('hidden')")
+    sent = [b for x, b in SENT if x == '/v1/profiles']
+    assert len(sent) == 1
+    body = sent[0]
+    name = p.js("resinRows.find(r=>!r.builtin).name").encode()
+    for part in (b'name="local_name"\r\n\r\n' + name, b'name="model_kind"\r\n\r\ntm',
+                 b'name="model_ref"\r\n\r\nTM_laukimas', b'name="agree"\r\n\r\n1', b'name="photo"; filename="photo.jpg"'):
+        assert part in body, part
+
+
+@pytest.mark.tinklas(COMM, comm_down)
+def test_serveris_nepasiekiamas(namai):
+    """Serveris nepasiekiamas: dalijimosi langas tai pasako ir siūlo tik uždaryti."""
+    p = namai
+    p.js("commShareForm(resinRows.find(r=>!r.builtin))")
+    p.until("/Could not reach/.test(document.querySelector('#commModal .modalCard').innerText)")
+    assert buttons(p) == ['Close']
