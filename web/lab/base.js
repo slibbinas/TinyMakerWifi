@@ -13,5 +13,8 @@ const day=iso=>new Date(iso+'T12:00:00').toLocaleDateString();
 
 const link=(u,t)=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
 let B=null;                       // the dashboard's bridge (web/parts/lab.js)
+/* A dashboard with the "Resin labs" page: it lists the tests (runs), draws the line above every
+   page and says which resin is tested now. Older ones do not have these parts of the bridge. */
+const labs=()=>!!B.openLabs;
 let root=null;                    // our shadow root
 const $=s=>root.querySelector(s);
