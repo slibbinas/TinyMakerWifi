@@ -14,17 +14,17 @@ const labLoad=async()=>{
   let ver=labCard;
   if(!labCardKnown)try{ver=localStorage.getItem('tmLabRan')||ver;}catch(e){}
   const m=/^\d+\.\d+\.\d+$/.test(ver)?await labImport('/lib/lab-'+ver+'.js'):null;
-  if(!m){say(labCardKnown&&!labCard?'Resin lab is not on the printer. Open Resins and press Test it to install it.':
+  if(!m){say(labCardKnown&&!labCard?'Resin labs is not on the printer. Install it in Resins, Resin labs.':
     'Resin lab could not be read from the printer. If it is printing, open this again when the print ends: nothing is lost.');return null;}
   try{localStorage.setItem('tmLabRan',ver);}catch(e){}
   say('');
   return m.mount($('labHost'),{GHP,api,status:()=>statusData,files:()=>filesItems,loadFiles,refreshStatus,
     loadConfig,loadResinProfiles,openView,openLab:()=>openView('lab'),
-    openResins:resinsGoRun,resin:()=>({name:resinSel,display:resinTitle(resinSel)}),resinsChanged:()=>resinsDraw(),dryRunOff:()=>dryRunSet(false),scrollTop:()=>window.scrollTo(0,0),
+    strip:true,openLabs:()=>resinsGo('labs'),openResins:()=>resinsGo('labs'),saved:resinsSaved,resin:()=>({name:resinSel,display:resinTitle(resinSel)}),resinsChanged:()=>resinsDraw(),dryRunOff:()=>dryRunSet(false),scrollTop:()=>window.scrollTo(0,0),
     slicerOpen,slicerLoadMod:async()=>{await slicerLoadMod();return !!slicerMod;}});
 };
 let labWant=null;
-/* Open the wizard: {id:'<a test>'}, {profile:'<name on the printer>'}, {slug:'<resin/queue.json>'}
+/* Open the wizard: {id:'<a test>',step:'<one of its tests>'}, {profile:'<name on the printer>'}, {slug:'<resin/queue.json>'}
    or {fresh:true,name}. A resin whose test has begun opens where it stopped. */
 const labGo=want=>{labWant=want||null;closeResinModal();openView('lab');};
 /* The tests begun in this browser, written by the wizard: {id,name,from,slug,done,total,on};
@@ -41,8 +41,6 @@ const labEnsure=async()=>{
 const labOpen=async()=>{
   await labEnsure();
   let want=labWant;labWant=null;
-  if(want&&want.id&&labUi&&!labUi.runs){         // a module older than the Resins page: it opens by resin
-    const r=labRuns().find(x=>x.id===want.id);want=r&&r.from?{profile:r.from}:r&&r.slug?{slug:r.slug}:null;}
   if(labUi)labUi.show(want);
 };
 /* A begun test, or a test print under way (the printer uses the wizard's profile), on a page

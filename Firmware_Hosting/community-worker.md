@@ -32,13 +32,14 @@ no printer IP, serial or hardware hash is sent. Photos go through a canvas in th
 browser (max 1200 px, JPEG, no EXIF); the Worker strips JPEG APP1-APP15/COM and
 PNG text/EXIF/time chunks again before storing.
 
-## Review: two levels
+## Review
 
-1. **Publish / Reject** - every share. Look at the photo, the test model and the
-   resin name; no printing. Nothing is public until published. Reject reasons are
-   shown to the sender.
-2. **Verified** - optional, after printing it yourself. Adds "✓ verified by
-   TinyMakerWiFi". Moving a profile into the official library stays a manual step.
+Every share waits for **Publish / Reject** - a look at the photos and the numbers, no
+printing. Publish only says that it is not junk: how good a profile is, other owners show
+with 👍. Nothing is public until published. Reject reasons are shown to the sender in the
+dashboard. The page sets the shared numbers beside ours (gh-pages/resin) and the most
+liked ones of other owners, of the same name and layer height; a number more than 20 %
+away from all of them is orange, and a resin nobody has yet says "New resin".
 
 Admin page: `https://community.tinymakerwifi.com/admin` asks for `ADMIN_KEY` once
 (kept in that browser). The mail links to `/admin#<id>`, never with the key.
@@ -49,16 +50,17 @@ A wrong or missing key answers **404**.
 | Route | Who | What |
 |---|---|---|
 | `GET /v1/meta` | all | official test models (TM_*), licenses, reject reasons, limits |
-| `GET /v1/profiles` | all | published profiles, verified first |
+| `GET /v1/profiles` | all | published profiles, most liked first, and `library`: likes of the TinyMakerWiFi profiles by name |
 | `GET /v1/profiles/:id` | all | one published profile |
-| `POST /v1/profiles` | printer key | multipart share: `key`, `agree=1`, `display`, `local_name`, `values` (JSON), `model_kind` none/tm/community/own, `model_ref`, `model` (STL ≤ 20 MB), `model_title`, `model_checks`, `model_license`, `photo` ×1-3 (≤ 1 MB), `nick`, `notes` |
+| `POST /v1/profiles` | printer key | multipart share: `key`, `agree=1`, `display`, `local_name`, `values` (JSON), `model_kind` none/tm/community/own, `model_ref`, `model` (STL ≤ 20 MB), `model_title`, `model_checks`, `model_license`, `photo` ×1-3 (≤ 1 MB), `nick`, `notes`, `lab` (optional, see below) |
 | `POST /v1/mine` | printer key | this printer's shares (status, reason) and its installs/votes |
 | `POST /v1/profiles/:id/withdraw` | owner | hide own share |
 | `POST /v1/profiles/:id/installed` | printer key | count one install per printer |
-| `POST /v1/profiles/:id/vote` | printer key | `v` 1 / -1 / 0, one per printer |
+| `POST /v1/profiles/:id/vote` | printer key | `v` 1 / 0, one like per printer |
+| `POST /v1/library/:name/vote` | printer key | the same for a TinyMakerWiFi profile |
 | `GET /v1/photo/:id/:n`, `GET /v1/model/:id` | all if published (or the model is used by a published profile), else admin |
 | `GET /v1/admin/list?status=pending\|all` | admin | review queue |
-| `POST /v1/admin/:id/publish\|reject\|verify\|hide\|delete` | admin | `reject {reason}`, `verify {on}` |
+| `POST /v1/admin/:id/publish\|reject\|hide\|delete` | admin | `reject {reason}` |
 
 Values are checked against the same limits as the firmware's
 `/api/resin-profile/save` (`src/lib.mjs` `FIELDS`); out of range is refused, not clamped.
@@ -66,6 +68,28 @@ Limits: 5 shares per printer key a day, 60 shares a day in total, and 8 GB of ph
 models together (counter `stored` in table `daily`; R2 is free up to 10 GB, so R2 never
 bills). When full, new shares get 507 "Community storage is full"; deleting or rejecting
 a share gives its bytes back.
+
+## Resin lab summary (`lab`)
+
+Live since 2026-12-22 (migration 0001 run). Worker version `bab4ee2d` (2026-12-22) also takes the test model `TM_laukimas`.
+
+Sent by the Lab wizard's "Share with the community" (web/lab/). Optional; a share without it
+shows "Not from Resin lab". JSON, at most 8 KB, public (in `/v1/profiles` and the admin page):
+
+```json
+{"v":"0.1.16","good":["Thin parts and windows are fine"],"limits":[],
+ "tests":[{"key":"strip","name":"Strips","done":true,"result":"strip no. 4, cubes start at 7.7 s"},
+          {"key":"det","name":"Detail plate","done":false}],
+ "notes":[{"key":"base","text":"..."}]}
+```
+
+- `v` Lab version `x.y.z`; `good` / `limits` the verdict, ≤ 8 lines of 160.
+- `tests` 1-20, only the tests chosen for this resin. `key` /^[a-z]{2,12}$/, any key is taken
+  (new Lab tests need no server change), no repeats; `name` ≤ 40; `result` ≤ 160, plain text,
+  kept only when `done`.
+- `notes` per print, ≤ 10 of 300, only when the owner ticked it; else `null`.
+- The server adds `finishedEarly` (some test not done). Anything else (id, slug, from,
+  decision) is dropped. Readers escape every string.
 
 ## Deploy (first time)
 
@@ -80,8 +104,8 @@ npx wrangler secret put ADMIN_KEY
 npx wrangler deploy                                # also creates the custom domain
 ```
 
-Later: `npx wrangler deploy`. Schema changes: a new `ALTER` file run with
-`d1 execute --remote`.
+Later: `npx wrangler deploy`. Schema changes: a new `ALTER` file in `migrations/` run with
+`d1 execute --remote`, before the deploy that uses it (`0001-lab.sql`: column `lab`).
 
 ## Local test
 

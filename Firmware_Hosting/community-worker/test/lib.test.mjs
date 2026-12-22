@@ -1,7 +1,7 @@
 // node --test test/lib.test.mjs   (Windows: name the file, not the folder)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanValues, cleanText, cleanNotes, stripJpeg, stripPng, isStl, keyOk, newId } from '../src/lib.mjs';
+import { cleanValues, cleanText, cleanNotes, cleanLab, stripJpeg, stripPng, isStl, keyOk, newId } from '../src/lib.mjs';
 
 const GOOD = {
   layer_height: 0.05, base_exposure: 25, regular_exposure: 2.5, base_layers: 3, transition_layers: 2,
@@ -72,4 +72,34 @@ test('keys and ids', () => {
   assert.equal(keyOk('0123456789abcdef0123456789abcdef'), true);
   assert.equal(keyOk('0123456789ABCDEF0123456789abcdef'), false);
   assert.match(newId('p'), /^p[a-z0-9]{10}$/);
+});
+
+const LAB = { v: '0.1.16', good: ['Thin parts and windows are fine'], limits: [],
+  tests: [{ key: 'strip', name: 'Strips', done: true, result: 'strip no. 4, cubes start at 7.7 s' },
+    { key: 'det', name: 'Detail plate', done: false, result: 'ignored' }], notes: null, id: 'x', decision: 'publish' };
+test('lab: absent is null, a summary keeps only the public fields', () => {
+  assert.deepEqual(cleanLab(''), { lab: null });
+  assert.deepEqual(cleanLab(null), { lab: null });
+  const r = cleanLab(JSON.stringify(LAB)).lab;
+  assert.deepEqual(Object.keys(r).sort(), ['finishedEarly', 'good', 'limits', 'notes', 'tests', 'v']);
+  assert.equal(r.finishedEarly, true);
+  assert.equal('result' in r.tests[1], false);
+  assert.equal(r.tests[0].result, 'strip no. 4, cubes start at 7.7 s');
+});
+test('lab: unknown test keys pass, bad ones and repeats do not', () => {
+  const t = k => cleanLab(JSON.stringify({ ...LAB, tests: [{ key: k, name: 'X', done: true, result: 'ok' }] }));
+  assert.equal(t('newtest').error, undefined);
+  assert.match(t('Bad Key').error, /key/);
+  assert.match(cleanLab(JSON.stringify({ ...LAB, tests: [LAB.tests[0], LAB.tests[0]] })).error, /key/);
+});
+test('lab: refused when not JSON, too large, or without tests', () => {
+  assert.match(cleanLab('{').error, /Bad/);
+  assert.match(cleanLab(JSON.stringify({ ...LAB, good: ['x'.repeat(9000)] })).error, /large/);
+  assert.match(cleanLab(JSON.stringify({ ...LAB, tests: [] })).error, /tests/);
+  assert.match(cleanLab(JSON.stringify({ ...LAB, v: '<b>' })).error, /version/);
+});
+test('lab: notes only with a key and text, cut to 300', () => {
+  const r = cleanLab(JSON.stringify({ ...LAB, notes: [{ key: 'base', text: 'y'.repeat(400) }, { key: 'time', text: '' }] })).lab;
+  assert.equal(r.notes.length, 1);
+  assert.equal(r.notes[0].text.length, 300);
 });
