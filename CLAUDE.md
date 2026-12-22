@@ -183,6 +183,7 @@ to, kas jau surašyta — ten pilnas kontekstas):
 | LAN API / HTTP endpoint'ais (`Network.ino`) | [docs/api.md](docs/api.md) |
 | PR — kur merge'inti, contribution taisyklės | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Cloudflare worker'iais / hosting'u / `/plan` `/team` `/tests` panel'ais | [Firmware_Hosting/](Firmware_Hosting/) + [feedback-worker.md](Firmware_Hosting/feedback-worker.md) |
+| Bendruomenės dervų profiliais (TinyMaker Community, `web/parts/community.js`) | [community-worker.md](Firmware_Hosting/community-worker.md) |
 | Versijų kopėčiomis / kas kur išleista | [ROADMAP.md](ROADMAP.md) |
 | Release istorija | [CHANGELOG.md](CHANGELOG.md) |
 | Pulto automatiniais testais (slicerio langas, stendas, CI `e2e`) | [tests/e2e/README.md](tests/e2e/README.md) |

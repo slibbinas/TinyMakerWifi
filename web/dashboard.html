@@ -2285,6 +2285,7 @@ const renderResinModal=()=>{
       $('cfgResinButton').scrollIntoView({block:'center'});
     });
     row.appendChild(edit);
+    commRowExtras(p,row,sub);   // ⤴ share + its review badge (parts/community.js)
 
     // A built-in cannot be deleted - the bin resets it to its factory values,
     // which is the only "remove" that makes sense for something in flash.
@@ -2372,6 +2373,7 @@ const renderResinModal=()=>{
         wrap.appendChild(row);
       });
     }
+    commSection(wrap);
   }
   renderResinQueue(wrap,runs);
 };
@@ -7879,6 +7881,7 @@ refreshSlicerCard();
    bh.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();home();}});
  }}
 /*#include parts/lab.js*/
+/*#include parts/community.js*/
 try{setLabCard(localStorage.getItem('tmLabVer'));}catch(e){}
 openView({'#settings':'config','#connect':'connect','#lab':'lab'}[location.hash]||'home');refreshStatus().catch(()=>{}).then(restoreDashPreview);loadConfig();loadResinProfiles();checkPublishedVersion();setInterval(tickLocalStatus,1000);setInterval(()=>{refreshStatus();retryPendingPrintCommand();},2000);
 // 1-35: the pre-reload page left a note that the firmware changed under us.

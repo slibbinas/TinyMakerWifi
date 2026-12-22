@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>TinyMaker Community - review</title>
+<style>
+:root{--bg:#141416;--card:#1f1f23;--tile:#2a2a2e;--line:#3a3a40;--text:#ececef;--muted:#9a9aa3;--accent:#e8720c;--ok:#3fb950;--bad:#f0605a;--btnsec:#3c3c42}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:18px 14px 60px}
+h1{color:var(--accent);font-size:22px;margin:0 0 4px}.muted{color:var(--muted)}.sm{font-size:13px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 16px}
+button{font:inherit;border:0;border-radius:8px;padding:9px 14px;min-height:40px;cursor:pointer;background:var(--accent);color:#fff}
+button.sec{background:var(--btnsec);color:var(--text)}button.bad{background:var(--bad)}button:disabled{opacity:.5;cursor:default}
+input,select{font:inherit;background:var(--tile);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 14px}
+.card.hl{border-color:var(--accent)}
+.head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.name{font-size:18px;font-weight:600}
+.badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;background:var(--tile);color:var(--muted)}
+.badge.pending{background:#4a3410;color:#ffb35c}.badge.published{background:#173d22;color:#7ee09a}.badge.rejected,.badge.hidden{background:#4a1c1c;color:#ff9a95}
+.photos{display:flex;gap:8px;overflow-x:auto;margin:12px 0}.photos img{height:260px;max-width:100%;border-radius:8px;background:var(--tile);object-fit:contain;cursor:zoom-in}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 14px;font-size:13px;font-variant-numeric:tabular-nums}
+.grid span{color:var(--muted)}
+.notes{white-space:pre-wrap;background:var(--tile);border-radius:8px;padding:8px 10px;margin:10px 0;font-size:14px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.err{color:var(--bad)}a{color:var(--accent)}
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:9}#zoom img{max-width:96vw;max-height:96vh}
+</style></head><body><div class="wrap">
+<h1>TinyMaker Community</h1>
+<div class="muted sm">Level 1: look at the photo, the test model and the resin, then Publish or Reject. Level 2 (optional): print it yourself and mark it verified.</div>
+<div id="login" class="bar" hidden><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button id="go">Open</button></div>
+<div id="main" hidden>
+  <div class="bar"><button id="tPending" class="sec">Waiting</button><button id="tAll" class="sec">All</button>
+    <span id="count" class="muted sm"></span><span style="flex:1"></span><button id="out" class="sec">Forget key</button></div>
+  <div id="list"></div>
+</div>
+<div id="msg" class="err"></div>
+</div><div id="zoom"><img alt=""></div>
+<script>
+const $=id=>document.getElementById(id);
+let key=localStorage.getItem('tmcAdmin')||'',view='pending',reasons=[],blobs=[];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const api=async(path,opt)=>{opt=opt||{};const r=await fetch(path,{...opt,headers:{Authorization:'Bearer '+key,...(opt.body?{'Content-Type':'application/json'}:{})}});
+  if(r.status===404&&path.startsWith('/v1/admin/list')){throw new Error('key')}
+  if(!r.ok)throw new Error('HTTP '+r.status);return r};
+const when=t=>t?new Date(t).toISOString().slice(0,16).replace('T',' '):'';
+const blobUrl=async path=>{const r=await api(path);const u=URL.createObjectURL(await r.blob());blobs.push(u);return u};
+async function load(){
+  $('msg').textContent='';blobs.forEach(u=>URL.revokeObjectURL(u));blobs=[];
+  $('tPending').className=view==='pending'?'':'sec';$('tAll').className=view==='all'?'':'sec';
+  let d;try{d=await(await api('/v1/admin/list?status='+view)).json()}
+  catch(e){if(e.message==='key'){localStorage.removeItem('tmcAdmin');key='';showLogin('Wrong key.');}else $('msg').textContent=e.message;return}
+  $('login').hidden=true;$('main').hidden=false;reasons=d.reasons||[];
+  $('count').textContent=d.profiles.length+(view==='pending'?' waiting':' shown');
+  const L=$('list');L.innerHTML=d.profiles.length?'':'<div class="muted">Nothing waiting.</div>';
+  for(const p of d.profiles)L.appendChild(card(p));
+  const h=location.hash.slice(1);if(h){const c=document.getElementById('c-'+h);if(c){c.classList.add('hl');c.scrollIntoView({block:'start'})}}
+}
+function card(p){
+  const c=document.createElement('div');c.className='card';c.id='c-'+p.id;
+  const m=p.model;
+  const model=!m?'none':m.kind==='tm'?esc(m.title)+' <span class="muted">(official '+esc(m.ref)+')</span>'
+    :esc(m.title)+' - '+esc(m.checks)+' <span class="muted">('+esc(m.license)+(m.kind==='community'?', from '+esc(m.ref):'')+')</span>';
+  c.innerHTML=`<div class="head"><span class="name">${esc(p.display)}</span><span><span class="badge ${esc(p.status)}">${esc(p.status)}</span>${p.verified?' <span class="badge published">verified</span>':''}</span></div>
+   <div class="muted sm">${esc(p.nick||'no nickname')} · sent ${when(p.created)} · ${esc(p.id)}${p.status==='published'?' · '+p.installs+' installs · '+p.up+' worked / '+p.down+' did not':''}</div>
+   ${p.reason?'<div class="sm err">Reason: '+esc(p.reason)+'</div>':''}
+   <div class="photos"></div>
+   <div class="sm"><b>Test model:</b> ${model} <span class="dl"></span></div>
+   ${p.notes?'<div class="notes">'+esc(p.notes)+'</div>':''}
+   <div class="grid">${Object.entries(p.vals).map(([k,v])=>'<div><span>'+esc(k)+'</span> '+esc(v)+'</div>').join('')}</div>
+   <div class="acts"></div>`;
+  for(let i=0;i<p.photos;i++){const img=document.createElement('img');img.alt='Photo '+(i+1);c.querySelector('.photos').appendChild(img);
+    blobUrl('/v1/photo/'+p.id+'/'+i).then(u=>{img.src=u}).catch(()=>{img.alt='Photo missing'});
+    img.addEventListener('click',()=>{$('zoom').firstChild.src=img.src;$('zoom').style.display='flex'})}
+  if(m&&m.kind!=='tm'){const a=document.createElement('a');a.href='#';a.textContent='download STL';
+    a.addEventListener('click',async e=>{e.preventDefault();const u=await blobUrl('/v1/model/'+(m.kind==='own'?p.id:m.ref));
+      const t=document.createElement('a');t.href=u;t.download=p.id+'.stl';t.click()});c.querySelector('.dl').appendChild(a)}
+  const A=c.querySelector('.acts');
+  const btn=(t,cls,fn)=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;
+    b.addEventListener('click',async()=>{b.disabled=true;try{await fn();await load()}catch(e){$('msg').textContent=e.message;b.disabled=false}});A.appendChild(b);return b};
+  const post=(what,body)=>api('/v1/admin/'+p.id+'/'+what,{method:'POST',body:JSON.stringify(body||{})});
+  if(p.status!=='published')btn('Publish','',()=>post('publish'));
+  if(p.status==='pending'){
+    const sel=document.createElement('select');sel.innerHTML=reasons.map(r=>'<option>'+esc(r)+'</option>').join('')+'<option value="">Other...</option>';A.appendChild(sel);
+    btn('Reject','bad',()=>{let r=sel.value;if(!r)r=prompt('Reason the sender will read:')||'';if(!r)throw new Error('No reason given');return post('reject',{reason:r})});
+  }
+  if(p.status==='published'){
+    btn(p.verified?'Remove verified':'✓ Mark as verified (I printed it)','sec',()=>post('verify',{on:!p.verified}));
+    btn('Hide','sec',()=>post('hide'));
+  }
+  btn('Delete','sec',()=>{if(!confirm('Delete "'+p.display+'" with its photos?'))throw new Error('Cancelled');return post('delete')});
+  return c;
+}
+function showLogin(t){$('main').hidden=true;$('login').hidden=false;$('msg').textContent=t||'';$('key').focus()}
+$('go').addEventListener('click',()=>{key=$('key').value.trim();if(!key)return;localStorage.setItem('tmcAdmin',key);load()});
+$('key').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
+$('tPending').addEventListener('click',()=>{view='pending';load()});
+$('tAll').addEventListener('click',()=>{view='all';load()});
+$('out').addEventListener('click',()=>{localStorage.removeItem('tmcAdmin');key='';showLogin()});
+$('zoom').addEventListener('click',()=>{$('zoom').style.display='none'});
+if(key)load();else showLogin();
+</script></body></html>
