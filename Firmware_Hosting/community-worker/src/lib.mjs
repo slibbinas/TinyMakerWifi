@@ -108,6 +108,7 @@ export const LICENSES = ['CC-BY-4.0', 'CC0-1.0'];
 export const REJECT_REASONS = [
   'Photo does not show the printed model',
   'Print in the photo failed',
+  'The numbers look wrong, check them',
   'Photo has people, text or other content',
   'Model license unclear',
 ];

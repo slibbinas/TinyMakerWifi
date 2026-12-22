@@ -18,22 +18,22 @@ CREATE TABLE IF NOT EXISTS profiles (
   photo_types   TEXT NOT NULL DEFAULT '',   -- one letter a photo: j = jpeg, p = png
   status        TEXT NOT NULL,              -- pending | published | rejected | hidden | withdrawn
   reason        TEXT NOT NULL DEFAULT '',
-  verified      INTEGER NOT NULL DEFAULT 0, -- level 2: printed by TinyMakerWiFi
+  verified      INTEGER NOT NULL DEFAULT 0, -- not used any more
   created       INTEGER NOT NULL,
   decided       INTEGER,
   installs      INTEGER NOT NULL DEFAULT 0,
   up            INTEGER NOT NULL DEFAULT 0,
-  down          INTEGER NOT NULL DEFAULT 0
+  down          INTEGER NOT NULL DEFAULT 0  -- not used any more
 );
 CREATE INDEX IF NOT EXISTS profiles_status ON profiles (status, created);
 CREATE INDEX IF NOT EXISTS profiles_owner ON profiles (owner);
 
 -- One install and one vote per printer and profile.
 CREATE TABLE IF NOT EXISTS acts (
-  pid  TEXT NOT NULL,
+  pid  TEXT NOT NULL,                       -- profiles.id, or lib:<name> of a TinyMakerWiFi profile
   who  TEXT NOT NULL,                       -- sha256 of the printer key
   kind TEXT NOT NULL,                       -- i = installed, v = vote
-  v    INTEGER NOT NULL DEFAULT 0,          -- vote: 1 worked, -1 did not
+  v    INTEGER NOT NULL DEFAULT 0,          -- vote: 1 = a like
   t    INTEGER NOT NULL,
   PRIMARY KEY (pid, who, kind)
 );

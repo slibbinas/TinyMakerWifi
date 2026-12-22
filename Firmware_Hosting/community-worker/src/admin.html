@@ -17,15 +17,15 @@ input,select{font:inherit;background:var(--tile);color:var(--text);border:1px so
 .badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;background:var(--tile);color:var(--muted)}
 .badge.pending{background:#4a3410;color:#ffb35c}.badge.published{background:#173d22;color:#7ee09a}.badge.rejected,.badge.hidden{background:#4a1c1c;color:#ff9a95}
 .photos{display:flex;gap:8px;overflow-x:auto;margin:12px 0}.photos img{height:260px;max-width:100%;border-radius:8px;background:var(--tile);object-fit:contain;cursor:zoom-in}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 14px;font-size:13px;font-variant-numeric:tabular-nums}
-.grid span{color:var(--muted)}
 .notes{white-space:pre-wrap;background:var(--tile);border-radius:8px;padding:8px 10px;margin:10px 0;font-size:14px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
 .err{color:var(--bad)}a{color:var(--accent)}
+[hidden]{display:none!important}
+.vals{width:100%;max-width:560px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin:10px 0}.vals td,.vals th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}.vals th{color:var(--muted)}.vals td:nth-child(2){font-weight:600}.vals .odd{color:#ffb35c}
 #zoom{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:9}#zoom img{max-width:96vw;max-height:96vh}
 </style></head><body><div class="wrap">
 <h1>TinyMaker Community</h1>
-<div class="muted sm">Level 1: look at the photo, the test model and the resin, then Publish or Reject. Level 2 (optional): print it yourself and mark it verified.</div>
+<div class="muted sm">Look at the photos and the numbers. Publish only says that this is not junk: how good a profile is, other owners show with 👍.</div>
 <div id="login" class="bar" hidden><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button id="go">Open</button></div>
 <div id="main" hidden>
   <div class="bar"><button id="tPending" class="sec">Waiting</button><button id="tAll" class="sec">All</button>
@@ -36,7 +36,8 @@ input,select{font:inherit;background:var(--tile);color:var(--text);border:1px so
 </div><div id="zoom"><img alt=""></div>
 <script>
 const $=id=>document.getElementById(id);
-let key=localStorage.getItem('tmcAdmin')||'',view='pending',reasons=[],blobs=[];
+const TM=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' width='18' height='18' style='vertical-align:-4px;'><rect x='8' y='40' width='48' height='9' rx='3' fill='#e8720c'/><rect x='14' y='27' width='36' height='9' rx='3' fill='#e8720c' opacity='.75'/><rect x='20' y='14' width='24' height='9' rx='3' fill='#e8720c' opacity='.5'/><path d='M22 6 A14 14 0 0 1 42 6' fill='none' stroke='#4da3ff' stroke-width='5' stroke-linecap='round'/></svg>`;
+let key=localStorage.getItem('tmcAdmin')||'',view='pending',reasons=[],blobs=[],lib=[],pub=[];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const api=async(path,opt)=>{opt=opt||{};const r=await fetch(path,{...opt,headers:{Authorization:'Bearer '+key,...(opt.body?{'Content-Type':'application/json'}:{})}});
   if(r.status===404&&path.startsWith('/v1/admin/list')){throw new Error('key')}
@@ -49,10 +50,33 @@ async function load(){
   let d;try{d=await(await api('/v1/admin/list?status='+view)).json()}
   catch(e){if(e.message==='key'){localStorage.removeItem('tmcAdmin');key='';showLogin('Wrong key.');}else $('msg').textContent=e.message;return}
   $('login').hidden=true;$('main').hidden=false;reasons=d.reasons||[];
+  await known();
   $('count').textContent=d.profiles.length+(view==='pending'?' waiting':' shown');
   const L=$('list');L.innerHTML=d.profiles.length?'':'<div class="muted">Nothing waiting.</div>';
   for(const p of d.profiles)L.appendChild(card(p));
   const h=location.hash.slice(1);if(h){const c=document.getElementById('c-'+h);if(c){c.classList.add('hl');c.scrollIntoView({block:'start'})}}
+}
+/* What is already known about a resin: our profile (gh-pages) and the most liked one of the
+   others, of the same name and layer height - with another height the exposure differs. */
+const RES='https://slibbinas.github.io/TinyMakerWifi/resin/',name=s=>String(s||'').trim().toLowerCase();
+async function known(){
+  try{pub=(await(await fetch('/v1/profiles',{cache:'no-store'})).json()).profiles||[]}catch(e){pub=[]}
+  if(!lib.length)try{const m=(await(await fetch(RES+'manifest.json')).json()).profiles||[];
+    lib=(await Promise.all(m.map(async e=>{try{return{display:e.display,vals:await(await fetch(RES+(e.file||e.name+'.json'))).json()}}catch(x){return null}}))).filter(Boolean)}catch(e){}
+}
+const ROWS=[['Exposure, s','regular_exposure'],['First layers, s','base_exposure'],['Number of first layers','base_layers'],['Transition layers','transition_layers'],
+  ['Slow lift, mm','slow_lift_distance'],['Fast lift, mm','fast_lift_distance'],['Slow lift speed','slow_lift_feedrate'],['Fast lift speed','fast_lift_feedrate'],
+  ['Drop back speed','drop_back_feedrate'],['Grey threshold','grey_threshold'],['Wait before exposure, s','pre_exposure_wait'],['Density, g/ml','density'],
+  ['Resin use, factor','cal_factor'],['Resin use, ml per print','cal_fixed_ml']];
+function vals(p){
+  const same=x=>name(x.display)===name(p.display)&&Math.abs(x.vals.layer_height-p.vals.layer_height)<.01;
+  const ours=lib.find(same),best=pub.filter(x=>x.id!==p.id&&same(x)).sort((a,b)=>b.up-a.up)[0],d=v=>v==null?'-':esc(v);
+  // Orange: more than 20 % away from everything known.
+  const odd=k=>{const v=+p.vals[k],l=[ours,best].filter(x=>x&&x.vals[k]!=null).map(x=>+x.vals[k]);
+    return p.vals[k]!=null&&l.length>0&&l.every(x=>Math.abs(v-x)>.2*Math.max(Math.abs(x),1e-9))};
+  return (ours||best?'':'<div style="margin-top:10px"><span class="badge pending">New resin</span></div>')
+   +'<table class="vals"><tr><th>'+Number(p.vals.layer_height).toFixed(2)+' mm layers</th><th>Shared</th><th title="TinyMakerWiFi">'+TM+'</th><th title="'+(best?'by '+esc(best.nick||'another owner'):'Other owners')+'">👍 '+(best?best.up:'')+'</th></tr>'
+   +ROWS.filter(([,k])=>[p,ours,best].some(x=>x&&x.vals[k]!=null)).map(([t,k])=>'<tr><td>'+t+'</td><td'+(odd(k)?' class="odd"':'')+'>'+d(p.vals[k])+'</td><td>'+d(ours&&ours.vals[k])+'</td><td>'+d(best&&best.vals[k])+'</td></tr>').join('')+'</table>';
 }
 function labBlock(l){
   if(!l)return '<div class="sm muted">Not from Resin lab</div>';
@@ -68,15 +92,15 @@ function card(p){
   const m=p.model;
   const model=!m?'none':m.kind==='tm'?esc(m.title)+' <span class="muted">(official '+esc(m.ref)+')</span>'
     :esc(m.title)+' - '+esc(m.checks)+' <span class="muted">('+esc(m.license)+(m.kind==='community'?', from '+esc(m.ref):'')+')</span>';
-  c.innerHTML=`<div class="head"><span class="name">${esc(p.display)}</span><span><span class="badge ${esc(p.status)}">${esc(p.status)}</span>${p.verified?' <span class="badge published">verified</span>':''}</span></div>
-   <div class="muted sm">${esc(p.nick||'no nickname')} · sent ${when(p.created)} · ${esc(p.id)}${p.status==='published'?' · '+p.installs+' installs · '+p.up+' worked / '+p.down+' did not':''}</div>
+  c.innerHTML=`<div class="head"><span class="name">${esc(p.display)}</span><span><span class="badge ${esc(p.status)}">${esc(p.status)}</span></span></div>
+   <div class="muted sm">${esc(p.nick||'no nickname')} · sent ${when(p.created)} · ${esc(p.id)}${p.status==='published'?' · '+p.installs+' installs · 👍 '+p.up:''}</div>
    ${p.reason?'<div class="sm err">Reason: '+esc(p.reason)+'</div>':''}
    <div class="photos"></div>
    <div class="sm"><b>Test model:</b> ${model} <span class="dl"></span></div>
    ${p.notes?'<div class="notes">'+esc(p.notes)+'</div>':''}
    ${labBlock(p.lab)}
-   <div class="grid">${Object.entries(p.vals).map(([k,v])=>'<div><span>'+esc(k)+'</span> '+esc(v)+'</div>').join('')}</div>
-   <div class="acts"></div>`;
+   ${vals(p)}
+   <div class="acts"></div><div class="muted sm why"></div>`;
   for(let i=0;i<p.photos;i++){const img=document.createElement('img');img.alt='Photo '+(i+1);c.querySelector('.photos').appendChild(img);
     blobUrl('/v1/photo/'+p.id+'/'+i).then(u=>{img.src=u}).catch(()=>{img.alt='Photo missing'});
     img.addEventListener('click',()=>{$('zoom').firstChild.src=img.src;$('zoom').style.display='flex'})}
@@ -93,9 +117,9 @@ function card(p){
     btn('Reject','bad',()=>{let r=sel.value;if(!r)r=prompt('Reason the sender will read:')||'';if(!r)throw new Error('No reason given');return post('reject',{reason:r})});
   }
   if(p.status==='published'){
-    btn(p.verified?'Remove verified':'✓ Mark as verified (I printed it)','sec',()=>post('verify',{on:!p.verified}));
     btn('Hide','sec',()=>post('hide'));
   }
+  if(p.status==='pending')c.querySelector('.why').textContent='Publish: everybody can install it. Reject: the sender reads the reason in the dashboard, the photos are deleted. Delete: nothing is left and the sender is not told.';
   btn('Delete','sec',()=>{if(!confirm('Delete "'+p.display+'" with its photos?'))throw new Error('Cancelled');return post('delete')});
   return c;
 }

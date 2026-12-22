@@ -11,13 +11,14 @@
 //   POST /v1/mine                        {key} -> this printer's shares with their status
 //   POST /v1/profiles/:id/withdraw       {key}
 //   POST /v1/profiles/:id/installed      {key}
-//   POST /v1/profiles/:id/vote           {key, v: 1 | -1}
+//   POST /v1/profiles/:id/vote           {key, v: 1 | 0}
+//   POST /v1/library/:name/vote          {key, v: 1 | 0}, a TinyMakerWiFi profile (gh-pages/resin)
 //   GET  /v1/photo/:id/:n, /v1/model/:id published files (or any, with the admin key)
 //   GET  /v1/meta                        test models, licenses, limits for the form
 // Maintainer (Authorization: Bearer ADMIN_KEY; wrong or missing -> 404):
 //   GET  /admin                          the review page (holds no data itself)
 //   GET  /v1/admin/list?status=pending|all
-//   POST /v1/admin/:id/publish | reject {reason} | verify {on} | hide | delete
+//   POST /v1/admin/:id/publish | reject {reason} | hide | delete
 import {
   cleanValues, cleanText, cleanNotes, cleanLab, LICENSES, REJECT_REASONS, TM_MODELS, LIMITS,
   isJpeg, isPng, stripJpeg, stripPng, isStl, newId, keyOk, sha256hex,
@@ -47,7 +48,7 @@ export default {
         return new Response(ADMIN_HTML, { headers: {
           'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
           'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer',
-          'Content-Security-Policy': "default-src 'self'; img-src 'self' blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+          'Content-Security-Policy': "default-src 'self'; img-src 'self' blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://slibbinas.github.io; frame-ancestors 'none'",
         } });
       }
       if (p === '/v1/meta' && m === 'GET') {
@@ -61,12 +62,13 @@ export default {
       if ((r = p.match(/^\/v1\/profiles\/(p[a-z0-9]{10})$/)) && m === 'GET') return onePublished(env, r[1]);
       if ((r = p.match(/^\/v1\/profiles\/(p[a-z0-9]{10})\/(withdraw|installed|vote)$/)) && m === 'POST')
         return act(request, env, r[1], r[2]);
+      if ((r = p.match(/^\/v1\/library\/([a-z0-9-]{2,40})\/vote$/)) && m === 'POST') return likeLibrary(request, env, r[1]);
       if ((r = p.match(/^\/v1\/photo\/(p[a-z0-9]{10})\/([0-2])$/)) && m === 'GET') return file(request, env, r[1], +r[2]);
       if ((r = p.match(/^\/v1\/model\/(p[a-z0-9]{10})$/)) && m === 'GET') return file(request, env, r[1], -1);
       if (p.startsWith('/v1/admin/')) {
         if (!await isAdmin(request, env)) return notFound();
         if (p === '/v1/admin/list' && m === 'GET') return adminList(env, url.searchParams.get('status'));
-        if ((r = p.match(/^\/v1\/admin\/(p[a-z0-9]{10})\/(publish|reject|verify|hide|delete)$/)) && m === 'POST')
+        if ((r = p.match(/^\/v1\/admin\/(p[a-z0-9]{10})\/(publish|reject|hide|delete)$/)) && m === 'POST')
           return adminAct(request, env, r[1], r[2]);
       }
       return notFound();
@@ -80,7 +82,7 @@ export default {
 // ---- reading ---------------------------------------------------------------------------
 
 const PUBLIC_COLS = `id, nick, display, vals, notes, lab, model_kind, model_ref, model_title, model_checks,
-  model_license, photos, verified, created, decided, installs, up, down`;
+  model_license, photos, created, decided, installs, up`;
 
 function publicRow(r) {
   return {
@@ -89,15 +91,18 @@ function publicRow(r) {
       kind: r.model_kind, ref: r.model_ref, title: r.model_title, checks: r.model_checks, license: r.model_license,
     },
     lab: r.lab ? JSON.parse(r.lab) : null,
-    photos: r.photos, verified: !!r.verified, created: r.created, published: r.decided,
-    installs: r.installs, up: r.up, down: r.down,
+    photos: r.photos, created: r.created, published: r.decided,
+    installs: r.installs, up: r.up,
   };
 }
 
 async function listPublished(env) {
   const { results } = await env.DB.prepare(
-    `SELECT ${PUBLIC_COLS} FROM profiles WHERE status = 'published' ORDER BY verified DESC, decided DESC LIMIT 500`).all();
-  return json({ ok: true, profiles: results.map(publicRow) }, 200, { 'Cache-Control': 'public, max-age=60' });
+    `SELECT ${PUBLIC_COLS} FROM profiles WHERE status = 'published' ORDER BY up DESC, decided DESC LIMIT 500`).all();
+  const lib = await env.DB.prepare(
+    `SELECT pid, COUNT(*) AS n FROM acts WHERE kind = 'v' AND v = 1 AND pid LIKE 'lib:%' GROUP BY pid`).all();
+  return json({ ok: true, profiles: results.map(publicRow),
+    library: Object.fromEntries(lib.results.map(r => [r.pid.slice(4), r.n])) }, 200, { 'Cache-Control': 'public, max-age=60' });
 }
 
 async function onePublished(env, id) {
@@ -277,10 +282,10 @@ async function mine(request, env) {
   const k = await bodyKey(request);
   if (!k) return fail(400, 'Bad printer key');
   const { results } = await env.DB.prepare(
-    `SELECT id, local_name, display, status, reason, verified, created FROM profiles
+    `SELECT id, local_name, display, status, reason, created FROM profiles
      WHERE owner = ? AND status != 'withdrawn' ORDER BY created DESC LIMIT 100`).bind(k.who).all();
   const acts = await env.DB.prepare('SELECT pid, kind, v FROM acts WHERE who = ?').bind(k.who).all();
-  return json({ ok: true, shares: results.map(r => ({ ...r, verified: !!r.verified })), acts: acts.results });
+  return json({ ok: true, shares: results, acts: acts.results });
 }
 
 async function act(request, env, id, what) {
@@ -304,16 +309,26 @@ async function act(request, env, id, what) {
     return json({ ok: true });
   }
   const v = Number(k.b.v);
-  if (v !== 1 && v !== -1 && v !== 0) return fail(400, 'Bad vote');
+  if (v !== 1 && v !== 0) return fail(400, 'Bad vote');
   await env.DB.batch([
-    v === 0
-      ? env.DB.prepare(`DELETE FROM acts WHERE pid = ? AND who = ? AND kind = 'v'`).bind(id, k.who)
-      : env.DB.prepare(`INSERT INTO acts (pid, who, kind, v, t) VALUES (?, ?, 'v', ?, ?)
-          ON CONFLICT(pid, who, kind) DO UPDATE SET v = excluded.v, t = excluded.t`).bind(id, k.who, v, now),
-    env.DB.prepare(`UPDATE profiles SET
-        up = (SELECT COUNT(*) FROM acts WHERE pid = ? AND kind = 'v' AND v = 1),
-        down = (SELECT COUNT(*) FROM acts WHERE pid = ? AND kind = 'v' AND v = -1) WHERE id = ?`).bind(id, id, id),
+    like(env, id, k.who, v, now),
+    env.DB.prepare(`UPDATE profiles SET up = (SELECT COUNT(*) FROM acts WHERE pid = ? AND kind = 'v' AND v = 1) WHERE id = ?`).bind(id, id),
   ]);
+  return json({ ok: true });
+}
+
+const like = (env, pid, who, v, t) => v
+  ? env.DB.prepare(`INSERT INTO acts (pid, who, kind, v, t) VALUES (?, ?, 'v', 1, ?)
+      ON CONFLICT(pid, who, kind) DO UPDATE SET v = 1, t = excluded.t`).bind(pid, who, t)
+  : env.DB.prepare(`DELETE FROM acts WHERE pid = ? AND who = ? AND kind = 'v'`).bind(pid, who);
+
+// Our own profiles are files on gh-pages, not rows here: only their likes are kept.
+async function likeLibrary(request, env, name) {
+  const k = await bodyKey(request);
+  if (!k) return fail(400, 'Bad printer key');
+  const v = Number(k.b.v);
+  if (v !== 1 && v !== 0) return fail(400, 'Bad vote');
+  await like(env, 'lib:' + name, k.who, v, Date.now()).run();
   return json({ ok: true });
 }
 
@@ -363,8 +378,6 @@ async function adminAct(request, env, id, what) {
     if (!reason) return fail(400, 'Give a reason');
     await env.DB.prepare(`UPDATE profiles SET status = 'rejected', reason = ?, decided = ? WHERE id = ?`).bind(reason, now, id).run();
     await dropFiles(env, id);
-  } else if (what === 'verify') {
-    await env.DB.prepare('UPDATE profiles SET verified = ? WHERE id = ?').bind(b.on ? 1 : 0, id).run();
   } else if (what === 'hide') {
     await env.DB.prepare(`UPDATE profiles SET status = 'hidden', decided = ? WHERE id = ?`).bind(now, id).run();
   } else if (what === 'delete') {

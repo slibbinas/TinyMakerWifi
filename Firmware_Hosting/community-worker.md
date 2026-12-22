@@ -32,13 +32,14 @@ no printer IP, serial or hardware hash is sent. Photos go through a canvas in th
 browser (max 1200 px, JPEG, no EXIF); the Worker strips JPEG APP1-APP15/COM and
 PNG text/EXIF/time chunks again before storing.
 
-## Review: two levels
+## Review
 
-1. **Publish / Reject** - every share. Look at the photo, the test model and the
-   resin name; no printing. Nothing is public until published. Reject reasons are
-   shown to the sender.
-2. **Verified** - optional, after printing it yourself. Adds "✓ verified by
-   TinyMakerWiFi". Moving a profile into the official library stays a manual step.
+Every share waits for **Publish / Reject** - a look at the photos and the numbers, no
+printing. Publish only says that it is not junk: how good a profile is, other owners show
+with 👍. Nothing is public until published. Reject reasons are shown to the sender in the
+dashboard. The page sets the shared numbers beside ours (gh-pages/resin) and the most
+liked ones of other owners, of the same name and layer height; a number more than 20 %
+away from all of them is orange, and a resin nobody has yet says "New resin".
 
 Admin page: `https://community.tinymakerwifi.com/admin` asks for `ADMIN_KEY` once
 (kept in that browser). The mail links to `/admin#<id>`, never with the key.
@@ -49,16 +50,17 @@ A wrong or missing key answers **404**.
 | Route | Who | What |
 |---|---|---|
 | `GET /v1/meta` | all | official test models (TM_*), licenses, reject reasons, limits |
-| `GET /v1/profiles` | all | published profiles, verified first |
+| `GET /v1/profiles` | all | published profiles, most liked first, and `library`: likes of the TinyMakerWiFi profiles by name |
 | `GET /v1/profiles/:id` | all | one published profile |
 | `POST /v1/profiles` | printer key | multipart share: `key`, `agree=1`, `display`, `local_name`, `values` (JSON), `model_kind` none/tm/community/own, `model_ref`, `model` (STL ≤ 20 MB), `model_title`, `model_checks`, `model_license`, `photo` ×1-3 (≤ 1 MB), `nick`, `notes`, `lab` (optional, see below) |
 | `POST /v1/mine` | printer key | this printer's shares (status, reason) and its installs/votes |
 | `POST /v1/profiles/:id/withdraw` | owner | hide own share |
 | `POST /v1/profiles/:id/installed` | printer key | count one install per printer |
-| `POST /v1/profiles/:id/vote` | printer key | `v` 1 / -1 / 0, one per printer |
+| `POST /v1/profiles/:id/vote` | printer key | `v` 1 / 0, one like per printer |
+| `POST /v1/library/:name/vote` | printer key | the same for a TinyMakerWiFi profile |
 | `GET /v1/photo/:id/:n`, `GET /v1/model/:id` | all if published (or the model is used by a published profile), else admin |
 | `GET /v1/admin/list?status=pending\|all` | admin | review queue |
-| `POST /v1/admin/:id/publish\|reject\|verify\|hide\|delete` | admin | `reject {reason}`, `verify {on}` |
+| `POST /v1/admin/:id/publish\|reject\|hide\|delete` | admin | `reject {reason}` |
 
 Values are checked against the same limits as the firmware's
 `/api/resin-profile/save` (`src/lib.mjs` `FIELDS`); out of range is refused, not clamped.
