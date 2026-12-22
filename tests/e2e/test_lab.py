@@ -277,6 +277,7 @@ def test_kitas_irenginys_ir_perkrovimas(lab, printer, browser, tmp_path):
     lab.open()                                                       # the same browser, reloaded
     lab.page.locator('#labHost [data-resin]').click()
     assert 'Shorter: 9.8 s' in lab.text()
+    assert lab.page.locator('#labHost [data-adv="1"]').inner_text() == 'Take 11.9 s'   # good enough: no shorter cube
     two = Lab(browser, printer)
     two.page.locator('#labHost [data-resin]').click()
     two.see('Shorter: 9.8 s')
@@ -501,7 +502,7 @@ def test_laiko_taisykles(lab):
       return{start:u.stripStart(14,6),clog:g(c(11.9,'clog','flat')),open:g(c(9.8,'open','flat')),bow:g(c(5.6,'part','bow')),
         found:g(c(9.8,'clog','flat'),c(5.6,'open','bow')),both:g(c(8,'clog','bow')),stick:g(no(9.8,35)),stickMax:g(no(9.8,60)),
         broken:g(town(7.7,'broken','open')),win:g(town(7.7,'ok','clog')),ok:g(town(7.7,'ok','open'))}}""")
-    assert got == {'start': 11.9, 'clog': [[9.8, 0, False]], 'open': [[9.8, 0, True]], 'bow': [[7.7, 0, False]],
+    assert got == {'start': 11.9, 'clog': [[9.8, 0, False], [11.9, 0, True]], 'open': [[9.8, 0, True]], 'bow': [[7.7, 0, False]],
                    'found': [[9.8, 0, True], [7.7, 0, False]], 'both': [[8, 0, False]], 'stick': [[9.8, 40, False]], 'stickMax': [[9.8, 60, False]],
                    'broken': [[8.8, 0, False]], 'win': [[7.7, 0, True], [6.7, 0, False]], 'ok': [[7.7, 0, True]]}
 
@@ -942,6 +943,55 @@ def test_juosta_pulte(lab, printer):
     assert lab.errors == []
 
 
+def test_pirmi_sluoksniai_uztenka(lab, printer):
+    """Both pads tight: Take keeps that time without printing a shorter one."""
+    lab.new('Enough resin')
+    lab.strips(base=False)
+    lab.start('base')
+    lab.print_()
+    lab.see('Judge: First layers, 35 s')
+    lab.answer(fell='no', six='push', nine='push')
+    lab.go('eval')
+    lab.see('Shorter: 25 s')
+    assert lab.page.locator('#labHost [data-adv="0"]').inner_text() == 'Print at 25 s'
+    take = lab.page.locator('#labHost [data-adv="1"]')
+    assert take.inner_text() == 'Take 35 s' and 'sec' in take.get_attribute('class')
+    take.click()
+    assert 'found 35 s' in lab.text()
+    lab.start('time')
+    lab.print_()
+    lab.see('Judge: Exact time')
+    assert printer.card.p['profiles']['tinymakerlab']['baseExposure'] == 35
+    assert lab.errors == []
+
+
+def test_pirmi_sluoksniai_silpniau(lab, printer):
+    """After a tight try, the 6 mm pad can say it held, but weaker: the test goes back to that time."""
+    lab.new('Softer resin')
+    lab.strips(base=False)
+    lab.start('base')
+    lab.print_()
+    lab.see('Judge: First layers, 35 s')
+    lab.answer(fell='no')
+    assert lab.page.locator('#labHost [data-q=six][data-v=soft]').count() == 0          # nothing to compare with yet
+    lab.answer(six='push', nine='push')
+    lab.go('eval')
+    lab.adv()                                                              # Print at 25 s
+    lab.print_()
+    lab.see('Judge: First layers, 25 s')
+    lab.answer(fell='no')
+    assert 'less than at 35 s' in lab.page.locator('#labHost [data-q=six][data-v=soft]').inner_text()
+    lab.answer(six='soft', nine='push')
+    lab.go('eval')
+    lab.see('First layers: 35 s')
+    assert 'weaker than 35 s' in lab.text()
+    lab.adv()
+    assert 'found 35 s' in lab.text()
+    j = lab.page.evaluate("()=>JSON.parse(new TextDecoder().decode(labUi.test.contents().list.find(x=>x[0]==='tests.json')[1]))")
+    assert [t['result'] for t in j['tests'] if t['test'] == 'base'] == ['held tight', 'held, but weaker than before']
+    assert lab.errors == []
+
+
 def test_pauze_is_testu_saraso(lab, printer):
     """Pause test on the test path: the table says Paused, no Lab button; Continue clears it."""
     lab.new('Pause resin')
@@ -1007,6 +1057,11 @@ def test_pirmu_sluoksniu_taisykles(lab):
     assert step((18, easy), (25, tight)) == {'l': 'Take 25 s', 'base': 25, 'end': 1}                 # up from too weak, then taken
     old = dict(stick='yes', off='tool', slot='open')
     assert step((35, old), (25, old))['base'] == 18                                               # 0.1.8 records still read
+    soft = dict(fell='no', six='soft', nine='push')                                               # less push than the time above
+    s = ask([dict(base=35, a=tight), dict(base=25, a=tight), dict(base=18, a=soft)])
+    assert s['h'] == 'First layers: 25 s' and s['go'] == [{'l': 'Take 25 s', 'base': 25, 'end': 1}]
+    assert 'weaker than 25 s' in s['why']
+    assert step((35, tight), (25, soft))['base'] == 35 and step((35, tight), (25, soft))['end'] == 1
 
 
 def test_pilki_krastai_ir_sverimas(lab, printer):
