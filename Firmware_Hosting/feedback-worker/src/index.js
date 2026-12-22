@@ -972,6 +972,16 @@ export default {
       return new Response(JSON.stringify({ snapshots: snaps }), { headers: jhead });
     }
 
+    // Daily summary for the Fleet Android home-screen widgets (key-gated, same
+    // LIST_KEY). Fleet Report's suvestine.py writes it to KV widget:fleet after
+    // each daily run: crash counts and groups with V's decisions, plus the
+    // 1/7/30-day-ago totals the phone subtracts from the live public /stats.
+    // Read-only here; nothing else uses the key.
+    if (path === '/fleet/widget' && keyOk) {
+      const v = await env.FEEDBACK.get('widget:fleet');
+      return new Response(v || '{}', { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
+
     // Release metadata for the fleet page ONLY (date + stable/beta per version,
     // latest of each, and the set of real shipped versions to flag ghosts like a
     // device reporting a nonexistent 0.18.13). Kept SEPARATE from /fleet/history
