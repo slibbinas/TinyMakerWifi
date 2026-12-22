@@ -1787,6 +1787,33 @@ def test_labs_nauja_salia_ir_palikti(labs, printer):
     assert lab.errors == []
 
 
+def test_labs_modelis_is_saraso(labs, printer):
+    """A test model started from the list of models: whose it is, and the start of its test."""
+    lab, page = labs, labs.page
+    m = lambda n: page.evaluate('n=>labUi.model(n)', n)
+    labs_new(lab, 'Alpha')
+    rid = runs(lab)['Alpha']['id']
+    page.evaluate('loadFiles()')
+    assert m('TMLab-town') == dict(id=rid, name='Alpha', step='town') and m('my-own-model') is None
+    page.evaluate('w=>labGo(w)', m('TMLab-town'))                    # no time yet: the list says what is next
+    page.locator('#labHost [data-test=strip] [data-open]').wait_for()
+    lab.settle_time()
+    page.evaluate("labUi.test.state().SET.models.town='my-own-model'")
+    assert m('my-own-model')['step'] == 'town'                       # the user's own file for Town
+    page.evaluate('w=>labGo(w)', m('my-own-model'))
+    page.locator('#labHost [data-w=now]').wait_for()
+    page.evaluate("()=>{const{S}=labUi.test.state();S.res.town={...S.res.time};S.sel.tall=true;S.scr='path';labUi.test.draw()}")
+    assert m('TMLab-town')['step'] == 'tall' and m('TMLab-tower') == dict(id=rid, name='Alpha', step='mini', fig='bokstas')
+    page.evaluate("w=>labGo({...w,fig:'kolona'})", m('TMLab-tower'))
+    page.locator('#labHost [data-fig=kolona][aria-pressed=true]').wait_for()
+    page.evaluate("()=>{const{S}=labUi.test.state();S.step='det';S.cur={t:7.8,base:35,model:'det',a:{},ph:[],note:'',at:1};S.scr='eval'}")
+    page.evaluate('w=>labGo(w)', m('TMLab-tower'))                   # the plate waits for answers: that first
+    lab.judge('Detail plate')
+    page.evaluate("()=>{const{S}=labUi.test.state();S.cur=null;S.scr='path';return labUi.activate('')}")
+    assert m('TMLab-town') is None                                   # paused: nobody's
+    assert lab.errors == []
+
+
 def test_labs_seni_irasai(labs, printer):
     """Records written by 0.2: reading them changes nothing on the card; the one with its resin in the vat is the active one."""
     lab, page, p = labs, labs.page, printer.card.p

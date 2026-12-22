@@ -65,6 +65,12 @@ async function activate(id){
  if(!await claim())throw new Error('The printer is being prepared for a test. Try again in a moment.');
  try{await takeCount().catch(()=>{});await useOwn(r)}finally{starting=false}
  if(over(r))r.saved=false;makeActive(r);sayRuns();if(S&&seen())draw();await flush().catch(()=>{})}
+/* Whose model is this? Of the active test only: {id, name, step, fig}, else null. Town serves two
+   tests: the one that is open or next goes first. */
+function ownerOf(name){const r=active();if(!r||!name)return null;
+ return as(r,()=>{const own=k=>cardModel(k)===name||modelOf(k).card===name,at=atStep(),l=[at,...route().filter(id=>st(id)==='todo'),...ORD.filter(fits)].filter(id=>id&&id!=='strip');
+  for(const id of l){const fig=id==='mini'?Object.keys(FIG).find(f=>own('mini-'+f)):'';if(id==='mini'?fig:own(id==='tall'?'town':id))return{id:r.id,name:nm(r),step:id,...(fig?{fig}:{})}}
+  return null})}
 async function postpone(id,why){const r=RECS[id];if(!r)return;
  if(r.run&&!r.run.ended&&(B.status()||{}).busy)throw new Error('This test is printing now. Wait for the print to end.');
  setState(r,'postponed',String(why||'').trim().slice(0,80));mark(r);await flush().catch(()=>{})}

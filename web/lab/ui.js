@@ -222,6 +222,13 @@ const GO={
 async function erase(r){if(await ask('Delete '+esc(nm(r))+'?','Its answers and photos will be deleted from this browser and from the printer. Saved resin profiles stay.',[['Delete',1],['Cancel',0]])){S=null;removeRec(r.id);draw();labs()?B.openLabs():top()}}
 /* From a list of resins: to what is open, else to the tests of the resin. */
 function resume(r){hideBar(0);S=r;view='';if(inPage())return onward();if(S.scr==='print')S.scr='path';draw();top()}
+/* Straight to the start of one test. What is open waits first; a test whose turn has not come
+   (no time found yet) leads to the list, which says what is next. */
+function openStep(r,id,fig){S=r;view='';
+ if(live()||S.scr==='advice'||!T[id]||!fits(id))return resume(r);
+ if(st(id)==='wait'){S.step=id;S.cur=S.res[id].cur;return go('eval')}
+ if(st(id)==='todo'&&id!==next()&&!(S.found&&st('town')==='done')){S.scr='path';return resume(r)}
+ S.sel[id]=true;open(id);if(id==='mini'&&FIG[fig]){S.fig=fig;save();draw()}}
 /* On with the open resin: what is open now, the next test, or the result. */
 function onward(){hideBar(0);view='';const ph=phase(),n=nextUp();
  if(live()||S.scr==='advice'||S.scr==='resin'){draw();return top()}
@@ -271,7 +278,7 @@ async function useLibrary(e){if(begun(r=>r.from===e.name))return;work('Reading t
  useProfile({...Object.fromEntries(Object.entries(j).map(([k,v])=>[camel(k),v])),name:e.name,display:j.name||e.display})}
 /* The dashboard opened the wizard for one resin (labGo in web/parts/lab.js). */
 async function enter(w){
- if(w.id){if(!RECS[w.id]){S=null;draw();return note('This test could not be read. Pick it from the list.')}done();return resume(RECS[w.id])}
+ if(w.id){if(!RECS[w.id]){S=null;draw();return note('This test could not be read. Pick it from the list.')}done();return w.step?openStep(RECS[w.id],w.step,w.fig):resume(RECS[w.id])}
  if(w.fresh){done();return GO.fresh(w.name)}if(w.slug?begun(r=>r.slug===w.slug):begun(r=>r.from===w.profile))return;
  try{const r=w.slug?(await waiting()).find(x=>x.slug===w.slug):(await onPrinter()).find(x=>x.name===w.profile);if(!r)throw new Error('This resin could not be read. Pick it from the list.');w.slug?useQueue(r):useProfile(r)}
  catch(e){S=null;draw();note(e.message)}}
