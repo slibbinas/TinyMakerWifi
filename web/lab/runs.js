@@ -1,42 +1,83 @@
 /* ---------- WHERE EVERY TEST STANDS ----------
    The dashboard's Resins page lists the resins and the tests of each one. It asks here:
    runs() for all of them in short, list() for the tests of one. A dashboard without that
-   page (no bridge.openResins) keeps the table and the list inside the wizard. */
-const inPage=()=>!!B.openResins;
+   page (no bridge.openResins) keeps the table and the list inside the wizard. With "Resin labs"
+   (labs) only the table is on the dashboard, the tests of one resin are here. */
+const inPage=()=>!!B.openResins&&!labs();
 const as=(r,fn)=>{const o=S;S=r;try{return fn()}finally{S=o}};
 const waits=()=>route().find(id=>st(id)==='wait'),nextUp=()=>next()||waits();
 /* A test that is open: printing, or printed and not yet judged. The others wait for it. */
 const live=()=>!!S.step&&(S.scr==='run'||['eval','printed','ended'].includes(S.scr)&&!!S.cur);
-const phase=()=>S.scr==='run'&&S.step!=='strip'?'printing':live()?'answer':S.scr==='advice'?'ready':S.saved?'finished':next()?'ready':waits()?'answer':'result';
+const phase=()=>S.scr==='run'&&S.step!=='strip'?'printing':live()?'answer':S.scr==='advice'?'ready':S.saved||S.state==='finished'?'finished':next()?'ready':waits()?'answer':'result';
 const atStep=()=>live()||S.scr==='advice'||S.scr==='print'&&!S.saved?S.step:nextUp();
 const isAre=id=>T[id].n+(/s$/.test(T[id].n)?' are':' is');
 const pct=r=>{const s=B.status()||{};return r.run&&s.busy&&s.model===r.run.model&&s.totalLayers?Math.round(s.currentLayer/s.totalLayers*100):0};
 function sayRun(ph,id){
  if(ph==='printing')return isAre(id)+' printing, '+pct(S)+' %';
  if(ph==='result')return'finished, save the result';
- if(ph==='finished')return'finished, the result is saved';
+ if(ph==='finished')return S.saved?'finished, the result is saved':'finished, nothing was changed';
  if(S.scr==='advice')return T[id].n+': see what to do next';
  if(ph==='ready')return'next: '+T[id].n;
  if(S.scr==='run')return T[id].n+': run it on the printer screen';
  if(S.scr==='ended')return T[id].n+': the print ended, see what happened';
  return isAre(id)+' printed, look at it and answer'}
 const doRun=ph=>ph==='printing'||ph==='answer'&&['run','ended'].includes(S.scr)?'Open':({answer:'Answer',ready:'Continue'})[ph]||'See the result';
-const runOf=r=>as(r,()=>{const p=sum(r),clash=!!CLASH[r.id],ph=clash?'answer':phase(),id=atStep();return{id:r.id,name:nm(r),from:r.from,slug:r.slug,done:p.n,total:p.k.length,on:p.on,ph,step:id?T[id].n:'',text:clash?'changed on another device too, choose which answers stay':sayRun(ph,id),action:clash?'Choose':doRun(ph),last:r.upd}});
-const runs=()=>Object.values(RECS).map(runOf);
+/* While its model is in the slicer the line on the dashboard says what to press there. */
+const sayFlow=()=>{const m=modelOf(flow.key);return cards().includes(m.card)?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer'};
+const runOf=r=>as(r,()=>{const p=sum(r),clash=!!CLASH[r.id],ph=clash?'answer':phase(),id=atStep(),fl=!clash&&!!flow&&flow.id===r.id;return{id:r.id,name:nm(r),from:r.from,slug:r.slug,state:stateOf(r),why:r.why,done:p.n,total:p.k.length,on:p.on,ph,...(ph==='printing'?{pct:pct(r)}:{}),step:id?T[id].n:'',text:clash?'changed on another device too, choose which answers stay':fl?sayFlow():sayRun(ph,id),action:clash?'Choose':fl?'Back to the test':doRun(ph),last:r.upd}});
+const runs=()=>Object.values(RECS).filter(r=>r!==draft).map(runOf);
 let told='';
-function sayRuns(){const l=runs(),k=JSON.stringify(l.map(({last,...x})=>x));
+function sayRuns(news){const l=runs(),k=JSON.stringify(l.map(({last,...x})=>x));if(news===1&&k===told)return;
  try{localStorage.setItem('tmLabRuns',JSON.stringify(l))}catch(e){}
  if(k===told)return;told=k;drawLists();if(B.resinsChanged)B.resinsChanged()}
+
+/* ---- which test is the active one ----
+   state: active (one, its resin is in the vat) | started | postponed (with why) | finished.
+   Kept in the record, so every device knows. '' = a record from before 0.3: begun; until one of
+   them is given a state, the one printing or with its resin in the vat counts as the active. */
+const STATES=['active','started','postponed','finished'],LIMIT=5;
+const LIMIT_TX=LIMIT+' tests at once is the limit. Finish or postpone one.';
+const over=r=>as(r,phase)==='finished';
+function active(){const l=Object.values(RECS).filter(r=>!over(r)),a=l.filter(r=>r.state==='active').sort((x,y)=>y.stAt-x.stAt)[0];
+ if(a||l.some(r=>r.state))return a||null;
+ const on=l.sort((x,y)=>sum(y).on-sum(x).on||y.upd-x.upd);return on.find(r=>r.run&&!r.run.ended)||on.find(inVat)||null}
+const stateOf=r=>over(r)?'finished':r===active()?'active':r.state==='postponed'?'postponed':'started';
+let draft=null;                    // a test being entered: it counts once "Start the test" is pressed
+const dropDraft=()=>{if(!draft)return;const d=draft;draft=null;if(fresh===d)fresh=null;if(S===d)S=null;removeRec(d.id)};
+const counts=r=>!!RECS[r.id]&&r!==draft&&['active','started'].includes(stateOf(r));
+const atLimit=r=>!counts(r)&&Object.values(RECS).filter(counts).length>=LIMIT;
+const setState=(r,s,why)=>{r.state=s;r.why=why||'';r.stAt=Date.now()};
+function makeActive(r){const a=active();if(a&&a!==r){setState(a,'started');mark(a)}setState(r,'active');mark(r)}
+/* Its profile becomes the one in use. A resin that has none on the printer gets one with the
+   numbers its test starts from. */
+async function useOwn(r){
+ const l=(await B.api('/api/resin-profile')).profiles||[],free=l.map(p=>p.name);
+ if(!r.from||!free.includes(r.from)){
+  const id=freeId(nm(r),free);await B.api('/api/resin-profile/save',{method:'POST',body:form({...profileForm(id,nm(r),{t:r.known||r.start,base:r.base,bl:r.bl,lh:r.lh,own:as(r,props)}),mode:'new'})},15000);
+  if(!((await B.api('/api/resin-profile')).profiles||[]).some(p=>p.name===id)){await B.api('/api/resin-profile/delete',{method:'POST',body:form({name:id})}).catch(()=>{});throw new Error('The printer lists 16 resin profiles at most. Delete one you do not use.')}
+  r.from=id;mark(r)}
+ await selectProfile(r.from)}
+async function activate(id){
+ const r=RECS[id],s=B.status()||{};if(!id){const a=active();if(!a)return;if(s.busy)throw new Error('The printer is printing. Finish the print first.');setState(a,'started');mark(a);return void await flush().catch(()=>{})}
+ if(!r)throw new Error('This test could not be read. Reload the page.');
+ if(s.busy){if(r===active())return;throw new Error('The printer is printing. Finish the print before you switch the test.')}
+ const g=guard();if(g)throw new Error(g);if(atLimit(r))throw new Error(LIMIT_TX);
+ if(!await claim())throw new Error('The printer is being prepared for a test. Try again in a moment.');
+ try{await takeCount().catch(()=>{});await useOwn(r)}finally{starting=false}
+ if(over(r))r.saved=false;makeActive(r);sayRuns();if(S&&seen())draw();await flush().catch(()=>{})}
+async function postpone(id,why){const r=RECS[id];if(!r)return;
+ if(r.run&&!r.run.ended&&(B.status()||{}).busy)throw new Error('This test is printing now. Wait for the print to end.');
+ setState(r,'postponed',String(why||'').trim().slice(0,80));mark(r);await flush().catch(()=>{})}
 
 /* ---- the tests of one resin ---- */
 const testRow=id=>{const s=st(id),on=S.sel[id],act=live(),cur=act||S.scr==='advice'?S.step:next(),me=id===cur,free=S.found&&st('town')==='done';
  const say=s==='done'?res(id):s==='wait'?'Printed, waits for your answers':!on?'Skipped':T[id].d+(T[id].time===UNKNOWN?'':', '+(T[id].pick||'')+T[id].time)+(T[id].raw?', model not tried yet':'');
- const btn=(k,t,sec)=>`<button class="${sec?'sec':''}" data-${k}="${id}">${t}</button>`,later='<span class="lt">later</span>';
+ const btn=(k,t,sec)=>`<button class="${sec?'sec':''}" data-${k}="${id}">${t}</button>`,later=labs()?'':'<span class="lt">later</span>',nx=labs()&&me&&s==='todo'&&on&&!act?'Next: ':'';
  const go=me&&(act||S.scr==='advice')?btn('cont',doRun(phase())):act?(s==='todo'&&on?later:''):s==='done'?btn('open',id==='mini'?'Another figure':'Repeat',1):s==='wait'?btn('eval','Answer'):!on?btn('unskip','Bring back',1):(must(id)?'':btn('skip','Skip',1))+(me?btn('open','Start'):free?btn('open','Start',1):later);
- return`<div class="ts ${on||s!=='todo'?'':'off'} ${me?'cur':''}" data-test="${id}"><div class="tx"><b>${s==='done'?'<span class="ok">✓</span> ':''}${T[id].n}${must(id)?'':' <small>optional</small>'}</b><small>${say}</small></div>${go}</div>`};
+ return`<div class="ts ${on||s!=='todo'?'':'off'} ${me?'cur':''}" data-test="${id}"><div class="tx"><b>${s==='done'?'<span class="ok">✓</span> ':''}${T[id].n}${must(id)?'':' <small>optional</small>'}${weighs(id)&&s==='todo'&&on?' <small class="run">⚖ weigh the vat</small>':''}</b><small>${nx+say}</small></div>${go}</div>`};
 const testList=()=>ORD.filter(fits).map(testRow).join('')
  +(S.later.length?`<h3>Check later</h3><ul class="lat">${S.later.map(l=>`<li>${day(l.d)} - ${T[l.id].laterN}</li>`).join('')}</ul>`:'')
- +(st('town')==='done'?`<div class="row">${b('done','See the result',1)}</div>`:'')
+ +(st('town')==='done'?`<div class="row">${b('done',nextUp()?'Finish here, see the result':'See the result',1)}</div>`:labs()?'<p class="sm mut">The result can be seen after the Town test, not all tests are needed.</p>':'')
  +`<details><summary>Manage this test</summary><div class="row">${b('edit','Name and type',1)}${b('copy','Save a copy to a file',1)}${inPage()?'':b('again','Start this resin over',1)+b('remove','Delete',1)}</div></details>`;
 /* What the buttons of the list do. true = the wizard has to show something now. */
 function pickTest(d){

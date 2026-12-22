@@ -86,7 +86,7 @@ const GUIDE=[
  u:'The photo of the result.'}];
 const GWEIGH={id:'weigh',n:'Weighing the resin',
  p:['The printer counts only the volume of the model. Some resin also stays on the part, on the plate and on the film, so a real print takes more. Two weighed prints of different size teach the printer how much more.'],
- how:['Put the vat with resin on a scale before Town, without the plate','After the print let the plate drip and weigh the vat again','Do the same with the Detail plate, or with Stretching for rubber'],
+ how:['Before Town fill the vat to its line and put it on a scale, without the plate. The wizard works out the density from the weight','Not filled to the line? Press that link: the saved density is used','After the print let the plate drip and weigh the vat again','Do the same with the Detail plate, or with Stretching for rubber'],
  see:[['Only one print weighed','A rough number.'],['Both weighed','An exact one.'],['Resin added during the print','Leave the weight empty.']],
  u:'The profile. The printer then shows the real resin use.'};
 const GAFTER=['When the result is ready','Save the profile and pick it under Settings, Resin when you print with this resin. The result says which numbers were measured and which are usual values.'];

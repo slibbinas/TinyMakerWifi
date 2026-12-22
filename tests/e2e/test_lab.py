@@ -1434,8 +1434,9 @@ def test_pilki_krastai_ir_sverimas(lab, printer):
     lab.start('town')
     lab.weigh(now='50')
     assert 'An empty vat weighs 56.56 g' in lab.text()
-    lab.weigh(now='74,4', dens='1.10')
-    assert 'In the vat: 16.2 ml' in lab.text()
+    lab.go('notfull')
+    lab.weigh(now='74,4')
+    assert '16.2 ml' in lab.text() and 'the usual 1.10 g/ml' in lab.text()
     lab.print_()
     lab.judge('Town')
     assert [x['form'] for x in printer.card.log if x['path'] == '/api/vat/weight'] == [{'grams': '74.4'}]
@@ -1446,13 +1447,15 @@ def test_pilki_krastai_ir_sverimas(lab, printer):
     lab.weigh(a='60')
     assert 'Too far apart' in lab.text()
     lab.weigh(a='71.7')
-    assert 'Used 2.7 g = 2.45 ml. The printer counted 1.43 ml.' in lab.text()
+    assert re.search(r'2\.7 g\s.*1\.10 g/ml\s.*2\.45 ml\s.*1\.43 ml', lab.text(), re.S)
     lab.answer(stick='yes', thin='ok', win='open')
     assert lab.page.locator('#labHost [data-w=a]').input_value() == '71.7'
     lab.go('eval')
     lab.adv()
 
     lab.start('det')
+    assert lab.page.locator('#labHost [data-w=now]').input_value() == ''        # not known to be filled to the line
+    lab.go('notfull')
     assert lab.page.locator('#labHost [data-w=now]').input_value() == '71.7'    # nothing printed since Town
     lab.print_()
     lab.judge('Detail plate')
@@ -1590,7 +1593,7 @@ def test_etikete_be_pilku(lab, printer):
     lab.go('nogrey')
     assert 'No grey pixels' in lab.text() and not [x for x in printer.card.log if x['path'] in ('/upload', '/api/print/start')]
     lab.start('pull')                                                # rubber has no detail plate: Stretching is weighed instead
-    assert 'Two prints of different size' in lab.text() and 'the Town' in lab.text()
+    assert 'Fill the vat to the 15 ml line and weigh it' in lab.text()
     lab.go('all')
     lab.go('done')
     assert '255, no grey pixels' in lab.text() and 'not measured' in lab.text()
@@ -1632,6 +1635,190 @@ def test_testas_pradetas_sena_versija(lab, printer, cubes):
     assert ('Time' if cubes else 'First layers') in cur
     lab.start('time' if cubes else 'base')
     assert lab.page.locator('#labHost [data-go=ask]').is_enabled()
+
+
+@pytest.fixture
+def labs(lab):
+    """The dashboard with "Resin labs": it lists the tests and draws the line above every page itself."""
+    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'openResins:resinsGoRun,.*?dryRunSet\(false\),', '', a.text()).replace(
+        "openLab:()=>openView('lab')", "strip:true,openLabs:()=>{window.LABS=(window.LABS||0)+1;openView('stats')},saved:(n,i)=>{window.SAVED=[n,i]},resin:()=>({name:resinSel,display:resinTitle(resinSel)}),openLab:()=>openView('lab')")))
+    lab.page.goto('about:blank')
+    lab.page.goto('http://127.0.0.1:%d/' % lab.srv.server_port)
+    lab.page.wait_for_function('typeof labGo==="function"')
+    return lab
+
+
+def runs(lab):
+    return {r['name']: r for r in lab.page.evaluate('labUi.runs()')}
+
+
+def err(lab, call):
+    return lab.page.evaluate('()=>labUi.%s.then(()=>"",e=>e.message)' % call)
+
+
+def labs_new(lab, name):
+    lab.page.evaluate('n=>labGo({fresh:true,name:n})', name)
+    lab.page.wait_for_function("n=>document.querySelector('#labHost')?.shadowRoot?.querySelector('#nm')?.value===n", arg=name)
+    lab.go('begin')
+    lab.page.wait_for_function("n=>labUi.runs().some(r=>r.name===n&&r.state==='active')", arg=name)
+    lab.page.locator('#labHost [data-test=strip] [data-open]').wait_for()
+
+
+def test_labs_viena_aktyvi(labs, printer):
+    """One test is active, its profile is the one in use; the others wait; five at once and no more."""
+    lab, page, p = labs, labs.page, printer.card.p
+    page.evaluate("labGo({fresh:true,name:'Never begun'})")
+    page.wait_for_selector('#labHost #nm')
+    page.locator('#labHost [data-type=tough]').click()
+    lab.go('home')
+    assert runs(lab) == {} and page.evaluate('LABS') == 1             # Cancel leaves nothing
+    labs_new(lab, 'Alpha')
+    assert p['selected'] == 'alpha' and p['profiles']['alpha']['regularExposure'] == 14
+    labs_new(lab, 'Beta')
+    r = runs(lab)
+    assert p['selected'] == 'beta' and (r['Alpha']['state'], r['Beta']['state']) == ('started', 'active')
+    a, b = r['Alpha']['id'], r['Beta']['id']
+    page.evaluate('i=>labUi.activate(i)', a)
+    assert p['selected'] == 'alpha' and [runs(lab)[n]['state'] for n in ('Alpha', 'Beta')] == ['active', 'started']
+    page.evaluate("i=>labUi.postpone(i,'waiting for a new film')", b)
+    assert (runs(lab)['Beta']['state'], runs(lab)['Beta']['why']) == ('postponed', 'waiting for a new film')
+    for n in ('C1', 'C2', 'C3', 'C4'):
+        labs_new(lab, n)
+    limit = '5 tests at once is the limit. Finish or postpone one.'
+    assert err(lab, "activate('%s')" % b) == limit
+    page.evaluate("labGo({fresh:true,name:'Sixth'})")
+    page.wait_for_selector('#labHost #nm')
+    lab.go('begin')
+    page.locator('#labHost dialog', has_text=limit).wait_for()
+    assert 'Sixth' not in runs(lab)
+    lab.go('close')
+    page.evaluate("labUi.activate('')")
+    assert 'active' not in [x['state'] for x in runs(lab).values()] and p['selected'] == 'c4'
+    assert page.evaluate('i=>labUi.activate(i).then(()=>"")', a) == ''   # going on with a begun one is not a sixth
+    lab.settled()
+    page.reload()                                                    # the states are on the card
+    page.wait_for_function('typeof labEnsure==="function"')
+    page.evaluate('labEnsure().then(u=>u.pull())')
+    assert [runs(lab)[n]['state'] for n in ('Alpha', 'Beta', 'C4')] == ['active', 'postponed', 'started'] and runs(lab)['Beta']['why'] == 'waiting for a new film'
+    assert lab.errors == []
+
+
+def test_labs_sverimas_ir_rezultatas(labs, printer):
+    """Town with the vat filled to its line: the density comes from the weight. The result changes the resin only when told to."""
+    lab, page, p = labs, labs.page, printer.card.p
+    labs_new(lab, 'Alpha')
+    rid = runs(lab)['Alpha']['id']
+    lab.settle_time()
+    page.evaluate('labUi.test.state().DIRTY[labUi.test.state().S.id]=1')
+    page.evaluate('i=>labGo({id:i})', rid)
+    page.locator('#labHost [data-test=town]', has_text='weigh the vat').locator('[data-open]').click()
+    assert '15 ml' in lab.text() and 'Is Alpha in the vat' in lab.text()
+    lab.weigh(now='50')
+    lab.go('ask')
+    page.locator('#labHost dialog', has_text='Check the weight').wait_for()
+    lab.go('close')
+    lab.weigh(now='73.4')
+    assert 'Density of this resin: 1.12 g/ml, calculated from your weight.' in lab.text()
+    printer.card.layer = .2
+    lab.go('ask')                                                    # the button itself is the consent
+    page.wait_for_function("!document.getElementById('homeView').classList.contains('hidden')&&statusData.busy")
+    page.wait_for_function("labUi.runs()[0].pct>0")
+    assert not page.locator('#labBar').count() and runs(lab)['Alpha']['ph'] == 'printing'
+    assert 'printing' in err(lab, "activate('')") and 'printing now' in err(lab, "postpone('%s')" % rid)
+    assert p['profiles']['tinymakerlab']['density'] == 1.123
+    page.evaluate('i=>labGo({id:i})', rid)
+    lab.see('Town is printing')
+    printer.card.layer = .01
+    lab.judge('Town')
+    page.wait_for_function("labUi.test.state().S.cur.w.raw>0", timeout=15000)
+    lab.weigh(a='70.7')
+    assert '= 12.6 ml left' in lab.text() and 'Before the print: 73.4 g = 15.0 ml.' in lab.text()
+    assert re.search(r'2\.7 g\s.*1\.12 g/ml\s.*2\.40 ml\s.*1\.43 ml', lab.text(), re.S)
+    lab.answer(stick='yes', thin='ok', win='open')
+    lab.go('eval')
+    lab.adv()
+    lab.go('all')
+    page.locator('#labHost button', has_text='Finish here, see the result').click()
+    page.locator('#labHost .now', has_text='14.0 s').wait_for()
+    assert re.search(r'Exposure\s+14\.0 s\s+7\.8 s', lab.text()) and 'weighed once, rough' in lab.text()
+    lab.go('keep')
+    page.locator('#labHost dialog [data-ans="1"]').click()           # leave it
+    page.wait_for_function("document.getElementById('labView').classList.contains('hidden')")
+    assert p['profiles']['alpha']['regularExposure'] == 14 and runs(lab)['Alpha']['state'] == 'active'
+    page.evaluate('i=>labGo({id:i})', rid)
+    if not lab.has('.now'):
+        lab.go('done')
+    page.locator('#labHost .now', has_text='14.0 s').wait_for()
+    lab.go('save')                                                   # as new: the old one stays
+    assert page.locator('#labHost #pn').input_value() == 'Alpha (mine)'
+    lab.go('close')
+    lab.go('update')
+    page.wait_for_function('window.SAVED')
+    assert page.evaluate('SAVED') == ['alpha', rid] and p['selected'] == 'alpha' and 'alpha-010' not in p['profiles']
+    assert (p['profiles']['alpha']['regularExposure'], p['profiles']['alpha']['density'], p['config']['regularExposure']) == (7.8, 1.123, 7.8)
+    assert runs(lab)['Alpha']['state'] == 'finished' and page.evaluate('i=>labUi.share(i).then(x=>!!x)', rid)
+    assert lab.errors == []
+
+
+def test_labs_nauja_salia_ir_palikti(labs, printer):
+    """Save as new puts a profile next to the old one; Keep as is closes the test and changes nothing."""
+    lab, page, p = labs, labs.page, printer.card.p
+    ids = {}
+    for n in ('Alpha', 'Beta'):
+        labs_new(lab, n)
+        ids[n] = runs(lab)[n]['id']
+        lab.settle_time()
+        page.evaluate("()=>{const{S}=labUi.test.state();S.res.town={...S.res.time};labUi.test.draw()}")
+        lab.go('done')
+        page.locator('#labHost .now', has_text='14.0 s').wait_for()
+        if n == 'Alpha':
+            lab.go('save')
+            lab.go('pset')
+            page.locator('#labHost dialog', has_text='Is this resin in the vat now?').wait_for()
+            page.locator('#labHost dialog [data-ans="1"]').click()
+            page.wait_for_function('window.SAVED')
+        else:
+            lab.go('keep')
+            lab.yes()
+            page.wait_for_function("document.getElementById('labView').classList.contains('hidden')")
+    assert page.evaluate('SAVED') == ['alpha-mine', ids['Alpha']]
+    assert [p['profiles'][k]['regularExposure'] for k in ('alpha', 'alpha-mine', 'beta')] == [14, 7.8, 14]
+    assert {n: r['state'] for n, r in runs(lab).items()} == {'Alpha': 'finished', 'Beta': 'finished'}
+    assert lab.errors == []
+
+
+def test_labs_seni_irasai(labs, printer):
+    """Records written by 0.2: reading them changes nothing on the card; the one with its resin in the vat is the active one."""
+    lab, page, p = labs, labs.page, printer.card.p
+    done = dict(st='done', t=9.5, base=35, model='', a={}, ph=[], note='', at=1)
+    old = dict(ok=True, v=1, id='r-old1', rev=7, upd=1000, dev='x', scr='print', name='Resione 217', type='tough', clear=True, ww=False, thick=True, wait=0, lh=.05,
+               center=14, base=18, bl=4, start=9.8, tall=None, known=None, slug='', buy='', own={}, bases=[dict(done, base=18, a=dict(fell='no', six='push', nine='push'), note='good')],
+               rests=[], prints=[], figs=[], clr=[], wb=dict(g='71.2', k='@0'), dens='1.13', fig=None, dec=None, later=[], cur=None, run=None, step='rest', t=9.8, found=None, saved=False,
+               sel=dict(strip=True, base=True, rest=True, time=True, town=True, det=True, bend=True), res=dict(strip=dict(done, a=dict(bar='6')), base=dict(done, base=18)))
+    old['from'] = 'resione-217'
+    p['profiles']['resione-217'] = dict(p['profiles']['fast'], display='Resione 217', builtin=False)
+    p['selected'] = 'resione-217'
+    files = {}
+    for i, n in (('r-old1', 'Resione 217'), ('r-old2', 'Other old')):
+        f = printer.card.root / 'tmlab' / (i + '.json')
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(json.dumps(dict(old, id=i, name=n, **({} if i == 'r-old1' else {'from': 'other'}))))
+        files[f] = f.read_bytes()
+    page.evaluate('loadResinProfiles().then(labEnsure).then(u=>u.pull())')
+    r = runs(lab)
+    assert (r['Resione 217']['state'], r['Other old']['state']) == ('active', 'started')
+    assert (r['Resione 217']['done'], r['Resione 217']['text']) == (2, 'next: Wait')
+    page.evaluate("labGo({id:'r-old1'})")
+    page.locator('#labHost [data-test=rest] [data-open]').wait_for()
+    page.wait_for_timeout(2500)
+    s = page.evaluate("labUi.test.state().RECS['r-old1']")
+    for k in ('base', 'start', 'dens', 'bases', 'wb', 'sel', 'known', 'rev'):
+        assert {x: s['sel'].get(x) for x in old['sel']} == old['sel'] if k == 'sel' else s[k] == old[k] or k == 'bases' and s[k][0]['note'] == 'good', k
+    assert all(f.read_bytes() == b for f, b in files.items())
+    page.evaluate("labUi.activate('r-old1')")
+    j = json.loads((printer.card.root / 'tmlab' / 'r-old1.json').read_text())
+    assert (j['state'], j['base'], j['dens'], j['bases'][0]['note']) == ('active', 18, '1.13', 'good') and p['selected'] == 'resione-217'
+    assert lab.errors == []
 
 
 @pytest.fixture

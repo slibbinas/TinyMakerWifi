@@ -24,7 +24,7 @@ label.ck{display:flex;gap:8px;align-items:center;min-height:40px;font-size:15px;
 .big{font-size:38px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .mod img{max-width:100%}
 .mod{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}.mod img{width:220px;height:165px;object-fit:contain;border-radius:8px;background:#3c3c40}.art{width:220px;height:165px;background:#3c3c40;border-radius:8px;flex:none}.art.wide{width:100%;max-width:520px;height:auto;display:block}.gap{margin-top:12px}.mod img.wide{width:100%;max-width:440px;height:auto}
-table{border-collapse:collapse;width:100%;font-size:14px}td{border-bottom:1px solid var(--line);padding:6px 8px 6px 0;text-align:left}td:last-child{font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;font-size:13px;color:var(--muted);font-weight:400;padding:6px 8px 6px 0}td{border-bottom:1px solid var(--line);padding:6px 8px 6px 0;text-align:left}td:last-child{font-variant-numeric:tabular-nums}
 .bar{height:10px;border-radius:5px;background:var(--field);overflow:hidden;margin:14px 0 6px}.bar i{display:block;height:100%;background:var(--accent);width:0}
 .bar.busy i{width:35%;animation:b 1.2s ease-in-out infinite alternate}@keyframes b{to{margin-left:65%}}
 @media(prefers-reduced-motion:reduce){.bar.busy i{animation:none;width:100%}}
@@ -37,6 +37,7 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line2);bo
 [hidden]{display:none!important}
 .o4{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}.nr{max-width:220px}.n16{grid-template-columns:repeat(auto-fit,minmax(46px,1fr));margin-top:8px}.n16 .opt{align-items:center}
 .wg{border:1px solid var(--line);border-radius:10px;padding:4px 14px 14px;margin-top:18px;background:var(--field)}.wg h3{margin-top:10px}.wg input{display:block;background:var(--card);max-width:200px}.wg .f{grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}
+.wg .left{align-self:end;font-size:22px;padding-bottom:9px}.wg td{padding-right:14px}
 .et{margin:22px 0 8px;font-size:16px}.et small{font-weight:400;font-size:13px;color:var(--muted)}
 /* One line for a test or a resin: what it is, how it went, what to do. */
 .ts{display:flex;align-items:center;gap:8px 10px;border-top:1px solid var(--line);min-height:56px;padding:6px 0}.tx{flex:1 1 0;min-width:0}.tx b{font-weight:600}.tx small{display:block;font-size:13px;color:var(--muted)}.tx b small{display:inline;font-weight:400}

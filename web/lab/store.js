@@ -34,7 +34,7 @@ function tidyTest(c){c=c||{};const a={};Object.entries(c.a||{}).forEach(([k,v])=
 function tidy(r){const o=NEW(),s={...o};
  ['name','dec','step','fig','dev'].forEach(k=>{if(typeof r[k]==='string')s[k]=r[k].slice(0,60)});
  s.id=r.id;s.rev=+r.rev||0;s.upd=+r.upd||0;s.type=TYPES[r.type]?r.type:'std';s.clear=!!r.clear||r.type==='clear';s.ww=!!r.ww;s.thick=!!r.thick;s.wait=+r.wait===1?1:0;   // clear was a type until 0.1.4
- s.saved=!!r.saved;s.lh=+r.lh===.1?.1:.05;
+ s.saved=!!r.saved;s.state=STATES.includes(r.state)?r.state:'';s.why=String(r.why||'').slice(0,80);s.stAt=+r.stAt||0;s.lh=+r.lh===.1?.1:.05;
  s.center=numOr(r.center,14,RULES.limits.time);s.base=Math.round(numOr(r.base,35,RULES.limits.base));s.bl=Math.round(numOr(r.bl,4,RULES.limits.layers));
  s.t=numOr(r.t,null,RULES.limits.time);s.start=numOr(r.start,s.center,RULES.limits.time);s.found=numOr(r.found,null,RULES.limits.time);
  ORD.forEach(id=>{if(r.sel&&id in r.sel)s.sel[id]=!!r.sel[id];const q=r.res&&r.res[id];if(!q)return;
@@ -42,7 +42,7 @@ function tidy(r){const o=NEW(),s={...o};
  if(r.sel&&'plates' in r.sel&&!('steps' in r.sel))s.sel.steps=!!r.sel.plates;   // four plates until 0.1.5
  /* A test begun before 0.1.7: cubes already printed mean the first layers hold. */
  if(r.sel&&Object.keys(r.sel).length){if(!('base' in r.sel))s.sel.base=!r.known&&!(r.prints||[]).length;if(!('grey' in r.sel))s.sel.grey=s.sel.mini&&!(r.res&&r.res.mini)}
- s.bases=(r.bases||[]).map(tidyTest);s.rests=(r.rests||[]).map(tidyTest);s.dens=WG.test(r.dens)?r.dens:'';s.wb=r.wb&&WG.test(r.wb.g)?{g:r.wb.g,k:String(r.wb.k||'').slice(0,80)}:null;
+ s.bases=(r.bases||[]).map(tidyTest);s.rests=(r.rests||[]).map(tidyTest);s.dens=WG.test(r.dens)?r.dens:'';s.wb=r.wb&&WG.test(r.wb.g)?{g:r.wb.g,k:String(r.wb.k||'').slice(0,80),...(r.wb.full?{full:1}:{})}:null;
  s.prints=(r.prints||[]).map(tidyTest).filter(p=>p.model==='cube'||p.model==='town');s.figs=(r.figs||[]).map(tidyTest).filter(f=>FIG[f.a.fig]);s.clr=(r.clr||[]).map(tidyTest);
  s.later=(r.later||[]).filter(l=>T[l.id]&&/^\d{4}-\d\d-\d\d$/.test(l.d)).map(l=>({id:l.id,d:l.d}));
  if(!T[s.step])s.step=null;if(!FIG[s.fig])s.fig=null;s.cur=r.cur&&s.step?tidyTest(r.cur):null;
@@ -63,7 +63,7 @@ const syncText=()=>({clash:'Changed on another device too. The answers of this b
  err:'Saved in this browser only: '+sync.t})[sync.s]||'';
 /* Why the card cannot be used right now; '' = it can. */
 const cardBusy=()=>{const s=B.status();return!s||s.busy?'wait':!s.sdReady?'no SD card':''};
-const save=()=>{if(S&&!(blank(S)&&!RECS[S.id]))mark(S);schedule()};
+const save=()=>{if(S&&S!==draft&&!(blank(S)&&!RECS[S.id]))mark(S);schedule()};
 function mark(r){if(seen())delete CLASH[r.id];r.upd=Date.now();if(r.id!=='settings'){r.dev=DEV;RECS[r.id]=r;sayRuns()}DIRTY[r.id]=1;putRec(r.id,r)}
 const schedule=()=>{clearTimeout(pushT);pushT=setTimeout(()=>flush().catch(()=>{}),1200)};
 

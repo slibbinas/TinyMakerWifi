@@ -92,6 +92,8 @@ const densOk=()=>nf(dens())>=USE.density[0]&&nf(dens())<=USE.density[1];
 const second=()=>S.type==='flex'&&!S.sel.det?'pull':'det';
 const weighs=id=>id==='town'||id===second();
 const lastOf=id=>{if(id==='town')return S.prints.filter(p=>p.model==='town'&&p.w).at(-1);const r=S.res[id];return r&&(r.st==='wait'?r.cur:r)};
+/* The vat filled to its line holds a known volume, so one weight gives the density. */
+const lineDens=g=>(nf(g)-VAT.g)/VAT.ml,lineOk=g=>lineDens(g)>=USE.density[0]&&lineDens(g)<=USE.density[1];
 const usedMl=c=>{const w=c&&c.w,b=w?nf(w.b):0,a=w?nf(w.a):0;return a&&b>a&&densOk()?(b-a)/nf(dens()):0};
 const weighed=()=>['town',second()].map(id=>({id,c:lastOf(id)})).filter(x=>x.c&&x.c.w&&x.c.w.raw>0&&usedMl(x.c)&&!farOff(usedMl(x.c),x.c.w.raw)).map(x=>({id:x.id,raw:x.c.w.raw,used:usedMl(x.c)})).sort((x,y)=>x.raw-y.raw);
 const calib=()=>calibrate(weighed(),VAT.ml);

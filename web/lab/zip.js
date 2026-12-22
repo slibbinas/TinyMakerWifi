@@ -27,6 +27,6 @@ async function importRec(f){
   const id='r-'+uid(),map={};for(const[n,d]of Object.entries(j.photos||{})){if(!PHN.test(n)||!/^data:image\/jpeg;base64,/.test(d))continue;const u=Uint8Array.from(atob(d.split(',')[1]),c=>c.charCodeAt(0));if(u.length>890000)continue;
    const m=map[n]=id+'-p'+uid()+'.jpg';PH[m]={name:m,blob:new Blob([u],{type:'image/jpeg'}),up:false};put('ph',PH[m])}
   const r=tidy({...j.rec,id,rev:0,run:null}),fix=c=>{if(c&&c.ph)c.ph=c.ph.filter(p=>map[p.n]).map(p=>({...p,n:map[p.n]}))};
-  if(r.scr==='run')r.scr='path';r.bases.forEach(fix);r.rests.forEach(fix);r.prints.forEach(fix);r.figs.forEach(fix);r.clr.forEach(fix);fix(r.cur);Object.values(r.res).forEach(q=>{fix(q);fix(q.cur)});
-  if(!Object.keys(r.sel).length){S=r;preset();S=null}mark(r);schedule();draw()}
+  if(r.scr==='run')r.scr='path';if(r.state==='active')r.state='started';if(labs()&&atLimit(r))setState(r,'postponed','imported copy');r.bases.forEach(fix);r.rests.forEach(fix);r.prints.forEach(fix);r.figs.forEach(fix);r.clr.forEach(fix);fix(r.cur);Object.values(r.res).forEach(q=>{fix(q);fix(q.cur)});
+  if(!Object.keys(r.sel).length){S=r;preset();S=null}mark(r);schedule();if(labs()){S=null;dropDraft();draw();B.openLabs()}else draw()}
  catch(e){note('This is not a Resin lab copy.')}}

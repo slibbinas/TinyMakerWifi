@@ -33,6 +33,8 @@ const vatOf=c=>{VAT={g:+c.vatEmptyG||VAT.g,ml:+c.vatMl||VAT.ml}};
    count as soon as another resin is selected, so it is read before the old one goes back. */
 const uncounted=()=>Object.values(RECS).find(r=>r.cur&&r.cur.w&&r.cur.w.raw===-1);
 async function takeCount(){const r=uncounted();if(!r)return;const c=await B.api('/api/config'),w=r.cur&&r.cur.w;if(!w)return;vatOf(c);w.raw=+c.lastPrintRawMl>0?+c.lastPrintRawMl:0;mark(r);schedule();if(S===r&&$('#wo'))$('#wo').innerHTML=usedTx(r.cur)}
+/* The user's choice from now on, not a test's: nothing has to go back after it. */
+async function selectProfile(name){await B.api('/api/resin-profile/select',{method:'POST',body:form({name})},15000);SET.prev='';SET.vat=null;mark(SET);schedule();await refresh();await readSel()}
 let restoring=false,restoreAt=0;
 /* From the first profile request until the print has started (or failed) the profile is
    ours: the two-second tick must not give the old one back in the middle of it. */
@@ -63,11 +65,11 @@ async function sendZip(key){const m=modelOf(key);work('Sending the model to the 
 
 /* Asked again right before a print: a dry run hardens nothing, so there would be nothing to judge. */
 async function fit(){await B.refreshStatus().catch(()=>{});const g=guard()||((B.status()||{}).dryRun?'Dry run is on: the light stays off, so nothing would harden. Turn it off first.':'');if(g){draw();note(g)}return!g}
-async function startPrint(){
- if(!await fit())return;
+async function startPrint(plain){
+ if(!await fit())return;if(labs()&&atLimit(S))return note(LIMIT_TX);
  if(modelOf(modelKey()).zip&&!cardModel(modelKey())){try{await sendZip(modelKey())}catch(e){done();return note(e.message)}done();if(!await fit())return}
  const model=cardModel(modelKey());if(!model)return note('This model is not on the printer yet.');
- const s=B.status(),o=setup(),wb=weighs(S.step)?before():'';
+ const s=B.status(),wb=!plain&&weighs(S.step)?before():'';if(wb&&S.wb.full)S.dens=lineDens(wb).toFixed(3);const o=setup();
  if(s.askRefill&&!wb&&await ask('Is the vat full?','The printer counts how much resin is left.',[['Yes, filled full',1],['No',0]])===1)await B.api('/api/vat/refilled',{method:'POST'}).catch(()=>{});
  work('Preparing the printer...');
  if(!await claim())return;
@@ -75,13 +77,13 @@ async function startPrint(){
   if(!await setProfile(o)){done();return}
   if(wb)await B.api('/api/vat/weight',{method:'POST',body:form({grams:nf(wb)})}).catch(()=>{});   // after the profile: the printer counts with its density
   S.cur={t:S.t,base:S.base,model:T[S.step].model||S.step,a:S.step==='mini'?{fig:S.fig}:S.step==='rest'?{s:String(S.wait)}:{},ph:[],note:'',at:Date.now(),...(wb?{w:{b:wb,a:'',raw:0}}:{})};
-  S.run={model,at:Date.now(),lp:(s.lastPrint&&s.lastPrint.at)||0,seen:false,ended:''};S.scr='run';mark(S);await flush();
+  S.run={model,at:Date.now(),lp:(s.lastPrint&&s.lastPrint.at)||0,seen:false,ended:''};S.scr='run';makeActive(S);await flush();
   const url=f=>'/api/print/start?name='+encodeURIComponent(model)+(f?'&force=1':'');
   let r=null;await ours();try{r=await B.api(url(0),{method:'POST'},15000)}catch(e){if(!await started(model))throw e}
   if(r&&r.warning==='low_resin'){done();
    if(await ask('Little resin left','By the printer\'s count there is '+r.vatRemainingMl+' ml.',[['Start anyway',1],['Cancel',0]])!==1)throw new Error('');
    await ours();try{await B.api(url(1),{method:'POST'},15000)}catch(e){if(!await started(model))throw e}}
-  S.run.at=Date.now();S.wb=null;pour();done();B.refreshStatus();go('run')}
+  S.run.at=Date.now();S.wb=null;pour();done();B.refreshStatus();go('run');if(labs())B.openView('home')}
  catch(e){done();S.run=null;S.cur=null;S.scr='print';draw();starting=false;restoreAt=0;restoreProfile();if(e.message)note(e.message)}
  finally{starting=false}}
 /* The answer got lost on the way: did the print start all the same? */
@@ -90,9 +92,9 @@ async function started(model){for(let i=0;i<4;i++){await pause(1500);await B.ref
 /* From now on the vat holds this resin. */
 const pour=()=>{SET.vat={id:S.id,sel:SET.prev};mark(SET)};
 async function startStrip(){
- if(!await fit())return;work('Preparing the printer...');if(!await claim())return;
+ if(!await fit())return;if(labs()&&atLimit(S))return note(LIMIT_TX);work('Preparing the printer...');if(!await claim())return;
  try{if(!await setProfile({t:S.center,base:S.base,bl:S.bl,lh:S.lh,own:props()})){done();return}
-  S.cur={t:S.center,base:S.base,model:'strip',a:{},ph:[],note:'',at:Date.now()};S.run=null;pour();done();go('run')}
+  S.cur={t:S.center,base:S.base,model:'strip',a:{},ph:[],note:'',at:Date.now()};S.run=null;makeActive(S);pour();done();go('run')}
  catch(e){done();note(e.message);starting=false;restoreAt=0;restoreProfile()}
  finally{starting=false}}
 
@@ -120,7 +122,7 @@ async function prepare(key){
  if(m.file){work('Loading the model...');
   try{const r=await fetch(B.GHP+'lab/models/'+m.file+'.stl.gz');if(!r.ok)throw new Error('HTTP '+r.status);file=new File([await gunzip(await r.arrayBuffer())],m.card+'.stl')}
   catch(e){done();return note('Could not download the model, the internet is needed once. '+e.message)}}
- done();flow={key,own:!file};B.openView('home');B.slicerOpen(true);
+ done();flow={key,own:!file,id:S.id};B.openView('home');B.slicerOpen(true);
  if(!await B.slicerLoadMod()){flow=null;B.openLab();return note('The slicer did not load. Check the internet connection and try again.')}
  /* The support type goes first: with "no" the slicer keeps the part as the file has it. */
  radio('slicerFitBy','flat');radio('slicerSize','keep');radio('slicerSupType',m.sup);radio('slicerRaft',m.raft);radio('slicerPlace',m.place);radio('slicerTip','0');radio('slicerSupDens','1');
@@ -142,7 +144,7 @@ const STRIP_CSS='#labBar{display:flex;align-items:center;gap:4px 14px;margin:0 0
 const rank=p=>p.ph==='printing'?3:p.ph==='answer'?2:inVat(RECS[p.id])?1:0;
 const begunRuns=()=>runs().filter(p=>p.ph!=='finished'&&(p.on||p.ph!=='ready')).sort((x,y)=>rank(y)-rank(x)||y.last-x.last);
 function drawStrip(){
- drawLists();const home=document.getElementById('homeView');if(!home)return;
+ drawLists();if(B.strip)return sayRuns(1);const home=document.getElementById('homeView');if(!home)return;
  if(!strip){const c=document.createElement('style');c.textContent=STRIP_CSS;document.head.append(c);
   strip=document.createElement('section');strip.id='labBar';strip.hidden=true;home.before(strip);
   strip.onclick=e=>{const x=e.target.closest('button');if(!x)return;const l=begunRuns(),a=x.dataset.a,r=flow?S:l[0]&&RECS[l[0].id];
@@ -152,7 +154,7 @@ function drawStrip(){
    drawStrip()}}
  const f=flow&&S,l=f?[]:begunRuns(),p=l[0],show=!home.classList.contains('hidden')&&!!(f||p&&(rank(p)>1||!barHidden()));
  strip.hidden=!show;if(!show)return;
- const m=f&&modelOf(flow.key),say=f?cards().includes(m.card)?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer'
+ const say=f?sayFlow()
   :(p.ph==='ready'?p.done+' of '+p.total+' done, ':'')+p.text+(l.length>1?' · '+(l.length-1)+' more waiting':'');
  const h=`<span>${esc(f?nm(S):p.name)} test <small>· ${esc(say)}</small></span><button type="button" class="${p&&p.ph==='printing'?'sec':''}" data-a="go">${f?'Back to the test':p.action}</button>${f?'':'<button type="button" class="l" data-a="all">All tests</button>'}${p&&rank(p)>1?'':'<button type="button" class="x" data-a="hide" title="Hide, nothing is deleted" aria-label="Hide this line, nothing is deleted">✕</button>'}`;
  if(strip.said!==h){strip.said=h;strip.innerHTML=h}}
