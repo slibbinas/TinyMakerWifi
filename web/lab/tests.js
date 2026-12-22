@@ -12,7 +12,7 @@ const TYPES={
 const T={
  strip:{n:'Strips',et:1,must:1,img:'strip',q:'From how many seconds does the resin cure at all?',time:'about 1 min',how:['Take the plate off and pour resin in','The printer lights 8 strips by itself, no model needed','Rinse the film with the strips and count the holes: strip no. 3 has 3 holes']},
  base:{n:'First layers',et:1,must:1,raw:1,img:'base',q:'How short can the first layers be and still hold the pads tight?',time:'about 1 h',how:['Take the plate out and push each handle sideways, at the top, with one finger: first the 6 mm, then the 9 mm','Note how hard you had to push. A pad that goes with almost no push holds too weakly']},
- rest:{n:'Wait before light',et:1,must:1,raw:1,img:'rest',q:'Does the resin need a moment to settle before each layer?',time:'about 18 min',how:['Wash and dry the squares','Compare the sides of the big square with the sides of the small one, not the top'],out:a=>a.s==='1'?'Wait 1 s':'No wait needed'},
+ rest:{n:'Wait before light',et:1,must:1,raw:1,img:'rest',q:'Does the resin need a moment to settle before each layer?',time:'about 45 min',how:['Wash and dry both pieces','Look along their sides against a light: the straight ones and the S-shaped cut, not the top'],out:a=>a.s==='1'?'Wait 1 s':'No wait needed'},
  time:{n:'Exact time',et:1,must:1,img:'cube',model:'cube',q:'What is the shortest time with the cube still flat?',time:'2 h each, usually 3-4 cubes'},
  town:{n:'AmeraLabs Town',et:1,must:1,img:'town',model:'town',q:'Do thin parts survive at this time?',time:'about 1 h 50 min'},
  fine:{n:'Fine cube',et:2,img:'fine',q:'Does the resin survive washing and drying?',time:'about 1 h 50 min',how:['Look at it right after taking it off','Wash it the same way as the big cube, and look again','Look once more when it is dry'],
@@ -75,7 +75,7 @@ const st=id=>S.res[id]?S.res[id].st:'todo',next=()=>route().find(id=>st(id)==='t
    a raft. Town and the figures are not ours: the user brings the file. */
 const LIFT={sup:'regular',raft:'3',place:'lift'},FLAT={sup:'no',raft:'0',place:'auto'};
 const MODELS={
- base:{file:'TM_padai',card:'TMLab-pads',...FLAT},rest:{file:'TM_base_testas',card:'TMLab-wait',...FLAT},grey:{zip:1,card:'TMLab-grey-edges'},
+ base:{file:'TM_padai',card:'TMLab-pads',...FLAT},rest:{file:'TM_laukimas',card:'TMLab-wait-S',...FLAT},grey:{zip:1,card:'TMLab-grey-edges'},
  time:{file:'TM_test_S16',card:'TMLab-cube',...LIFT},fine:{file:'TM_test_Dmax20',card:'TMLab-fine-cube',...LIFT},
  town:{card:'TMLab-town',size:30,by:'AmeraLabs',url:'https://ameralabs.com/blog/town-calibration-part/',...LIFT},
  det:{file:'TM_detales',card:'TMLab-detail',...FLAT},walls:{file:'TM_sieneles',card:'TMLab-walls',...FLAT},
