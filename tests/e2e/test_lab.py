@@ -271,7 +271,6 @@ def test_kitas_irenginys_ir_perkrovimas(lab, printer, browser, tmp_path):
     lab.print_()
     lab.see('Judge: Exact time')
     lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'a.jpg'))
-    lab.page.wait_for_selector('#labHost .ph img[src^="blob:"]')     # shrunk and added
     lab.answer(stick='yes', inside='clog', bottom='flat')
     lab.go('eval')
     lab.settled()
@@ -294,6 +293,25 @@ def test_kitas_irenginys_ir_perkrovimas(lab, printer, browser, tmp_path):
     lab.see('Time found: 11.9 s')
     assert card(printer)[0]['prints'][0]['a']['inside'] == 'open' and two.errors == []
     two.ctx.close()
+
+
+def test_nuotrauka_ir_iskart_next(lab, printer, tmp_path):
+    """Next right after a photo was picked waits until it is shrunk: the photo stays with the test."""
+    lab.new('Quick', 'std', False)
+    lab.strips()
+    lab.start('time')
+    lab.print_()
+    lab.see('Judge: Exact time')
+    lab.answer(stick='yes', inside='clog', bottom='flat')
+    lab.page.evaluate("()=>{const o=createImageBitmap;window.createImageBitmap=async(...a)=>{await new Promise(r=>setTimeout(r,1500));return o(...a)}}")
+    lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'a.jpg'))
+    lab.go('eval')
+    assert lab.page.locator('#labHost #evb').inner_text() == 'Adding the photo...'
+    lab.see('Shorter: 9.8 s')
+    lab.settled()
+    ph = card(printer)[0]['prints'][0]['ph']
+    assert len(ph) == 1 and (printer.card.root / 'tmlab' / ph[0]['n']).exists()
+    assert lab.errors == []
 
 
 def test_uzdaryta_spausdinant(lab, printer):

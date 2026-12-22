@@ -115,7 +115,7 @@ function dropPhoto(n){const p=PH[n];delete PH[n];drop('ph',n);if(urls[n]){URL.re
 /* ---- photos ---- */
 async function shrink(f){const b=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
  let q=.82,o;do{o=await new Promise(r=>c.toBlob(r,'image/jpeg',q));q-=.15}while(o&&o.size>880000&&q>.2);if(!o)throw new Error('no image');return o}
-function addPhoto(blob){const name=S.id+'-p'+uid()+'.jpg',p={name,blob,up:false};PH[name]=p;put('ph',p);return{n:name,kb:Math.round(blob.size/1024)}}
+function addPhoto(id,blob){const name=id+'-p'+uid()+'.jpg',p={name,blob,up:false};PH[name]=p;put('ph',p);return{n:name,kb:Math.round(blob.size/1024)}}
 const photo=p=>`<img data-ph="${p.n}" alt="">`;
 const photoBlob=async n=>{if(PH[n])return PH[n].blob;const r=await fetch('/api/lab/file?name='+n);if(!r.ok)throw new Error('HTTP '+r.status);const blob=await r.blob();PH[n]={name:n,blob,up:true};put('ph',PH[n]);return blob};
 /* Photos of other devices sit on the card; while it prints they stay blank. */
