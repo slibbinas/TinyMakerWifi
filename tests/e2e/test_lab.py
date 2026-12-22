@@ -343,6 +343,7 @@ def test_kol_kortele_skaitoma(lab, printer, browser):
     lab.new('On the card', 'std', False)
     lab.settled()
     ctx = browser.new_context()
+    ctx.route('**/', old_dashboard)
     page = ctx.new_page()
     page.route('**/api/lab/files', lambda r: None)                         # the card does not answer yet
     page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)
@@ -362,6 +363,7 @@ def test_kortele_buvo_uzimta(lab, printer, browser):
     lab.new('After the print', 'std', False)
     lab.settled()
     ctx = browser.new_context()
+    ctx.route('**/', old_dashboard)
     page = ctx.new_page()
     busy = [True]
 
@@ -614,7 +616,7 @@ def test_is_interneto_nieko_nepaleidzia(lab, printer, tmp_path, empty):
     if empty:
         lab.page.goto('about:blank')
         lab.page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)
-        lab.page.locator('#labMsg', has_text='Install it in Settings > Update').wait_for()
+        lab.page.locator('#labMsg', has_text='press Test it to install it').wait_for()
     else:
         lab.open()
     assert lab.page.evaluate('window.HACK') is None
@@ -808,6 +810,7 @@ def test_atidaryta_spausdinant(lab, printer, browser):
     lab.page.evaluate("localStorage.setItem('tmLabVer','9.9.9')")      # a newer one was installed, never opened here
     lab.open()
     two = browser.new_context()
+    two.route('**/', old_dashboard)
     page = two.new_page()
     page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)
     page.locator('#labMsg', has_text='If it is printing').wait_for()
