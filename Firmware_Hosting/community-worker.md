@@ -57,7 +57,10 @@ A wrong or missing key answers **404**.
 
 Values are checked against the same limits as the firmware's
 `/api/resin-profile/save` (`src/lib.mjs` `FIELDS`); out of range is refused, not clamped.
-Limits: 5 shares per printer key a day, 60 shares a day in total.
+Limits: 5 shares per printer key a day, 60 shares a day in total, and 8 GB of photos and
+models together (counter `stored` in table `daily`; R2 is free up to 10 GB, so R2 never
+bills). When full, new shares get 507 "Community storage is full"; deleting or rejecting
+a share gives its bytes back.
 
 ## Deploy (first time)
 

@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS acts (
   PRIMARY KEY (pid, who, kind)
 );
 
--- Daily counters for the share limits.
+-- Daily counters for the share limits, and 'stored': bytes held in R2.
 CREATE TABLE IF NOT EXISTS daily (
   k TEXT PRIMARY KEY,
   n INTEGER NOT NULL

@@ -204,6 +204,9 @@ async function share(request, env, ctx) {
   if (!await bump(env, `k:${day}:${owner}`, LIMITS.perKeyDay)) return fail(429, 'Five shares a day from one printer - try again tomorrow');
   if (!await bump(env, `all:${day}`, LIMITS.allDay)) return fail(429, 'Too many shares today - try again tomorrow');
 
+  const bytes = photos.reduce((a, x) => a + x.b.byteLength, 0) + (stl ? stl.byteLength : 0);
+  if (!await reserve(env, bytes)) return fail(507, 'Community storage is full - shares with files are paused for now');
+
   const id = newId('p');
   for (let i = 0; i < photos.length; i++) {
     await env.FILES.put(`ph/${id}/${i}.${photos[i].t === 'p' ? 'png' : 'jpg'}`, photos[i].b,
@@ -229,6 +232,15 @@ async function bump(env, k, limit) {
   const r = await env.DB.prepare(
     'INSERT INTO daily (k, n) VALUES (?, 1) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n').bind(k).first();
   return r.n <= limit;
+}
+
+// Bytes held in R2, kept in the same table under the key 'stored'. The upsert adds only
+// while the total stays within LIMITS.storeBytes, so two shares cannot both slip past it.
+async function reserve(env, bytes) {
+  const r = await env.DB.prepare(
+    `INSERT INTO daily (k, n) VALUES ('stored', ?1) ON CONFLICT(k) DO UPDATE SET n = n + ?1
+     WHERE n + ?1 <= ?2 RETURNING n`).bind(bytes, LIMITS.storeBytes).first();
+  return !!r && r.n <= LIMITS.storeBytes;
 }
 
 async function mailMaintainer(env, s) {
@@ -308,7 +320,10 @@ async function dropFiles(env, id) {
   const keys = ['ph/' + id + '/0.jpg', 'ph/' + id + '/1.jpg', 'ph/' + id + '/2.jpg',
     'ph/' + id + '/0.png', 'ph/' + id + '/1.png', 'ph/' + id + '/2.png'];
   if (!used) keys.push(`md/${id}.stl`);
+  const heads = await Promise.all(keys.map(k => env.FILES.head(k)));
+  const freed = heads.reduce((a, h) => a + (h ? h.size : 0), 0);
   await env.FILES.delete(keys);
+  if (freed) await env.DB.prepare(`UPDATE daily SET n = MAX(0, n - ?) WHERE k = 'stored'`).bind(freed).run();
 }
 
 // ---- maintainer ------------------------------------------------------------------------
