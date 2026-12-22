@@ -355,3 +355,26 @@ def test_kito_savininko_profilis(namai):
     mine = [x for x in profiles(p).values() if not x['builtin'] and x['display'] == 'Sunlu Toughness']
     assert len(mine) == 1 and mine[0]['regularExposure'] == 14
     p.shot('Įdiegtas kito savininko', ('#resinsView',))
+
+
+@online
+@pytest.mark.stendas('writes to the printer')
+def test_savas_vardu_fast(namai):
+    """Savo derva vardu „Fast“ nesusilieja su gamykline: abi sąraše, gamyklinė lieka užrakinta."""
+    p = namai
+    go(p)
+    press(p, 'open:~fast')
+    press(p, 'copy:fast')
+    p.page.fill('#rzCp', 'Fast one')
+    press(p, 'cpgo:fast')
+    p.until("!!resinById('fast-one')")
+    p.wait(500)
+    p.page.click('.rzD summary')
+    p.page.fill('#rzName', 'Fast')
+    press(p, 'save:fast-one')
+    p.until("resinRows.filter(r=>r.display==='Fast').length===1")
+    p.wait(500)
+    press(p, 'list')
+    assert names(p).count('Fast') == 2
+    press(p, 'open:~fast')
+    assert 'Factory, locked' in p.text('rzBody') and p.js("document.querySelectorAll('#rzBody [data-a^=\"edit:\"]').length") == 0

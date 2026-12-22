@@ -40,20 +40,23 @@ const labEnsure=async()=>{
 };
 const labOpen=async()=>{
   await labEnsure();
-  const want=labWant;labWant=null;
+  let want=labWant;labWant=null;
+  if(want&&want.id&&labUi&&!labUi.runs){         // a module older than the Resins page: it opens by resin
+    const r=labRuns().find(x=>x.id===want.id);want=r&&r.from?{profile:r.from}:r&&r.slug?{slug:r.slug}:null;}
   if(labUi)labUi.show(want);
 };
 /* A begun test, or a test print under way (the printer uses the wizard's profile), on a page
    that has not opened the wizard: load it quietly, so the strip on the dashboard shows it.
-   The tests of this printer may be begun on another phone: then its card is asked, once. */
+   A test may be begun on another phone: the card is asked for it once, when the Resins page
+   is opened (ask) - not by every dashboard, each record is a request to the printer. */
 let labAsked=false,labNext=0;
-const labQuiet=async()=>{
+const labQuiet=async ask=>{
   if(labUi||labLoading||!statusData||Date.now()<labNext)return;
   const busy=!!statusData.busy;
   if(busy?resinSel!==RZ_LAB:!labCard)return;
-  if(!busy&&!labRuns().some(r=>r.on)){if(labAsked)return;labAsked=true;}
+  if(!busy&&!labRuns().some(r=>r.on)){if(!ask||labAsked)return;labAsked=true;}
   labNext=Date.now()+60000;                     // could not be read: not again for a minute
   const u=await labEnsure();
   if(u&&u.pull&&!statusData.busy)try{await u.pull();resinsDraw();}catch(e){}
 };
-setInterval(labQuiet,3000);
+setInterval(()=>labQuiet(false),3000);

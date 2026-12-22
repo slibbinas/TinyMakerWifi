@@ -232,7 +232,7 @@ const commDetail=e=>{
   card.appendChild(commEl('h2','margin:0 0 2px',e.display));
   card.appendChild(commEl('div','color:var(--muted);font-size:13px;margin-bottom:10px',commSub(e)+
     ' · shared '+new Date(e.published||e.created).toISOString().slice(0,10)));
-  if(e.verified){const v=commEl('span',null,'✓ verified by TinyMakerWiFi');v.className='rbWho';card.appendChild(v);}
+  if(e.verified){const v=commEl('span',null,'✓ verified by TinyMakerWiFi');v.className='rzTag v';card.appendChild(v);}
   const ph=commEl('div','display:flex;gap:8px;overflow-x:auto;margin:10px 0');
   for(let i=0;i<e.photos;i++){const im=commEl('img','height:200px;max-width:100%;border-radius:8px;object-fit:contain;background:var(--tile)');
     im.alt='Test print '+(i+1);im.src=commPhoto(e.id,i);ph.appendChild(im);}

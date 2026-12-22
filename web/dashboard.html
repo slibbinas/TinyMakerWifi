@@ -2087,7 +2087,7 @@ const loadResinQueue=async()=>{
 // the dashboard, and would need its own keyboard, focus and touch handling.
 let resinModalOpen=false;
 const closeResinModal=()=>{resinModalOpen=false;show('resinModal',false);};
-const openResinModal=()=>{resinModalOpen=true;renderResinModal();show('resinModal',true);readLabCard();};
+const openResinModal=()=>{resinModalOpen=true;renderResinModal();show('resinModal',true);readLabCard();rzLibLoad();};
 const renderResinModal=()=>{
   /* Dingusiam profiliui - atskira eilute rinkiklio virsuje. Rinkiklis rodo tik
      tuos, kuriu failai yra, tad be sios eilutes ijungtas profilis cia tiesiog

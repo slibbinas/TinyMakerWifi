@@ -51,11 +51,13 @@ const rzWords=s=>rzKey(s).split(/[^a-z0-9]+/).filter(Boolean);
 const rzLike=(name,q)=>{const w=rzWords(q),n=rzKey(name);return w.length>0&&w.every(x=>n.includes(x));};
 
 /* ---- one list out of five sources; the key is the name a person reads ---- */
+const rzGroup=name=>({id:rzKey(name),name,on:[],lib:[],com:[],queue:null,run:null,runs:[],factory:false});
 const rzAll=()=>{
-  const m=new Map(),get=(name,o)=>{const k=rzKey(name);
-    if(!m.has(k))m.set(k,{id:k,name,on:[],lib:[],com:[],queue:null,run:null,runs:[],factory:false,...(o||{})});return m.get(k);};
+  const m=new Map(),get=name=>{const k=rzKey(name);if(!m.has(k))m.set(k,rzGroup(name));return m.get(k);};
   resinRows.filter(p=>p.name!==RZ_LAB).forEach(p=>{
-    if(p.builtin)get(p.name.startsWith('slow')?'Slow':'Fast',{id:p.name.startsWith('slow')?'~slow':'~fast',factory:true}).on.push(p);
+    // Its own key: a resin somebody named „Fast“ is not the factory one.
+    if(p.builtin){const id=p.name.startsWith('slow')?'~slow':'~fast';
+      if(!m.has(id))m.set(id,{...rzGroup(id==='~slow'?'Slow':'Fast'),id,factory:true});m.get(id).on.push(p);}
     else get(p.display||p.name).on.push(p);});
   (resinLib||[]).forEach(e=>{const g=get(e.display||e.name);g.lib.push(e);});
   commOthers().forEach(e=>get(e.display).com.push(e));
@@ -155,7 +157,7 @@ const rzProfile=p=>{
     (on?'':rzB('use:'+p.name,'Use'))+(p.builtin?rzB('view:'+p.name,'View',1):rzB('edit:'+p.name,'Edit',1))+rzB('copy:'+p.name,'Copy',1)+
     (rzChanged(p)?rzB('restore:'+p.name,'Restore',1):'')+(!p.builtin&&!e&&!sh?rzB('share:'+p.name,'Share',1):'')+
     (e?`<span class='rzV'>Did it print well? <button type='button' class='b s x${v===1?' on':''}' data-a='vote:${e.id}:1' aria-label='It printed well'>👍</button><button type='button' class='b s x${v===-1?' on':''}' data-a='vote:${e.id}:-1' aria-label='It did not print well'>👎</button></span>`:'')+
-    (p.builtin?'':`<button type='button' class='b s x' data-a='del:${p.name}' title='Remove from the printer' aria-label='Remove from the printer'>✕</button>`)+`</div>`+(rz.edit===p.name?rzForm(p):'');
+    (p.builtin?'':`<button type='button' class='b s x' data-a='del:${rzEsc(p.name)}' title='Remove from the printer' aria-label='Remove from the printer'>✕</button>`)+`</div>`+(rz.edit===p.name?rzForm(p):'');
 };
 const rzOne=g=>{
   const s=rzState(g),T=g.run,m=rz.more?g.com.length:4,buy=(g.on.find(p=>p.buyUrl)||{}).buyUrl||(g.lib.find(e=>e.buyUrl)||{}).buyUrl||(g.queue||{}).buy;
@@ -199,7 +201,7 @@ const resinsOpen=()=>{
   if(resinLib===null||resinLibState==='fail')loadResinLib(true).then(rzLibLoad);else rzLibLoad();
   if(commState!=='load'&&!commOthers().length)commLoad(true);
   if(!resinQueue.length)loadResinQueue();
-  readLabCard().then(()=>{if(labCard)labQuiet();resinsDraw();});
+  readLabCard().then(()=>{labQuiet(true);resinsDraw();});
   resinsDraw();
 };
 const resinsGo=id=>{rz.page=id||null;rz.edit='';rz.more=false;rzHtml='';closeResinModal();openView('resins');window.scrollTo(0,0);};
@@ -258,10 +260,10 @@ const RZ={
     if(!resinSlug(name)){$('rzCpE').textContent='Write a name.';$('rzCp').focus();return;}
     if(rzAll().some(g=>g.on.length&&rzKey(g.name)===rzKey(name))){$('rzCpE').textContent='This name is taken. Pick another one.';$('rzCp').focus();return;}
     const s=rzSlugFree(name);
-    if(now){await api('/api/config',{method:'POST',body:configFormData()});await rzPost({name:s,mode:'new',display:name});await loadConfig();}
+    if(now){await rzPost({name:s,mode:'new',display:name});await loadConfig();}
     else await rzPost({...Object.fromEntries(Object.entries(commValues(p)).filter(([,v])=>v!=null)),name:s,mode:'new',display:name});
     rzClose();await loadResinProfiles();resinsGo(rzKey(name));if(!now)RZ.view(s);},
-  write:async()=>{await api('/api/config',{method:'POST',body:configFormData()});await rzPost({name:resinSel,display:resinTitle(resinSel)});await loadConfig();await rzReload();msg('Saved into "'+resinTitle(resinSel)+'".');},
+  write:async()=>{await rzPost({name:resinSel,display:resinTitle(resinSel)});await loadConfig();await rzReload();msg('Saved into "'+resinTitle(resinSel)+'".');},
   back:async()=>{await api('/api/resin-profile/select',{method:'POST',body:new URLSearchParams({name:resinSel})});await loadConfig();await rzReload();refreshDashModelInfo();},
   restore:async n=>{const p=rzP(n);rz.edit='';
     if(p.builtin){await resetResinRow(p);rzHtml='';return resinsDraw();}
@@ -292,8 +294,8 @@ const RZ={
   labinst:async()=>{const w=rz.want;rzClose();if(!labManifest.length)await labRefresh();
     if(!labManifest.length){msg('The Resin lab module could not be found on the internet.',true);return;}
     await labInstall(labManifest[0]);await readLabCard();if(labCard)labGo(w);},
-  tdel:async id=>{const r=rzRuns().find(x=>x.id===id);if(!labUi||!labUi.discard){await labQuiet();}
-    if(!labUi||!labUi.discard){msg('Resin lab is still loading. Try again in a moment.',true);return;}
+  tdel:async id=>{const r=rzRuns().find(x=>x.id===id);if(!labUi||!labUi.discard){await labEnsure();}
+    if(!labUi||!labUi.discard){msg(labUi?'This Resin lab is too old for that. Update it in Settings > Update.':'Resin lab is still loading. Try again in a moment.',true);return;}
     if(!await uiConfirm('Discard the '+(r?r.name:'')+' test?\nIts answers and photos will be deleted. The settings on the printer stay.',{ok:'Discard the test',danger:true}))return;
     await labUi.discard(id);rzHtml='';resinsDraw();}
 };

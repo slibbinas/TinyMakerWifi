@@ -5349,8 +5349,7 @@ void handleApiResinProfileSelect() {
 }
 
 // POST /api/resin-profile/save  body: name=<slug>&display=<label>[&mode=new]
-// Writes the CURRENT settings into that profile. For a built-in this is the
-// overlay that shadows the flash values; for anything else it is a plain save.
+// Writes the CURRENT settings into that profile.
 // mode=new is "Save current as...": it refuses to land on a name that already
 // exists, so a new profile can never silently overwrite Fast or somebody's own.
 // mode=edit changes the numbers that were sent in an existing profile and keeps
@@ -5434,8 +5433,18 @@ void handleApiResinProfileSave() {
     // keliai nebegaletu issiskirti (saugumo auditas 08-17).
     String buy = formString("buy_url", "", 120);
     if (resinBuyUrlAllowed(buy)) meta.buyUrl = buy;
-    if (edit) meta = old.meta;
-    ok = writeResinProfileValues(name, display, v, meta);
+    if (edit) {
+      // Through a temporary file, like rename: the writer deletes the file it is
+      // about to write, and this one may hold the only copy of its weighings.
+      const char *TMP = "__ed_tmp";
+      String check;
+      ok = writeResinProfileValues(TMP, display, v, old.meta) &&
+           resinProfileReadJson(TMP, check) && check.endsWith("}\n");   // a full card cuts it short
+      if (ok) {
+        SD.remove(resinProfilePath(name).c_str());
+        ok = SD.rename(resinProfilePath(TMP).c_str(), resinProfilePath(name).c_str());
+      } else SD.remove(resinProfilePath(TMP).c_str());
+    } else ok = writeResinProfileValues(name, display, v, meta);
   } else {
     ok = writeResinProfile(name, display);
     if (ok) { resinProfileName = name; saveDeviceConfig(); }
