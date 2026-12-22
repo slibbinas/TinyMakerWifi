@@ -274,6 +274,7 @@ def test_kitas_irenginys_ir_perkrovimas(lab, printer, browser, tmp_path):
     lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'a.jpg'))
     lab.answer(stick='yes', inside='clog', bottom='flat')
     lab.go('eval')
+    lab.see('Shorter: 9.8 s')                                        # Next waits for the photo
     lab.settled()
     lab.open()                                                       # the same browser, reloaded
     lab.page.locator('#labHost [data-resin]').click()
