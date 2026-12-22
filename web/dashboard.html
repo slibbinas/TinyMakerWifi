@@ -2464,8 +2464,8 @@ $('resinRenameButton').addEventListener('click',async()=>{
        zmogus sarase mato du profilius ir nesupranta, kodel (sestas auditas). */
     msg(r&&r.oldLeft?'Renamed to "'+label+'" - the old copy could not be removed.'
                     :'Renamed to "'+label+'".');
-    if(r&&r.name)await rzRenamed(p.name,r.name);
-    await loadConfig();await loadResinProfiles();}
+    const tests=r&&r.name?rzRenamed(p.name,r.name):null;   // loads the wizard: the new name must not wait for it
+    await loadConfig();await loadResinProfiles();await tests;}
   catch(e){msg(e.message,true);}
 });
 $('resinResetButton').addEventListener('click',async e=>{
@@ -6503,6 +6503,7 @@ const setCfgPane=p=>{
   if(p==='display')loadBootAnims();
   if(p==='update')loadUpdate();  // Update lives under Settings now (0-17d)
   if(p==='update'&&window.slmRefresh)slmRefresh();   // 0.17 SL-mod: slicerio versijos
+  if(p==='update')labRefresh();
   if(p==='about')renderAbout();  // fills the version/build cells
 };
 document.querySelectorAll('#cfgNav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();setCfgPane(a.dataset.pane);}));

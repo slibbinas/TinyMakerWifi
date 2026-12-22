@@ -44,7 +44,7 @@ def window(request, browser, tmp_path):
         made.append((ctx, errors))
         p.goto('http://127.0.0.1:%d/' % srv.server_port)
         p.wait_for_function('resinRowsLoaded&&labCardKnown')
-        p.evaluate('resinsGo()')
+        p.evaluate("resinsGo('lib')")
         p.wait_for_function("resinLibState!=='load'&&commState!=='load'")
         p.wait_for_timeout(500)
         return p
@@ -61,50 +61,49 @@ def row(p, name):
 
 
 def test_pradetas_testas_matomas(window):
-    """A begun test is first in the list, says how far it is, and has a filter of its own."""
+    """A begun test has a filled flask in the list and is in Resin labs, also before the wizard is loaded."""
     p = window(QUEUE, RUNS)
-    m70 = row(p, 'Resione M70 High Precision')
-    assert 'Testing' in m70.inner_text() and '2 of 6 tests done' in m70.inner_text()
-    assert m70.locator('.b').inner_text() == 'Continue'
-    assert '1 of 6 tests done' in row(p, 'Resione WW123').inner_text()
-    p.locator('[data-a="f:test"]').click()
-    assert p.locator('#rzBody .rzR').count() == 2
+    fl = row(p, 'Resione M70 High Precision').locator('[data-a^="flask:"]')
+    assert fl.get_attribute('title') == 'Go on with the test'
+    assert row(p, 'Resione WW123').locator('[data-a^="gflask:"]').get_attribute('title') == 'Go on with the test'
+    p.locator('[data-a="tab:labs"]').click()
+    t = p.locator('#rzBody').inner_text()
+    assert 'Started (2)' in t and '2 of 6' in t
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
 
 
 def test_baigtas_testas(window):
-    """A finished test: nothing says „Testing“, the resin's page still opens its answers."""
-    p = window(QUEUE, [dict(RUNS[0], done=6, on=False), None])          # a broken entry is skipped
-    assert 'Testing' not in row(p, 'Resione M70 High Precision').inner_text()
-    row(p, 'Resione M70 High Precision').locator('.n').click()
-    t = p.locator('#rzBody').inner_text()
-    assert 'You finished this test' in t and 'Test again' in t and 'tested by you' in t
+    """A finished test: the flask is full and leads to the resin's page, with its test result."""
+    p = window(QUEUE, [dict(RUNS[0], done=6, on=False, last=5), None])          # a broken entry is skipped
+    fl = row(p, 'Resione M70 High Precision').locator('[data-a^="flask:"]')
+    assert fl.get_attribute('title') == 'Test result'
+    fl.click()
+    p.wait_for_timeout(300)
+    assert 'tested 6 of 6' in p.locator('#rzBody').inner_text()
 
 
 def test_eile_be_dublikatu(window):
     """A resin waiting for a test and already on the printer is one row; a broken queue entry does no harm."""
     p = window(QUEUE + [dict(slug='no-name'), None])
-    n = [x.lower() for x in p.locator('#rzBody .rzR .n').evaluate_all('l=>l.map(e=>e.firstChild.textContent.trim())')]
+    n = [x.lower() for x in p.locator('#rzBody .rzR button.n').evaluate_all('l=>l.map(e=>e.firstChild.textContent.replace(/[›✓]/g,"").trim())')]
     assert n.count('sunlu toughness') == 1 and 'resione ww123' in n and len(n) == len(set(n))
     assert 'tinymakerlab' not in n                                       # the wizard's own profile is not a resin
 
 
 @pytest.mark.parametrize('where,want', [('Resione M70 High Precision', {'profile': 'm70'}),
-                                        ('Resione WW123', {'slug': 'resione-ww123'}), (None, {'fresh': True, 'name': 'Nauja'})])
+                                        ('Resione WW123', {'slug': 'resione-ww123'}), (None, {'fresh': True, 'name': ''})])
 def test_kur_veda(window, where, want):
     p = window(QUEUE)
-    p.evaluate('window.WANT=null;const g=labUi;labUi={show:w=>{window.WANT=w},pull:async()=>{}}')
+    p.evaluate('window.WANT=null;labUi={show:w=>{window.WANT=w},pull:async()=>{}}')
     if where:
-        row(p, where).locator('.n').click()
-        p.locator('#rzBody [data-a^="test:"]').click()
+        row(p, where).locator('[data-a*="flask:"]').click()
+        p.locator('#confirmModal button', has_text='Start testing').click()
     else:
         p.locator('[data-a="new"]').click()
-        p.locator('#rzNew').fill('Nauja')
-        p.locator('[data-a="newgo"]').click()
     p.wait_for_function('window.WANT')
     assert p.evaluate('window.WANT') == want
     # by class: with the wizard replaced above the view is empty, so it has no height
-    assert p.evaluate("['labView','resinsView'].map(i=>document.getElementById(i).classList.contains('hidden'))") == [False, True]
+    assert p.evaluate("['labView','resinsView','rzBody'].map(i=>document.getElementById(i).classList.contains('hidden'))") == [False, False, True]
 
 
 def publish(pages, *vers):
@@ -126,22 +125,21 @@ def on_card(card):
 
 
 def test_be_modulio(window):
-    """No module on the card: no tests shown (they are kept), „Test it“ offers to install it in place and the test starts."""
+    """No module on the card: no flasks (the tests are kept), Resin labs says what it is and installs it."""
     for f in (window.card.root / 'lib').iterdir():
         f.unlink()
     publish(window.pages, '0.2.0', '0.1.0')
     p = window(QUEUE, RUNS)
-    assert 'Testing' not in p.locator('#rzBody').inner_text() and p.locator('[data-a="f:test"]').count() == 0
-    assert p.evaluate('labRuns().length') == 2
+    assert p.locator('#rzBody [data-a*="flask:"]').count() == 0 and p.evaluate('labRuns().length') == 2
     update(p)
     assert p.locator('#lbmInstalled').inner_text() == 'not on the card'
     assert p.locator('#lbmMsg').inner_text().startswith('Not installed')
     assert not p.locator('#lbmDot').is_visible()                        # nothing to update: no dot
-    p.evaluate('resinsGo()')
-    row(p, 'Resione WW123').locator('.b').click()
-    assert 'Testing needs Resin lab' in p.locator('#rzModal').inner_text()
+    p.evaluate("resinsGo('labs')")
+    p.wait_for_timeout(300)
+    assert 'It is a module on the SD card' in p.locator('#rzBody').inner_text()
     p.locator('[data-a="labinst"]').click()
-    p.locator('#labView').wait_for(state='visible')
+    p.locator('#rzBody', has_text='Started (2)').wait_for()
     assert on_card(window.card) == ['lab-0.2.0.js.gz']
 
 
@@ -170,10 +168,11 @@ def test_spausdinant(window):
     window.card.layer = 60
     window.card.job = dict(name='x', total=25, at=time.time(), dry=False, config={})
     p.wait_for_function('statusData.busy')
-    p.evaluate('resinsGo();readLabCard()')
+    p.evaluate("resinsGo('lib');readLabCard()")
     p.wait_for_function('!labCardKnown')
-    assert p.locator('[data-a="f:test"]').count() == 1               # the last answer about the card stands
-    assert row(p, 'Resione WW123').locator('.b').is_disabled()
+    assert row(p, 'Resione WW123').locator('[data-a^="gflask:"]').count() == 1       # the last answer about the card stands
+    row(p, 'Resione WW123').locator('[data-a^="gflask:"]').click()
+    p.locator('#statusMsg', has_text='Not while printing').wait_for()
     update(p)
     assert p.locator('#lbmMsg').inner_text() == 'Copying is blocked while the printer is printing.'
     assert p.locator('#lbmInstallLatest').is_disabled() and p.locator('#lbmInstallSelected').is_disabled()

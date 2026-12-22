@@ -1,5 +1,7 @@
-"""The Resins page and the short resin window on the dashboard: one row per resin from five
-sources, its filters, the page of one resin, editing, copies, locked factory profiles.
+"""The Resins page beside the resin window and Settings of 1.2.4: Resin library (one row per
+resin, filters, pages, install, restore, uninstall), Resin labs (one active test, the others
+wait or are postponed), the test block above the page and what a test asks before another
+print. The wizard is replaced by a small one that only keeps states (LAB).
 The library, the queue and the community server answer with fixed data (marker `tinklas`)."""
 import re
 
@@ -31,16 +33,16 @@ def vals(lh, t):
                 drop_back_feedrate=40)
 
 
-def share(n, display, lh, t, nick='', up=0, down=0, verified=False, day=10):
+def share(n, display, lh, t, nick='', up=0, day=10):
     d = '2026-12-%02d' % day
     return dict(id='p%010d' % n, nick=nick, display=display, vals=vals(lh, t), notes='', model=None, photos=1,
-                verified=verified, created=d, published=d, installs=0, up=up, down=down)
+                created=d, published=d, installs=0, up=up)
 
 
 # Shared by others: 6 profiles of Sunlu Toughness (beside the library's 2), one
-# verified Elegoo, and 10 more resins with one profile each = 13 resins in all.
+# Elegoo, and 10 more resins with one profile each = 13 resins in all.
 SHARES = ([share(i, 'Sunlu Toughness', 0.05, 11 + i, nick='printnerd' if i % 2 else '', up=i) for i in range(1, 7)]
-          + [share(7, 'Elegoo Standard 2.0', 0.05, 8.5, nick='mk3d', verified=True, day=20)]
+          + [share(7, 'Elegoo Standard 2.0', 0.05, 8.5, nick='mk3d', day=20)]
           + [share(10 + i, 'Resin %02d' % i, 0.1, 10, nick='a%d' % i, day=1) for i in range(10)])
 def lib_route(r):
     name = r.request.url.split('?')[0].split('/')[-1]
@@ -82,8 +84,8 @@ def off(r):
 
 
 ONLINE = [pytest.mark.tinklas(LIB, net_route), pytest.mark.tinklas(COMM, comm_route)]
-# 2 factory rows, 1 own, Sunlu, Elegoo, 10 shared by one owner each, 2 waiting for a test
-N_ALL = 2 + 1 + 1 + 1 + 10 + 2
+# 1 own, Sunlu, Elegoo, 10 shared by one owner each, 2 waiting for a test
+N_ALL = 1 + 1 + 1 + 10 + 2
 
 
 def online(f):
@@ -99,11 +101,38 @@ def go(p):
 
 
 def names(p, root='#rzBody'):
-    return p.js("[...document.querySelectorAll('%s .rzR .n')].map(e=>e.firstChild.textContent.trim())" % root)
+    return p.js("[...document.querySelectorAll('%s .rzR button.n')].map(e=>e.firstChild.textContent.replace(/[›✓]/g,'').trim())" % root)
 
 
-def row(p, name, root='#rzBody'):
-    return p.js("(r=>r&&r.innerText.replace(/\\s+/g,' '))([...document.querySelectorAll('%s .rzR')].find(e=>e.querySelector('.n').firstChild.textContent.trim()===%r))" % (root, name))
+def row(p, name):
+    return p.page.locator('#rzBody .rzR', has=p.page.locator('.n').filter(has_text=re.compile('^' + re.escape(name)))).first
+
+
+def acts(p, name):
+    return row(p, name).locator('.rzA [data-a]').evaluate_all("l=>l.map(b=>b.dataset.a.split(':')[0])")
+
+
+def answer(p, label):
+    p.page.locator('#confirmModal:not(.hidden) button').get_by_text(label, exact=True).click()
+    p.wait(500)
+
+
+# Tests in three states; what the dashboard asked of the wizard is in LOG.
+LAB = """(active)=>{const L=window.LOG=[],R=[
+ {id:'t1',name:'Anycubic WW Clear',from:'anycubic-ww-clear',slug:'',done:2,total:12,on:true,ph:'ready',step:'Wait',text:'next: Wait',state:active?'active':'started',last:5},
+ {id:'t2',name:'Resione F69',from:'',slug:'resione-f69-black',done:1,total:9,on:true,ph:'ready',step:'Time',text:'next: Time',state:'started',last:4},
+ {id:'t3',name:'Elegoo Standard 2.0',from:'',slug:'',done:3,total:9,on:true,ph:'ready',step:'Time',text:'next: Time',state:'postponed',why:'waiting for a new film',last:3}];
+ window.RUNS=R;const f=id=>R.find(r=>r.id===id);
+ labUi={runs:()=>R,show:w=>{L.push(['show',w])},pull:async()=>{},renamed:async()=>{},model:n=>n==='Tooth'?{id:'t1',name:'Anycubic WW Clear',step:'rest'}:null,
+  activate:async id=>{L.push(['activate',id]);R.forEach(r=>{if(r.state==='active')r.state='started'});if(id)f(id).state='active'},
+  postpone:async(id,why)=>{L.push(['postpone',id,why]);Object.assign(f(id),{state:'postponed',why})},
+  discard:async id=>{L.push(['discard',id]);R.splice(R.indexOf(f(id)),1)}};
+ setLabCard('9.9.9');resinsDraw()}"""
+
+
+def lab(p, active=True):
+    p.page.evaluate(LAB, active)
+    p.wait(300)
 
 
 def press(p, act):
@@ -122,23 +151,26 @@ def fits(p, sel='#resinsView'):
 @online
 @pytest.mark.stendas('fixed data')
 def test_sarasas(namai):
-    """„Resins“ atidaro vieną sąrašą: derva viename įraše su viena būsena; pirma vonelės derva; filtrai su skaičiais; „Show more“."""
+    """„Resins“: viena derva - viena eilutė, savo derva pirma; dervai be profilio - tik kolba; po 10 puslapyje; filtrai; apačioje padėka gamintojams."""
     p = namai
     go(p)
     assert p.visible('#resinsView') and not p.visible('#homeView')
     n = names(p)
-    assert n[0] == 'Fast' and len(n) == 12 and len(set(n)) == 12
-    assert 'In the vat' in row(p, 'Fast') and 'Factory, locked' in row(p, 'Fast')
-    assert 'tested by TinyMakerWiFi' in row(p, 'Sunlu Toughness') and '12.4-13.2 s' in row(p, 'Sunlu Toughness')
-    assert row(p, 'Sunlu Toughness').endswith('Install')
-    chips = p.js("[...document.querySelectorAll('.rzF button')].map(b=>b.textContent)")
-    assert chips[0] == 'All (%d)' % N_ALL and 'Needs a test (2)' in chips and 'On the printer (3)' in chips
+    assert n[0] == 'Anycubic WW Clear' and len(n) == 10 == len(set(n))
+    assert 'on the printer' in row(p, 'Anycubic WW Clear').inner_text()
+    assert p.page.locator('#rzBody .pager .meta').inner_text() == '1 / 2'
+    assert p.page.locator('.rzFree img').count() == 2
     p.shot('Sąrašas', ('#resinsView',))
-    press(p, 'more')
-    assert len(names(p)) == N_ALL
+    press(p, 'pg:1')
+    n += names(p)
+    assert len(n) == N_ALL and n[-2:] == ['Resione F69', 'Resione G217']
+    assert acts(p, 'Resione G217') == ['gflask'] and acts(p, 'Sunlu Toughness') == ['ginst']
     press(p, 'f:none')
     assert names(p) == ['Resione F69', 'Resione G217']
-    assert 'first to test it' in row(p, 'Resione F69') and row(p, 'Resione F69').endswith('Test it')
+    press(p, 'f:on')
+    assert names(p) == ['Anycubic WW Clear']
+    press(p, 'f:us')
+    assert names(p) == ['Anycubic WW Clear', 'Sunlu Toughness']
     fits(p)
 
 
@@ -157,132 +189,119 @@ def test_paieska(namai):
 
 @online
 @pytest.mark.stendas('writes to the printer')
-def test_idiegti_ir_naudoti(namai):
-    """„Install“: klausia sluoksnio aukščio, įrašo profilį, paklausia, ar derva vonelėje; „Yes“ ją parenka, ir ji yra pulto dervų lange."""
+def test_idiegti_ir_isinstaliuoti(namai):
+    """„Install“ klausia sluoksnio aukščio ir įrašo profilį; jis yra pulto dervų lange; „Uninstall“ jį pašalina, derva lieka bibliotekoje."""
     p = namai
     go(p)
-    press(p, 'pick:sunlu toughness')
-    assert '0.05 mm' in p.text('rzModal') and '0.10 mm' in p.text('rzModal')
-    p.shot('Kuris aukštis', ('#rzModal .modalCard',))
-    press(p, 'inst:sunlu-tough')
-    p.page.wait_for_selector('#confirmModal:not(.hidden)')
-    assert 'in the vat now' in p.text('confirmText')
-    p.page.get_by_text('Yes, print with it', exact=True).click()
-    p.until("resinSel==='sunlu-tough'")
+    p.page.fill('#rzQ', 'sunlu')
+    p.wait(300)
+    press(p, 'ginst:sunlu toughness')
+    p.page.locator('#confirmButtons button', has_text='0.05 mm').click()
+    p.until("!!resinById('sunlu-tough')")
     p.wait(600)
-    assert 'In the vat' in row(p, 'Sunlu Toughness')
-    assert profiles(p)['sunlu-tough']['testedBy'] == 'TinyMakerWiFi'
+    assert profiles(p)['sunlu-tough']['testedBy'] == 'TinyMakerWiFi' and p.js('resinSel') == 'fast'
+    assert acts(p, 'Sunlu Toughness') == ['flask', 'edit', 'del']
     p.click('#homeViewButton')
-    assert p.text('homeResinName').startswith('Sunlu Toughness')
     p.click('#homeResinButton')
-    assert 'Sunlu Toughness' in names(p, '#resinModalList')
-    assert 'Resione G217' not in names(p, '#resinModalList')
+    assert 'Sunlu Toughness' in p.text('resinModalList') and 'Resione G217' not in p.text('resinModalList')
     p.shot('Pulto dervų langas', ('#resinModal .modalCard',))
+    p.click('#resinModalLib')                                # straight to the page, not another list in the window
+    p.wait(600)
+    assert p.visible('#resinsView') and not p.visible('#resinModal')
+    press(p, 'del:sunlu-tough')
+    assert 'You can install it again' in p.text('confirmText')
+    answer(p, 'Uninstall')
+    p.until("!resinById('sunlu-tough')")
+    p.wait(500)
+    assert acts(p, 'Sunlu Toughness') == ['ginst']
 
 
 @online
 @pytest.mark.stendas('writes to the printer')
-def test_gamyklinis_uzrakintas_kopija(namai):
-    """Gamyklinis profilis: nėra „Edit“ ir šalinimo, laukai tik skaitymui, printeris rašyti atsisako; „Copy“ padaro savą kopiją su redagavimu; užimto vardo neleidžia."""
+def test_kito_savininko_profilis(namai):
+    """Kito savininko profilis: skaičiai ir nuotrauka, „Install“; antras to paties aukščio klausia - „Replace mine“ pakeičia, „Install next to it“ prideda su autoriaus vardu."""
     p = namai
     go(p)
-    press(p, 'open:~fast')
-    t = p.text('rzBody')
-    assert 'Edit' not in t and 'Copy' in t and '✕' not in t
-    press(p, 'view:fast')
-    assert p.js("[...document.querySelectorAll('.rzE input')].every(i=>i.disabled)")
-    assert p.js("fetch('/api/resin-profile/save',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'name=fast&mode=edit&base_exposure=9'}).then(r=>r.status)") == 409
-    p.errors[:] = [e for e in p.errors if '409' not in str(e)]
-    press(p, 'copy:fast')
-    p.page.fill('#rzCp', 'Anycubic WW Clear')
-    press(p, 'cpgo:fast')
-    assert 'taken' in p.text('rzCpE')
-    p.page.fill('#rzCp', 'My resin')
-    press(p, 'cpgo:fast')
-    p.until("!!resinById('my-resin')")
-    p.wait(500)
-    assert p.visible('#rzForm') and p.js("rzName.value") == 'My resin'
-    p.shot('Kopija redaguojama', ('#resinsView',))
-    p.page.fill('#rzForm [data-k=regular_exposure]', '9.5')
-    press(p, 'save:my-resin')
-    p.until("resinById('my-resin').regularExposure===9.5")
-    p.wait(500)
-    press(p, 'edit:my-resin')
-    p.page.click('.rzD summary')
-    p.page.fill('#rzName', 'Mano derva')
-    press(p, 'save:my-resin')
-    p.until("!!resinById('mano-derva')")
-    p.wait(500)
-    assert p.js("document.querySelector('#rzBody h2').firstChild.textContent") == 'Mano derva'
-    a = profiles(p)
-    a['my-resin'] = a['mano-derva']
-    assert a['fast']['regularExposure'] == 8.0 and a['my-resin']['baseExposure'] == 18
-
-
-@online
-@pytest.mark.stendas('writes to the printer')
-def test_redaguoti_atstatyti_pasalinti(namai):
-    """Pakeistas išbandytas profilis rašo „changed by you“ ir turi „Restore“; bloga reikšmė neįrašoma; vonelės dervos pašalinti neleidžia, kitą pašalina su patvirtinimu."""
-    p = namai
-    go(p)
-    press(p, 'open:anycubic ww clear')
-    press(p, 'edit:anycubic-ww-clear')
-    p.page.fill('#rzForm [data-k=regular_exposure]', '99')
-    press(p, 'save:anycubic-ww-clear')
-    assert profiles(p)['anycubic-ww-clear']['regularExposure'] == 11.5
-    p.page.fill('#rzForm [data-k=regular_exposure]', '12')
-    press(p, 'save:anycubic-ww-clear')
-    p.until("resinById('anycubic-ww-clear').regularExposure===12")
-    p.wait(500)
-    assert 'changed by you' in p.text('rzBody')
-    press(p, 'restore:anycubic-ww-clear')
-    p.page.locator('#confirmButtons').get_by_text('Restore', exact=True).click()
-    p.until("resinById('anycubic-ww-clear').regularExposure===%s" % LIB_TIMES['anycubic-ww-clear'])
-    p.wait(500)
-    assert 'changed by you' not in p.text('rzBody')
-    press(p, 'del:anycubic-ww-clear')
-    p.page.locator('#confirmButtons').get_by_text('Remove', exact=True).click()
-    p.until("!resinById('anycubic-ww-clear')")
-    p.wait(500)
-    # still a resin of the library: its page stays and offers it again
-    assert 'Tested by TinyMakerWiFi' in p.text('rzBody')
-
-
-@online
-@pytest.mark.stendas('fixed data')
-def test_dervos_puslapis_ir_kiti(namai):
-    """Dervos puslapis: išbandyti ir kitų savininkų profiliai su autoriumi ir balsais, 4 eilutės ir „Show more“; kelias grąžina į sąrašą."""
-    p = namai
-    go(p)
+    p.page.fill('#rzQ', 'sunlu')
+    p.wait(300)
     press(p, 'open:sunlu toughness')
     t = p.text('rzBody')
-    assert 'Tested by TinyMakerWiFi' in t and 'From other owners' in t and re.search(r'by\s+printnerd', t)
-    assert p.js("document.querySelectorAll('#rzBody [data-a^=\"cin:\"]').length") == 4
-    p.shot('Dervos puslapis', ('#resinsView',))
-    press(p, 'more')
-    assert p.js("document.querySelectorAll('#rzBody [data-a^=\"cin:\"]').length") == 6
+    assert 'You can install' in t and 'by printnerd' in t and 'by TinyMakerWiFi' in t
+    press(p, 'prof:p0000000005')
+    t = p.text('rzBody')
+    assert 'Sunlu Toughness by printnerd' in t and '16.0 s' in t and p.page.locator('.rzPh img').count() == 1
+    p.shot('Profilis', ('#resinsView',))
     fits(p)
-    press(p, 'list')
-    assert p.visible('#rzQ')
+    press(p, 'inst:p0000000005')
+    p.until("resinRows.some(r=>r.regularExposure===16)")
+    p.wait(600)
+    assert 'Installed' in p.text('rzBody')
+    press(p, 'back')
+    press(p, 'inst:p0000000003')
+    answer(p, 'Replace mine')
+    p.wait(900)
+    mine = [x for x in profiles(p).values() if x['display'].startswith('Sunlu')]
+    assert [x['regularExposure'] for x in mine] == [14]
+    press(p, 'inst:p0000000001')
+    answer(p, 'Install next to it')
+    p.wait(900)
+    mine = {x['display']: x['regularExposure'] for x in profiles(p).values() if x['display'].startswith('Sunlu')}
+    assert mine == {'Sunlu Toughness': 14, 'Sunlu Toughness by printnerd': 12}
+    assert p.page.locator('#rzBody [data-a^="use:"]').count() == 2          # both under the same resin
 
 
 @online
-@pytest.mark.tinklas('**/lab-version.txt', lambda r: r.fulfill(status=200, body=''))
-@pytest.mark.stendas('fixed data')
-def test_naujas_testas_panasus_vardas(namai):
-    """„Test a new resin“: parašius „217“ pasiūlo „Resione G217“; be Resin lab modulio siūlo jį įdiegti."""
+@pytest.mark.stendas('writes to the printer')
+def test_pakeista_ir_grazinta(namai):
+    """Pieštukas atidaro „Settings“ su ta derva; pakeitus atsiranda ↺, jis grąžina pirminius skaičius."""
     p = namai
     go(p)
-    press(p, 'new')
-    p.page.fill('#rzNew', '217')
-    p.wait(300)
-    assert 'Resione G217' in p.text('rzSame')
-    p.shot('Panašus vardas', ('#rzModal .modalCard',))
-    p.page.fill('#rzNew', 'Visai nauja')
-    p.wait(200)
-    assert p.text('rzSame') == ''
-    press(p, 'newgo')
-    assert 'Testing needs Resin lab' in p.text('rzModal')
+    n = 'anycubic-ww-clear'
+    if 'orig' in acts(p, 'Anycubic WW Clear'):               # the demo profile differs from the library here
+        press(p, 'orig:' + n)
+        answer(p, 'Bring back')
+        p.until("resinById('%s').regularExposure===9.5" % n)
+        p.wait(500)
+    assert acts(p, 'Anycubic WW Clear') == ['flask', 'edit', 'del']
+    press(p, 'edit:' + n)
+    p.until("resinSel==='%s'" % n)
+    p.wait(600)
+    assert p.visible('#cfgRegularExposure') and p.js('cfgRegularExposure.value') == '9.5'
+    p.type_into('#cfgRegularExposure', '12')
+    p.click('#cfgResinLib')                                  # unsaved numbers: asked before leaving
+    assert 'Save them before you leave' in p.text('confirmText')
+    answer(p, 'Cancel')
+    assert p.visible('#configView')
+    p.click('#cfgResinLib')
+    answer(p, 'Save first')
+    p.until("!document.getElementById('resinsView').classList.contains('hidden')")
+    p.wait(700)
+    assert profiles(p)[n]['regularExposure'] == 12 and acts(p, 'Anycubic WW Clear') == ['flask', 'edit', 'orig', 'del']
+    press(p, 'orig:' + n)
+    answer(p, 'Bring back')
+    p.until("resinById('%s').regularExposure===9.5" % n)
+    assert p.js("fetch('/api/config').then(r=>r.json())")['regularExposure'] == 9.5       # it is the one in use
+
+
+@online
+@pytest.mark.stendas('writes to the printer')
+def test_pervadinta_pameta_nieko(namai):
+    """Pervadinus „Settings“ lange derva vis dar žino, iš ko įdiegta."""
+    p = namai
+    go(p)
+    p.js("rzInstall('p0000000007')")
+    p.until("!!resinById('elegoo-standard-2-0')")
+    p.wait(500)
+    p.js("applyResinProfile('elegoo-standard-2-0')")
+    p.until("resinSel==='elegoo-standard-2-0'")
+    p.click('#configViewButton')
+    p.wait(500)
+    p.click('#resinRenameButton')
+    p.page.fill('#promptInput', 'Mano pilka')
+    p.click('#promptOk')
+    p.until("!!resinById('mano-pilka')")
+    p.wait(500)
+    assert p.js("rzOrig(resinById('mano-pilka')).by") == 'mk3d'
 
 
 @pytest.mark.tinklas(LIB, off)
@@ -294,9 +313,7 @@ def test_be_interneto(namai):
     p.click('#resinsViewButton')
     p.until("resinLibState==='fail'&&commState==='fail'")
     p.wait(500)
-    assert names(p) == ['Fast', 'Anycubic WW Clear', 'Slow']
-    assert 'no internet' in p.text('rzBody')
-    p.shot('Be interneto', ('#resinsView',))
+    assert names(p) == ['Anycubic WW Clear'] and 'could not reach the internet' in p.text('rzBody')
     p.errors.clear()                                        # the aborted requests themselves
 
 
@@ -310,78 +327,160 @@ def test_spausdinant(namai):
     p.until("commState===''&&resinLibState===''")
     p.wait(1200)
     assert 'The printer is printing' in p.text('rzBody')
-    assert p.js("[...document.querySelectorAll('#rzBody [data-a^=\"pick:\"],#rzBody [data-a^=\"test:\"]')].every(b=>b.disabled)")
-    press(p, 'open:sunlu toughness')
-    assert p.js("[...document.querySelectorAll('#rzBody [data-a^=\"inst:\"]')].every(b=>b.disabled)")
+    press(p, 'pg:1')
+    row(p, 'Sunlu Toughness').locator('.n').click()
+    p.wait(400)
+    b = p.page.locator('#rzBody [data-a^="inst:"]')
+    assert b.count() == 8 and b.evaluate_all('l=>l.every(x=>x.disabled)')
+
+
+@online
+@pytest.mark.stendas('fixed data')
+def test_labs(namai):
+    """„Resin labs“: viena aktyvi, kitos pradėtos ar atidėtos su priežastimi; „Switch to this“ klausia, ar derva vonelėje; „Postpone“ ir „Delete test“."""
+    p = namai
+    go(p)
+    lab(p)
+    assert acts(p, 'Anycubic WW Clear')[0] == 'flask'
+    press(p, 'tab:labs')
+    t = p.text('rzBody')
+    assert 'Testing now' in t and '2 of 12 done, next: Wait' in t and 'Started (1)' in t and 'Postponed (1)' in t
+    assert 'new film' not in t and not p.visible('#testBanner')              # the same is said on this page
+    press(p, 'tpo')
+    assert 'waiting for a new film' in p.text('rzBody')
+    p.shot('Resin labs', ('#resinsView',))
+    fits(p)
+    press(p, 'sw:t2')
+    assert 'Is Resione F69 in the vat?' in p.text('confirmText')
+    answer(p, 'Yes, switch')
+    p.wait(500)
+    assert p.js('LOG') == [['activate', 't2']]
+    press(p, 'post:t2')
+    p.page.fill('#rzReason', 'nėra laiko')
+    press(p, 'dopost:t2')
+    assert p.js('LOG[1]') == ['postpone', 't2', 'nėra laiko'] and 'No test is running' in p.text('rzBody')
+    press(p, 'dt:t3')
+    answer(p, 'Delete test')
+    assert p.js('LOG[2]') == ['discard', 't3']
+
+
+@online
+@pytest.mark.stendas('fixed data')
+def test_penki_testai(namai):
+    """Penki testai vienu metu - riba: naujo pradėti nebegalima ir parašyta kodėl; atidėti neskaičiuojami."""
+    p = namai
+    go(p)
+    lab(p)
+    p.js("[6,7,8].forEach(i=>RUNS.push({...RUNS[1],id:'t'+i,name:'R'+i,slug:''}))")
+    press(p, 'tab:labs')
+    assert p.page.locator('[data-a="new"]').is_disabled() and '5 tests at once is the limit' in p.text('rzBody')
+    press(p, 'tpo')
+    press(p, 'sw:t3')
+    assert '5 tests at once' in p.text('statusMsg') and p.js('LOG.length') == 0
+    p.js("RUNS.pop()")
+    p.wait(1300)
+    assert p.page.locator('[data-a="new"]').is_enabled()
+
+
+@online
+@pytest.mark.stendas('demo state')
+def test_testo_blokas(namai):
+    """Blokas viršuje: kas testuojama, spausdinimo procentai, atspausdinus „Answer“ ir „Later“; „Later“ mygtukus paslepia, kitas testas juos vėl parodo."""
+    p = namai
+    lab(p)
+    b = p.page.locator('#testBanner')
+    assert 'Testing Anycubic WW Clear.' in b.inner_text() and '2 of 12 done, next: Wait. Back to test · All tests' in b.inner_text()
+    same = "id=>{const c=getComputedStyle(document.getElementById(id));return [c.backgroundColor,c.borderColor,c.padding,c.borderRadius]}"
+    p.js("show('dryRunBanner',true)")
+    assert p.page.evaluate(same, 'testBanner') == p.page.evaluate(same, 'dryRunBanner')
+    p.js("Object.assign(RUNS[0],{ph:'printing',step:'Town',pct:14})")
+    p.wait(1200)
+    assert 'Town is printing, 14 %.' in b.inner_text()
+    p.js("Object.assign(RUNS[0],{ph:'answer'})")
+    p.wait(1200)
+    assert 'Town is printed. Wash it' in b.inner_text()
+    p.shot('Atspausdinta', ('#testBanner',))
+    b.locator('[data-a="later"]').click()
+    assert 'it waits for your answer' in b.inner_text() and b.locator('button').count() == 0
+    b.get_by_text('Back to test').click()
+    p.wait(500)
+    assert p.js('LOG') == [['show', {'id': 't1'}]]
+
+
+@online
+@pytest.mark.stendas('demo state')
+def test_testo_metu(namai):
+    """Testo metu: testo modelio „Start“ siūlo atidaryti testą; kitas modelis ir kita derva testą pristabdo, bet tik sutikus; be testo - įprastas klausimas."""
+    p = namai
+    lab(p)
+    b = p.page.locator('#testBanner')
+    p.js("void startPrint('Tooth')")
+    p.wait(400)
+    assert 'belongs to the Anycubic WW Clear test' in p.text('confirmText')
+    p.shot('Testo modelis', ('#confirmModal .modalCard',))
+    answer(p, 'Open the test')
+    assert p.js('LOG') == [['show', {'id': 't1', 'step': 'rest'}]] and not p.js('statusData.busy')
+    p.js("LOG.length=0;openView('home')")
+    p.js("void applyResinProfile('slow')")
+    p.wait(400)
+    assert 'You are testing Anycubic WW Clear' in p.text('confirmText')
+    answer(p, 'Cancel')
+    assert p.js('resinSel') == 'fast' and p.js('LOG.length') == 0
+    p.js("void startPrint('ScreamingEvil')")
+    p.wait(400)
+    assert 'It is not part of the Anycubic WW Clear test' in p.text('confirmText')
+    answer(p, 'OK')
+    answer(p, 'Yes')                                        # VAT filled full? - no second "Start this print?"
+    p.until('statusData.busy')
+    p.wait(1200)
+    assert p.js('LOG') == [['activate', '']] and not b.is_visible()
+
+
+@online
+@pytest.mark.stendas('writes to the printer')
+def test_testuojama_istrinta(namai):
+    """Šalinant testuojamą dervą klausime parašyta, kad ji testuojama; testas lieka „Resin labs“ kaip pradėtas."""
+    p = namai
+    go(p)
+    lab(p)
+    press(p, 'del:anycubic-ww-clear')
+    assert 'being tested, 2 of 12 done. The test stays in Resin labs' in p.text('confirmText')
+    answer(p, 'Uninstall')
+    p.until("!resinById('anycubic-ww-clear')")
+    assert p.js('RUNS[0].state') == 'started'
+
+
+@online
+@pytest.mark.stendas('fixed data')
+def test_gamykliniai_keiciami(namai):
+    """Gamyklinę dervą „Settings“ lange galima keisti, o ↺ dervų lange grąžina gamyklinius skaičius - kaip 1.2.4; kolbos prie jos nėra."""
+    p = namai
+    lab(p, active=False)
+    p.click('#homeResinButton')
+    fl = p.js("[...document.querySelectorAll('#resinModalList .rbRow')].map(r=>[r.querySelector('.rbMain').textContent.includes('Anycubic'),!!r.querySelector('[data-a^=\"flask\"]')])")
+    assert all(a == b for a, b in fl)
+    p.click('#resinModalClose')
+    p.click('#configViewButton')
+    p.wait(500)
+    p.type_into('#cfgRegularExposure', '9')
+    p.click('#resinSaveButton')
+    p.until("resinById('fast').regularExposure===9")
 
 
 @online
 @pytest.mark.stendas('fixed data')
 def test_telefone(namai_tel):
-    """Telefone: sąrašas ir dervos puslapis telpa į plotį, mygtukai ne žemesni kaip 36 px."""
+    """Telefone: sąrašas, dervos puslapis ir „Resin labs“ telpa į plotį, mygtukai ne žemesni kaip 34 px."""
     p = namai_tel
     p.click('#resinsViewButton')
     p.until("resinLibState===''&&commState===''&&resinQueue.length===2")
     p.wait(1300)
+    lab(p)
     fits(p)
-    assert p.js("Math.min(...[...document.querySelectorAll('#rzBody .b,.rzF button')].map(b=>b.offsetHeight))") >= 36
+    assert p.js("Math.min(...[...document.querySelectorAll('#rzBody .b,#rzBody .rbIcon')].map(b=>b.offsetHeight))") >= 34
     p.shot('Sąrašas telefone', ('#resinsView',))
-    p.click('[data-a="open:sunlu toughness"] >> nth=0')
-    p.wait(600)
+    press(p, 'open:anycubic ww clear')
     fits(p)
-    p.shot('Derva telefone', ('#resinsView',))
-
-
-@online
-@pytest.mark.stendas('writes to the printer')
-def test_kito_savininko_profilis(namai):
-    """Kito savininko profilis: įdiegiamas, rašoma „from <autorius>“ ir „Did it print well?“, eilutė tampa „Installed“; kitas to paties aukščio klausia „Replace it“ ir pakeičia, ne dubliuoja."""
-    p = namai
-    go(p)
-    press(p, 'open:sunlu toughness')
-    press(p, 'cin:p0000000005')
-    p.page.wait_for_selector('#confirmModal:not(.hidden)')
-    p.page.locator('#confirmButtons').get_by_text('Not yet', exact=True).click()
-    p.wait(900)
-    mine = [x for x in profiles(p).values() if not x['builtin'] and x['display'] == 'Sunlu Toughness']
-    assert len(mine) == 1 and mine[0]['regularExposure'] == 16
-    t = p.text('rzBody')
-    assert 'from printnerd' in t and 'Did it print well?' in t and 'Installed' in t
-    press(p, 'cin:p0000000003')
-    p.page.locator('#confirmButtons').get_by_text('Replace it', exact=True).click()
-    p.page.get_by_text('Is this resin in the vat now?').wait_for()
-    p.page.locator('#confirmButtons').get_by_text('Not yet', exact=True).click()
-    p.wait(900)
-    mine = [x for x in profiles(p).values() if not x['builtin'] and x['display'] == 'Sunlu Toughness']
-    assert len(mine) == 1 and mine[0]['regularExposure'] == 14
-    p.shot('Įdiegtas kito savininko', ('#resinsView',))
-    n = mine[0]['name']
-    press(p, 'edit:' + n)                                            # another name: still from the same owner
-    p.page.click('.rzD summary')
-    p.page.fill('#rzName', 'Mano sunlu')
-    press(p, 'save:' + n)
-    p.until("!!resinById('mano-sunlu')&&!resinById('%s')" % n)
-    assert p.js("(commInstalledFrom('mano-sunlu')||{}).id") == 'p0000000003'
-
-
-@online
-@pytest.mark.stendas('writes to the printer')
-def test_savas_vardu_fast(namai):
-    """Savo derva vardu „Fast“ nesusilieja su gamykline: abi sąraše, gamyklinė lieka užrakinta."""
-    p = namai
-    go(p)
-    press(p, 'open:~fast')
-    press(p, 'copy:fast')
-    p.page.fill('#rzCp', 'Fast one')
-    press(p, 'cpgo:fast')
-    p.until("!!resinById('fast-one')")
-    p.wait(500)
-    p.page.click('.rzD summary')
-    p.page.fill('#rzName', 'Fast')
-    press(p, 'save:fast-one')
-    p.until("resinRows.filter(r=>r.display==='Fast').length===1")
-    p.wait(500)
-    press(p, 'list')
-    assert names(p).count('Fast') == 2
-    press(p, 'open:~fast')
-    assert 'Factory, locked' in p.text('rzBody') and p.js("document.querySelectorAll('#rzBody [data-a^=\"edit:\"]').length") == 0
+    press(p, 'tab:labs')
+    fits(p)
+    p.shot('Resin labs telefone', ('#resinsView',))

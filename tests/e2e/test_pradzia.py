@@ -21,7 +21,7 @@ def test_dervos_langas_uzsidaro(namai):
     p.click('#homeResinButton')
     p.wait(400)
     assert p.visible('#resinModal')
-    assert p.js("document.querySelectorAll('#resinModalList .n').length") >= 2
+    assert p.js("document.querySelectorAll('#resinModalList .rbMain').length") >= 2
     p.shot('Dervos langas')
     p.click('#resinModalClose')
     p.wait(300)
@@ -40,10 +40,10 @@ def test_derva_pasirenkama(namai):
     p = namai
     p.click('#homeResinButton')
     p.wait(400)
-    rows = p.js("[...document.querySelectorAll('#resinModalList .n')].map(b=>b.classList.contains('on'))")
+    rows = p.js("[...document.querySelectorAll('#resinModalList .rbMain')].map(b=>b.className.includes('on'))")
     pick = rows.index(False) + 1
-    name = p.js("document.querySelectorAll('#resinModalList .n')[%d].firstChild.textContent.trim()" % (pick - 1))
-    p.click('#resinModalList .rzR:nth-child(%d) .n' % pick)
+    name = p.js("document.querySelectorAll('#resinModalList .rbMain')[%d].firstChild.textContent.trim()" % (pick - 1))
+    p.click('#resinModalList .rbRow:nth-child(%d) .rbMain' % pick)
     p.until("document.getElementById('homeResinName').textContent.includes(%r)" % name)
     assert not p.visible('#resinModal')
     p.shot('Pasirinkta: ' + name)
@@ -103,8 +103,8 @@ def test_gidas_paslepiamas(namai):
     assert not p.visible('#gsCard')
 
 
-@pytest.mark.parametrize('key,where', [('resin', 'print'), ('web', 'network'), ('backup', 'backup')],
-                         ids=['dervos likutis', 'web control', 'atsarginė kopija'])
+@pytest.mark.parametrize('key,where', [('layer', 'print'), ('web', 'network'), ('backup', 'backup')],
+                         ids=['sluoksnio aukštis', 'web control', 'atsarginė kopija'])
 def test_pagalbos_langas(namai, key, where):
     """Klaustukas „?“ prie nustatymo atidaro pagalbos langą su tekstu, Close jį uždaro."""
     p = namai

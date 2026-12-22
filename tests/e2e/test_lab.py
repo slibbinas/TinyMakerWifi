@@ -64,7 +64,7 @@ def printer(tmp_path, pages):
 def old_dashboard(r):
     """The page of a printer without the Resins page (firmware before 1.3): the wizard keeps its own lists."""
     a = r.fetch()
-    r.fulfill(response=a, body=re.sub(r'openResins:resinsGoRun,.*?dryRunSet\(false\),', '', a.text()))
+    r.fulfill(response=a, body=re.sub(r'strip:true,.*?dryRunSet\(false\),', '', a.text()))
 
 
 class Lab:
@@ -1103,7 +1103,7 @@ PAGE = """()=>{const v=document.createElement('section');v.id='rzView';v.hidden=
 @pytest.fixture
 def rz(lab):
     """The dashboard with the Resins page: the same module, a bridge that has openResins()."""
-    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'openResins:resinsGoRun,.*?dryRunSet\(false\),', '', a.text()).replace(
+    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'strip:true,.*?dryRunSet\(false\),', '', a.text()).replace(
         "openLab:()=>openView('lab')", "openResins:id=>rzOpen(id),resinsChanged:()=>{window.RC=(window.RC||0)+1},dryRunOff:()=>api('/api/config/dry-run?enabled=0',{method:'POST'}),openLab:()=>openView('lab')")
         .replace("const openView=view=>", "let openView=view=>")))
     lab.page.goto('about:blank')
@@ -1640,7 +1640,7 @@ def test_testas_pradetas_sena_versija(lab, printer, cubes):
 @pytest.fixture
 def labs(lab):
     """The dashboard with "Resin labs": it lists the tests and draws the line above every page itself."""
-    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'openResins:resinsGoRun,.*?dryRunSet\(false\),', '', a.text()).replace(
+    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'strip:true,.*?dryRunSet\(false\),', '', a.text()).replace(
         "openLab:()=>openView('lab')", "strip:true,openLabs:()=>{window.LABS=(window.LABS||0)+1;openView('stats')},saved:(n,i)=>{window.SAVED=[n,i]},resin:()=>({name:resinSel,display:resinTitle(resinSel)}),openLab:()=>openView('lab')")))
     lab.page.goto('about:blank')
     lab.page.goto('http://127.0.0.1:%d/' % lab.srv.server_port)
