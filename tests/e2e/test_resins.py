@@ -355,6 +355,13 @@ def test_kito_savininko_profilis(namai):
     mine = [x for x in profiles(p).values() if not x['builtin'] and x['display'] == 'Sunlu Toughness']
     assert len(mine) == 1 and mine[0]['regularExposure'] == 14
     p.shot('Įdiegtas kito savininko', ('#resinsView',))
+    n = mine[0]['name']
+    press(p, 'edit:' + n)                                            # another name: still from the same owner
+    p.page.click('.rzD summary')
+    p.page.fill('#rzName', 'Mano sunlu')
+    press(p, 'save:' + n)
+    p.until("!!resinById('mano-sunlu')&&!resinById('%s')" % n)
+    assert p.js("(commInstalledFrom('mano-sunlu')||{}).id") == 'p0000000003'
 
 
 @online

@@ -5433,18 +5433,18 @@ void handleApiResinProfileSave() {
     // keliai nebegaletu issiskirti (saugumo auditas 08-17).
     String buy = formString("buy_url", "", 120);
     if (resinBuyUrlAllowed(buy)) meta.buyUrl = buy;
-    if (edit) {
-      // Through a temporary file, like rename: the writer deletes the file it is
-      // about to write, and this one may hold the only copy of its weighings.
-      const char *TMP = "__ed_tmp";
-      String check;
-      ok = writeResinProfileValues(TMP, display, v, old.meta) &&
-           resinProfileReadJson(TMP, check) && check.endsWith("}\n");   // a full card cuts it short
-      if (ok) {
-        SD.remove(resinProfilePath(name).c_str());
-        ok = SD.rename(resinProfilePath(TMP).c_str(), resinProfilePath(name).c_str());
-      } else SD.remove(resinProfilePath(TMP).c_str());
-    } else ok = writeResinProfileValues(name, display, v, meta);
+    // Through a temporary file: the writer deletes the file it is about to write,
+    // and that may be the only copy. The temporary name carries the real one, so if
+    // the power goes between the remove and the rename, the next listing puts it back
+    // (listResinProfileFiles).
+    const String tmp = RESIN_EDIT_TMP + name;
+    String check;
+    ok = writeResinProfileValues(tmp, display, v, edit ? old.meta : meta) &&
+         resinProfileReadJson(tmp, check) && check.endsWith("}\n");   // a full card cuts it short
+    if (ok) {
+      SD.remove(resinProfilePath(name).c_str());
+      ok = SD.rename(resinProfilePath(tmp).c_str(), resinProfilePath(name).c_str());
+    } else SD.remove(resinProfilePath(tmp).c_str());
   } else {
     ok = writeResinProfile(name, display);
     if (ok) { resinProfileName = name; saveDeviceConfig(); }

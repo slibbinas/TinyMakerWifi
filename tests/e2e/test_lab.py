@@ -1576,3 +1576,37 @@ def test_visa_eiga_per_resins(tikras, printer):
     page.evaluate("openView('home')")
     page.wait_for_timeout(1000)
     assert bar.count() == 0 or bar.is_hidden()
+
+
+def test_liko_testo_profilis(tikras, printer):
+    """A test print ended and no page was open: any dashboard that opens next puts the user's own resin back,
+    though this browser knows of no test."""
+    lab, page = tikras, tikras.page
+    page.evaluate("resinsGo('')")
+    page.locator('[data-a=new]').click()
+    page.locator('#rzNew').fill('Liko resin')
+    page.locator('[data-a=newgo]').click()
+    page.wait_for_selector('#labHost #nm')
+    lab.go('begin')
+    lab.go('ask')
+    lab.yes()
+    lab.go('stripdone')
+    lab.answer(bar='6')
+    lab.go('eval')
+    lab.go('on')
+    own = printer.card.p['selected']
+    printer.card.layer = .06
+    lab.print_()
+    lab.printing('First layers')
+    assert printer.card.p['selected'] == 'tinymakerlab' != own
+    page.evaluate('localStorage.clear()')                            # as another device
+    page.goto('about:blank')
+    end = time.time() + 20
+    while printer.card.busy() and time.time() < end:
+        time.sleep(.3)
+    assert printer.card.p['selected'] == 'tinymakerlab'
+    page.goto('http://127.0.0.1:%d/' % printer.server_port)
+    end = time.time() + 20
+    while printer.card.p['selected'] != own and time.time() < end:
+        page.wait_for_timeout(300)
+    assert printer.card.p['selected'] == own

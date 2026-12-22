@@ -186,15 +186,32 @@ def test_dalijimasis_po_resin_lab(namai):
     p.until("document.querySelectorAll('#commModal img').length===3")
     p.wait(300)
     ticks = "[...document.querySelectorAll('#commModal input[type=checkbox]')].map(c=>c.checked)"
-    assert p.js(ticks) == [True, True, False, False]
-    assert p.js("document.querySelector('#commModal textarea').value") == 'Washed twice' and '(Time)' in modal(p)
+    assert p.js(ticks) == [True, True, False, True, False]
+    assert p.js("document.querySelector('#commModal textarea').value") == 'Washed twice' and p.js("document.querySelector('#commModal details').textContent") == 'What is in themTime: 12 s'
     p.shot('Po Resin lab', ('#commModal .modalCard',))
     p.click('#commModal input[type=checkbox] >> nth=1')
-    p.click('#commModal input[type=checkbox] >> nth=3')
+    p.click('#commModal input[type=checkbox] >> nth=4')
     p.click("#commModal button:has-text('Share')")
     p.until("document.getElementById('commModal').classList.contains('hidden')")
     body = [b for x, b in SENT if x == '/v1/profiles'][-1]
     assert body.count(b'name="photo"') == 1 and b'name="lab"' in body and b'Washed twice' in body
+
+
+@pytest.mark.tinklas(COMM, comm_route)
+def test_dvi_dalijimosi_formos(namai):
+    """Kol kraunasi vienos dervos nuotraukos, atidaroma kitos forma: lieka tik antroji, su savo duomenimis."""
+    p = namai
+    p.js("""(()=>{const q=resinRows.find(r=>!r.builtin);window.LEISK=[];
+      labCard='0.2.0';labUi={runs:()=>[{id:'r1',name:'x',from:q.name,done:3,total:3,on:false,ph:'finished'}],
+      share:()=>new Promise(k=>LEISK.push(()=>k({photos:[],notes:'PIRMA',lab:null})))};
+      commShareForm(q);})()""")
+    p.until("LEISK.length===1")
+    p.js("(()=>{commShareForm({...resinRows.find(r=>!r.builtin),name:'kita',display:'Kita derva'})})()")
+    p.until("document.querySelectorAll('#commModal textarea').length===1")
+    p.js("LEISK[0]()")
+    p.wait(300)
+    assert p.js("document.querySelectorAll('#commModal textarea').length") == 1
+    assert p.js("document.querySelector('#commModal textarea').value") == '' and 'Kita derva' in modal(p)
 
 
 @pytest.mark.tinklas(COMM, comm_down)

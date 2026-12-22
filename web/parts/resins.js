@@ -248,13 +248,15 @@ const RZ={
   view:n=>{rz.edit=rz.edit===n?'':n;rzHtml='';resinsDraw();},edit:n=>RZ.view(n),
   save:async n=>{
     const p=rzP(n),o={name:n,mode:'edit'};let bad=null;
-    document.querySelectorAll('#rzForm [data-k],#rzForm2 [data-k]').forEach(i=>{if(i.tagName==='INPUT'&&(i.value===''||!i.checkValidity()))bad=bad||i;o[i.dataset.k]=i.value;});
+    document.querySelectorAll('#rzForm [data-k],#rzForm2 [data-k]').forEach(i=>{if(i.tagName==='INPUT'&&i.value===i.defaultValue){if(i.value)o[i.dataset.k]=i.value;return;}   // untouched: not judged (45 is fine for the printer, not for a step of 10)
+      if(i.tagName==='INPUT'&&(i.value===''||!i.checkValidity()))bad=bad||i;o[i.dataset.k]=i.value;});
     if(bad){const d=bad.closest('details');if(d)d.open=true;bad.reportValidity();return;}
     const name=$('rzName').value.trim(),to=resinSlug(name);
     if(!to){msg('That name has no letters or digits to use.',true);return;}
     await rzPost(o);
     if(name!==p.display){const r=await api('/api/resin-profile/rename',{method:'POST',body:new URLSearchParams({name:n,to:rzP(to)&&to!==n?rzSlugFree(name):to,display:name})});
-      if(r&&r.oldLeft)msg('The old copy could not be removed.',true);rz.page=rzKey(name);}
+      if(r&&r.oldLeft)msg('The old copy could not be removed.',true);rz.page=rzKey(name);
+      if(r&&r.name&&r.name!==n){commRenamed(n,r.name);if(labCard)await labEnsure();if(labUi&&labUi.renamed)await labUi.renamed(n,r.name);}}
     rz.edit='';await loadConfig();await rzReload();refreshDashModelInfo();msg('Saved.');},
   copy:a=>{const [n,now]=a.split(':');rzCopy(rzP(n),!!now);},
   cpgo:async a=>{const [n,now]=a.split(':'),name=$('rzCp').value.trim(),p=rzP(n);
@@ -280,7 +282,7 @@ const RZ={
     rzClose();await rzReload();await rzAskVat(n,'"'+e.display+'" is on the printer');},
   cin:async(id,b)=>{const e=commOthers().find(x=>x.id===id),g=rzAll().find(x=>x.com.includes(e)||x.com.some(c=>c.id===id));
     const same=g.on.find(p=>Math.abs(p.layerHeight-Number(e.vals.layer_height))<.01&&!(resinLib||[]).some(l=>l.name===p.name));let replace='';
-    if(same){const a=await uiChoice('The printer already has "'+same.display+'" for '+rzMm(same.layerHeight)+'.',[{label:'Cancel',value:'',secondary:true},{label:'Keep both',value:'both',secondary:true},{label:'Replace it',value:'rep'}]);
+    if(same){const a=await uiChoice('The printer already has "'+same.display+'" for '+rzMm(same.layerHeight)+'.\nReplacing it also deletes its weighed prints.',[{label:'Cancel',value:'',secondary:true},{label:'Keep both',value:'both',secondary:true},{label:'Replace it',value:'rep'}]);
       if(!a)return;if(a==='rep')replace=same.name;}
     if(b){b.disabled=true;b.textContent='Installing…';}
     try{const n=await commInstall(e,{replace});await rzReload();await rzAskVat(n,'"'+e.display+'" is on the printer');}

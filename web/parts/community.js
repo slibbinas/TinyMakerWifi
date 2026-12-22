@@ -51,6 +51,9 @@ const commShareLabel=sh=>sh.status==='pending'?'In review':sh.status==='publishe
 const commOthers=()=>{const mine=new Set(((commMine&&commMine.shares)||[]).map(s=>s.id));
   return (commList||[]).filter(e=>!mine.has(e.id));};
 // The share profile `name` of this printer was installed from, or null.
+// The profile got another file name: what was installed from here is still the same.
+const commRenamed=(from,to)=>{const h=commLs('tmCommunityInstalled')||{};
+  Object.keys(h).forEach(k=>{if(h[k]===from)h[k]=to;});commLs('tmCommunityInstalled',h);};
 const commInstalledFrom=name=>{const h=commLs('tmCommunityInstalled')||{};
   const id=Object.keys(h).find(k=>h[k]===name);
   return id&&(commList||[]).find(e=>e.id===id)||null;};
@@ -117,14 +120,19 @@ const commShrink=f=>new Promise((ok,bad)=>{
   im.src=u;
 });
 
+let commFormNo=0;
 const commShareForm=async p=>{
+  const no=++commFormNo,gone=()=>no!==commFormNo||$('commModal').classList.contains('hidden');
   const card=commModal();card.innerHTML='';show('commModal',true);
   card.appendChild(commEl('h2','margin:0 0 4px','Share to TinyMaker Community'));
   card.appendChild(commEl('div','color:var(--muted);font-size:13px;margin-bottom:12px',
     p.display+' · '+rzNums(p)));
   const wait=commEl('div',null,'Loading…');wait.className='hint';card.appendChild(wait);
   try{if(!commMeta)commMeta=await commFetch('/v1/meta');if(!commList)await commLoad(false);}
-  catch(e){wait.textContent='Could not reach TinyMaker Community. '+e.message;commBtns(card,[['Close',commClose,1]]);return;}
+  catch(e){if(gone())return;wait.textContent='Could not reach TinyMaker Community. '+e.message;commBtns(card,[['Close',commClose,1]]);return;}
+  let t=null;const run=rzRuns().find(r=>r.from===p.name&&r.done);
+  if(run&&labUi&&labUi.share)try{t=await labUi.share(run.id);}catch(e){}   // the form works without it
+  if(gone())return;                             // closed, or opened for another resin meanwhile
   wait.remove();
   const field=(label,input,hint)=>{const w=commEl('label','display:block;margin:0 0 12px');
     w.appendChild(commEl('div','font-size:13px;margin-bottom:4px',label));w.appendChild(input);
@@ -158,43 +166,44 @@ const commShareForm=async p=>{
     if(k==='tm')tmW.parentNode.style.display='';if(k==='community')cmW.parentNode.style.display='';
     if(k==='own')[stlW,mtW,mcW,licW].forEach(w=>w.parentNode.style.display='');};
   kind.addEventListener('change',sync);sync();
-  let labNotes='';
   // Photos
   const ph=document.createElement('input');ph.type='file';ph.accept='image/jpeg,image/png';ph.multiple=true;
   field('Photo of the printed test model (1-3)',ph,
     'Only the printed model, whole, on the plate or on a table. No people, text or anything else. '+
     'Photos are made smaller here and lose their location data before they leave this browser.');
-  // Tested with Resin lab: its photos, notes and the list of tests done come along, all in sight.
-  const tested=[];let lab=null;
-  const run=rzRuns().find(r=>r.from===p.name&&r.done);
-  if(run&&labUi&&labUi.share)try{
-    const t=await labUi.share(run.id);
-    if(t){
-      const row=commEl('div','display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px');
-      (t.photos||[]).forEach((b,i)=>{
-        const c=document.createElement('input'),w=commEl('label','position:relative;cursor:pointer'),im=document.createElement('img');
-        c.type='checkbox';c.checked=i<2;c.style.cssText='position:absolute;top:4px;left:4px;width:20px;height:20px;margin:0';
-        c.setAttribute('aria-label','Send test photo '+(i+1));
-        im.alt='Test photo '+(i+1);im.style.cssText='display:block;width:92px;height:92px;object-fit:cover;border-radius:8px';
-        im.src=URL.createObjectURL(b);im.onload=()=>URL.revokeObjectURL(im.src);
-        w.appendChild(im);w.appendChild(c);row.appendChild(w);tested.push([c,b]);});
-      if(tested.length)card.insertBefore(row,ph.parentNode.nextSibling);
-      lab=t.lab||null;
-    }
-    if(t&&t.notes)labNotes=String(t.notes).slice(0,600);
-  }catch(e){}                                  // the form works without them
+  // Tested with Resin lab: its photos, notes and results come along, all in sight.
+  const tested=[];
+  if(t&&t.photos&&t.photos.length){
+    const row=commEl('div','display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px');
+    t.photos.forEach((b,i)=>{
+      const c=document.createElement('input'),w=commEl('label','position:relative;cursor:pointer'),im=document.createElement('img');
+      c.type='checkbox';c.checked=i<2;c.style.cssText='position:absolute;top:4px;left:4px;width:20px;height:20px;margin:0';
+      c.setAttribute('aria-label','Send test photo '+(i+1));
+      im.alt='Test photo '+(i+1);im.style.cssText='display:block;width:92px;height:92px;object-fit:cover;border-radius:8px';
+      im.src=URL.createObjectURL(b);im.onload=()=>URL.revokeObjectURL(im.src);
+      w.appendChild(im);w.appendChild(c);row.appendChild(w);tested.push([c,b]);});
+    card.insertBefore(row,ph.parentNode.nextSibling);
+  }
   const notes=document.createElement('textarea');notes.rows=3;notes.maxLength=600;notes.style.width='100%';
   notes.placeholder='Washing, curing, what worked and what did not (optional)';
-  notes.value=labNotes;
+  notes.value=t&&t.notes?String(t.notes).slice(0,600):'';
   field('Notes',notes);
-  if(lab)card.appendChild(commEl('div','font-size:13px;margin:0 0 12px','Goes with it: which Resin lab tests you did and their results ('+
-    lab.tests.filter(x=>x.done).map(x=>x.name).join(', ')+').'));
+  let labOn=null;
+  if(t&&t.lab){
+    const l=t.lab,w=commEl('div','font-size:13px;margin:0 0 12px'),h=commEl('label','display:flex;align-items:center;gap:8px'),d=document.createElement('details');
+    labOn=document.createElement('input');labOn.type='checkbox';labOn.checked=true;labOn.style.cssText='width:auto;margin:0';
+    h.appendChild(labOn);h.appendChild(commEl('span',null,'Also the Resin lab results'));w.appendChild(h);
+    d.appendChild(commEl('summary','cursor:pointer;margin-top:4px','What is in them'));
+    [...(l.good||[]),...(l.limits||[]),...l.tests.map(x=>x.name+': '+(x.done?x.result||'done':'not done'))]
+      .forEach(x=>d.appendChild(commEl('div','margin-top:2px',x)));
+    w.appendChild(d);card.appendChild(w);
+  }
   const nick=document.createElement('input');nick.type='text';nick.maxLength=30;nick.placeholder='optional';
   nick.value=commLs('tmCommunityNick')||'';
   field('Nickname shown with the profile',nick);
   const agree=document.createElement('input');agree.type='checkbox';agree.style.cssText='width:auto;margin:0 8px 0 0';
   const al=commEl('label','display:flex;align-items:flex-start;font-size:13px;margin:4px 0 0');al.appendChild(agree);
-  al.appendChild(commEl('span',null,'I tuned this profile myself. After review its numbers, notes, nickname and photos are public; '+
+  al.appendChild(commEl('span',null,'I tuned this profile myself. After review its numbers, notes, test results, nickname and photos are public; '+
     'the numbers are shared under CC0, a model of mine under the license above.'));
   card.appendChild(al);
   const sent=commEl('div','font-size:12px;margin-top:8px','Sent: the profile name and numbers, your choices above and a random '+
@@ -211,7 +220,7 @@ const commShareForm=async p=>{
       const fd=new FormData();
       fd.append('key',commKey());fd.append('agree','1');fd.append('display',p.display);fd.append('local_name',p.name);
       fd.append('values',JSON.stringify(commValues(p)));fd.append('notes',notes.value);fd.append('nick',nick.value);
-      if(lab)fd.append('lab',JSON.stringify(lab));
+      if(labOn&&labOn.checked)fd.append('lab',JSON.stringify(t.lab));
       fd.append('model_kind',kind.value);
       if(kind.value==='tm')fd.append('model_ref',tm.value);
       if(kind.value==='community')fd.append('model_ref',cm.value);

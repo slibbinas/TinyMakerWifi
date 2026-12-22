@@ -152,6 +152,7 @@ struct ResinProfileInfo {
 void resinProfileFromCurrent(ResinProfileValues &v);
 bool resinProfileValues(const String &name, ResinProfileValues &v);
 bool resinProfileInfo(const String &name, ResinProfileInfo &info);
+#define RESIN_EDIT_TMP "__ed_"          // + the profile's name: a save under way (ResinProfile.ino)
 String resinProfilePath(const String &name);
 int listResinProfiles(String out[], int maxN);
 bool resinProfileExists(const String &name);
