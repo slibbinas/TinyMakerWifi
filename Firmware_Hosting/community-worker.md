@@ -66,7 +66,7 @@ a share gives its bytes back.
 
 ## Resin lab summary (`lab`)
 
-Live since 2026-12-22 (migration 0001 run, Worker version `904803aa`).
+Live since 2026-12-22 (migration 0001 run). Worker version `bab4ee2d` (2026-12-22) also takes the test model `TM_laukimas`.
 
 Sent by the Lab wizard's "Share with the community" (web/lab/). Optional; a share without it
 shows "Not from Resin lab". JSON, at most 8 KB, public (in `/v1/profiles` and the admin page):
