@@ -72,6 +72,7 @@ a share gives its bytes back.
 ## Resin lab summary (`lab`)
 
 Live since 2026-12-22 (migration 0001 run). Worker version `bab4ee2d` (2026-12-22) also takes the test model `TM_laukimas`.
+Worker version `371641cf` (2026-12-23): likes only, likes of our own profiles, known numbers on the admin page, our own name is refused as a nick.
 
 Sent by the Lab wizard's "Share with the community" (web/lab/). Optional; a share without it
 shows "Not from Resin lab". JSON, at most 8 KB, public (in `/v1/profiles` and the admin page):
