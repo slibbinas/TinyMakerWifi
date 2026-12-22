@@ -64,7 +64,7 @@ def printer(tmp_path, pages):
 def old_dashboard(r):
     """The page of a printer without the Resins page (firmware before 1.3): the wizard keeps its own lists."""
     a = r.fetch()
-    r.fulfill(response=a, body=re.sub(r'strip:true,.*?dryRunSet\(false\),', '', a.text()))
+    r.fulfill(response=a, body=re.sub(r'strip:true,openLabs:.*?dryRunSet\(false\),', '', a.text()))
 
 
 class Lab:
@@ -1103,7 +1103,7 @@ PAGE = """()=>{const v=document.createElement('section');v.id='rzView';v.hidden=
 @pytest.fixture
 def rz(lab):
     """The dashboard with the Resins page: the same module, a bridge that has openResins()."""
-    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'strip:true,.*?dryRunSet\(false\),', '', a.text()).replace(
+    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'strip:true,openLabs:.*?dryRunSet\(false\),', '', a.text()).replace(
         "openLab:()=>openView('lab')", "openResins:id=>rzOpen(id),resinsChanged:()=>{window.RC=(window.RC||0)+1},dryRunOff:()=>api('/api/config/dry-run?enabled=0',{method:'POST'}),openLab:()=>openView('lab')")
         .replace("const openView=view=>", "let openView=view=>")))
     lab.page.goto('about:blank')
@@ -1640,7 +1640,7 @@ def test_testas_pradetas_sena_versija(lab, printer, cubes):
 @pytest.fixture
 def labs(lab):
     """The dashboard with "Resin labs": it lists the tests and draws the line above every page itself."""
-    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'strip:true,.*?dryRunSet\(false\),', '', a.text()).replace(
+    lab.page.route('**/', lambda r: r.fulfill(response=(a := r.fetch()), body=re.sub(r'strip:true,openLabs:.*?dryRunSet\(false\),', '', a.text()).replace(
         "openLab:()=>openView('lab')", "strip:true,openLabs:()=>{window.LABS=(window.LABS||0)+1;openView('stats')},saved:(n,i)=>{window.SAVED=[n,i]},resin:()=>({name:resinSel,display:resinTitle(resinSel)}),openLab:()=>openView('lab')")))
     lab.page.goto('about:blank')
     lab.page.goto('http://127.0.0.1:%d/' % lab.srv.server_port)
@@ -1756,7 +1756,7 @@ def test_labs_sverimas_ir_rezultatas(labs, printer):
     page.wait_for_function('window.SAVED')
     assert page.evaluate('SAVED') == ['alpha', rid] and p['selected'] == 'alpha' and 'alpha-010' not in p['profiles']
     assert (p['profiles']['alpha']['regularExposure'], p['profiles']['alpha']['density'], p['config']['regularExposure']) == (7.8, 1.123, 7.8)
-    assert runs(lab)['Alpha']['state'] == 'finished' and page.evaluate('i=>labUi.share(i).then(x=>!!x)', rid)
+    assert runs(lab)['Alpha']['state'] == 'finished' and runs(lab)['Alpha']['saved'] is True and page.evaluate('i=>labUi.share(i).then(x=>!!x)', rid)
     assert lab.errors == []
 
 
@@ -1783,7 +1783,49 @@ def test_labs_nauja_salia_ir_palikti(labs, printer):
             page.wait_for_function("document.getElementById('labView').classList.contains('hidden')")
     assert page.evaluate('SAVED') == ['alpha-mine', ids['Alpha']]
     assert [p['profiles'][k]['regularExposure'] for k in ('alpha', 'alpha-mine', 'beta')] == [14, 7.8, 14]
-    assert {n: r['state'] for n, r in runs(lab).items()} == {'Alpha': 'finished', 'Beta': 'finished'}
+    assert {n: (r['state'], r['saved']) for n, r in runs(lab).items()} == {'Alpha': ('finished', True), 'Beta': ('finished', False)}
+    assert lab.errors == []
+
+
+def test_labs_tema_pagal_kompiuteri(labs):
+    """The dashboard's theme on "System": the wizard follows the computer, also when it changes; a chosen theme wins."""
+    page = labs.page
+    page.evaluate("document.documentElement.removeAttribute('data-theme')")
+    page.emulate_media(color_scheme='light')
+    labs_new(labs, 'Alpha')
+    ok = "getComputedStyle(document.querySelector('#labHost')).getPropertyValue('--ok').trim()"
+    assert page.evaluate(ok) == '#1f7a3a'
+    assert page.evaluate("getComputedStyle(document.querySelector('#labHost').shadowRoot.querySelector('.card')).backgroundColor") == 'rgb(255, 255, 255)'
+    page.emulate_media(color_scheme='dark')
+    page.wait_for_function(ok + "==='#4fbf6b'")
+    page.evaluate("document.documentElement.dataset.theme='light'")
+    page.wait_for_function(ok + "==='#1f7a3a'")
+
+
+def test_labs_modelis_is_saraso(labs, printer):
+    """A test model started from the list of models: whose it is, and the start of its test."""
+    lab, page = labs, labs.page
+    m = lambda n: page.evaluate('n=>labUi.model(n)', n)
+    labs_new(lab, 'Alpha')
+    rid = runs(lab)['Alpha']['id']
+    page.evaluate('loadFiles()')
+    assert m('TMLab-town') == dict(id=rid, name='Alpha', step='town') and m('my-own-model') is None
+    page.evaluate('w=>labGo(w)', m('TMLab-town'))                    # no time yet: the list says what is next
+    page.locator('#labHost [data-test=strip] [data-open]').wait_for()
+    lab.settle_time()
+    page.evaluate("labUi.test.state().SET.models.town='my-own-model'")
+    assert m('my-own-model')['step'] == 'town'                       # the user's own file for Town
+    page.evaluate('w=>labGo(w)', m('my-own-model'))
+    page.locator('#labHost [data-w=now]').wait_for()
+    page.evaluate("()=>{const{S}=labUi.test.state();S.res.town={...S.res.time};S.sel.tall=true;S.scr='path';labUi.test.draw()}")
+    assert m('TMLab-town')['step'] == 'tall' and m('TMLab-tower') == dict(id=rid, name='Alpha', step='mini', fig='bokstas')
+    page.evaluate("w=>labGo({...w,fig:'kolona'})", m('TMLab-tower'))
+    page.locator('#labHost [data-fig=kolona][aria-pressed=true]').wait_for()
+    page.evaluate("()=>{const{S}=labUi.test.state();S.step='det';S.cur={t:7.8,base:35,model:'det',a:{},ph:[],note:'',at:1};S.scr='eval'}")
+    page.evaluate('w=>labGo(w)', m('TMLab-tower'))                   # the plate waits for answers: that first
+    lab.judge('Detail plate')
+    page.evaluate("()=>{const{S}=labUi.test.state();S.cur=null;S.scr='path';return labUi.activate('')}")
+    assert m('TMLab-town') is None                                   # paused: nobody's
     assert lab.errors == []
 
 
@@ -1835,16 +1877,14 @@ def tikras(browser, printer):
     ctx.close()
 
 
-def test_visa_eiga_per_resins(tikras, printer):
-    """The whole way on the real page: new resin, first test, back to its page, a print, the strip above
-    the dashboard, a reload, dry run refuses, discard."""
-    lab, page = tikras, tikras.page
-    body, bar = page.locator('#rzBody'), page.locator('#labBar')
-    page.locator('[data-a=new]').click()
-    page.locator('#rzNew').fill('Eiga resin')
-    page.locator('[data-a=newgo]').click()
+def first_test(lab, name):
+    """Resin labs > Test a new resin, up to the first test judged."""
+    page = lab.page
+    page.locator('#resinsViewButton').click()
+    page.locator('[data-a="tab:labs"]').click()
+    page.locator('#rzBody [data-a=new]').click()
     page.wait_for_selector('#labHost #nm')
-    assert page.locator('#labHost #nm').input_value() == 'Eiga resin'
+    page.locator('#labHost #nm').fill(name)
     lab.go('begin')
     lab.go('ask')
     lab.yes()
@@ -1852,54 +1892,52 @@ def test_visa_eiga_per_resins(tikras, printer):
     lab.answer(bar='6')
     lab.go('eval')
     lab.go('on')
-    lab.go('all')                                                    # to the resin's page
-    body.locator('h2', has_text='Eiga resin').wait_for()
-    assert 'Testing' in body.inner_text() and '1 of 9 tests done, next: First layers' in body.inner_text()
-    body.locator('#rzTests [data-test=base] [data-open]').wait_for()
-    page.evaluate("openView('home')")
-    bar.filter(has_text='Eiga resin test · 1 of 9 done, next: First layers').wait_for()
+
+
+def test_visa_eiga_per_resins(tikras, printer):
+    """The whole way on the real page: a new resin from Resin labs, its first test, the block above
+    the dashboard, a reload, another resin picked pauses it, switched back, deleted."""
+    lab, page = tikras, tikras.page
+    body, bar = page.locator('#rzBody'), page.locator('#testBanner')
+    first_test(lab, 'Eiga resin')
+    assert not page.locator('#labBar').count()                       # the dashboard's block only
+    page.locator('#homeViewButton').click()
+    bar.filter(has_text='Testing Eiga resin.').wait_for()
+    assert '1 of 9 done, next: First layers' in bar.inner_text()
     page.wait_for_function('()=>!Object.keys(labUi.test.state().DIRTY).length', timeout=15000)
-    page.goto('about:blank')                                         # a reload: the strip comes back by itself
+    page.goto('about:blank')                                         # a reload: the block comes back by itself
     page.goto('http://127.0.0.1:%d/' % printer.server_port)
-    bar.filter(has_text='Eiga resin test').wait_for(timeout=15000)
-    page.locator('#resinsViewButton').click()
-    body.locator('.rzR', has_text='Eiga resin').locator('.b', has_text='Continue').click()
-    lab.see('First layers')
-    printer.card.mock['dryRun'] = True
-    page.evaluate('refreshStatus()')
-    page.wait_for_function('statusData.dryRun')
-    page.evaluate("labUi.test.draw()")
-    assert 'dry run' in lab.text().lower()
-    printer.card.mock['dryRun'] = False
-    page.evaluate('refreshStatus()')
-    page.wait_for_function('!statusData.dryRun')
-    page.evaluate("resinsGo('eiga resin')")
-    body.locator('[data-a^="tdel:"]').click()
-    page.locator('#confirmButtons').get_by_text('Discard the test', exact=True).click()
+    bar.filter(has_text='Testing Eiga resin.').wait_for(timeout=15000)
+    bar.get_by_text('All tests').click()
+    assert 'Testing now' in body.inner_text() and '1 of 9' in body.inner_text()
+    own = printer.card.p['selected']
+    page.locator('#homeViewButton').click()
+    page.locator('#homeResinButton').click()
+    page.locator('#resinModalList .rbMain:not(.on)').first.click()
+    page.get_by_text('You are testing Eiga resin').wait_for()
+    page.locator('#confirmModal button', has_text='OK').click()
+    page.wait_for_function("labUi.runs()[0].state==='started'")
+    bar.wait_for(state='hidden')
+    page.evaluate("resinsGo('labs')")
+    body.locator('[data-a^="sw:"]').click()
+    page.locator('#confirmModal button', has_text='Yes, switch').click()
+    page.wait_for_function("labUi.runs()[0].state==='active'")
+    page.wait_for_timeout(800)
+    assert printer.card.p['selected'] == own
+    page.evaluate("resinsGo('labs')")
+    body.locator('[data-a^="dt:"]').click()
+    page.locator('#confirmModal button', has_text='Delete test').click()
     page.wait_for_function('!labUi.runs().length')
-    page.wait_for_timeout(1300)
-    assert 'Eiga resin' not in body.inner_text()
     page.evaluate("openView('home')")
     page.wait_for_timeout(1000)
-    assert bar.count() == 0 or bar.is_hidden()
+    assert bar.is_hidden()
 
 
 def test_liko_testo_profilis(tikras, printer):
     """A test print ended and no page was open: any dashboard that opens next puts the user's own resin back,
     though this browser knows of no test."""
     lab, page = tikras, tikras.page
-    page.evaluate("resinsGo('')")
-    page.locator('[data-a=new]').click()
-    page.locator('#rzNew').fill('Liko resin')
-    page.locator('[data-a=newgo]').click()
-    page.wait_for_selector('#labHost #nm')
-    lab.go('begin')
-    lab.go('ask')
-    lab.yes()
-    lab.go('stripdone')
-    lab.answer(bar='6')
-    lab.go('eval')
-    lab.go('on')
+    first_test(lab, 'Liko resin')
     own = printer.card.p['selected']
     printer.card.layer = .06
     lab.print_()
