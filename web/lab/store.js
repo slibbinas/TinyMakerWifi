@@ -28,7 +28,7 @@ function tidyTest(c){c=c||{};const a={};Object.entries(c.a||{}).forEach(([k,v])=
  return{t:numOr(c.t,14,RULES.limits.time),base:Math.round(numOr(c.base,35,RULES.limits.base)),model:String(c.model||'').slice(0,12),a,ph:(c.ph||[]).filter(p=>p&&PHN.test(p.n)).map(p=>({n:p.n,kb:Math.round(+p.kb||0)})),note:String(c.note||'').slice(0,2000),at:+c.at||0,...(c.w&&WG.test(c.w.b)?{w:{b:c.w.b,a:WG.test(c.w.a)?c.w.a:'',raw:+c.w.raw||0}}:{})}}
 function tidy(r){const o=NEW(),s={...o};
  ['name','dec','step','fig','dev'].forEach(k=>{if(typeof r[k]==='string')s[k]=r[k].slice(0,60)});
- s.id=r.id;s.rev=+r.rev||0;s.upd=+r.upd||0;s.type=TYPES[r.type]?r.type:'std';s.clear=!!r.clear||r.type==='clear';s.ww=!!r.ww;s.thick=!!r.thick;s.wait=+r.wait===1?1:0;   // clear was a type until 0.1.4
+ s.id=r.id;s.rev=+r.rev||0;s.upd=+r.upd||0;s.type=TYPES[r.type]?r.type:'std';s.clear=!!r.clear||r.type==='clear';s.ww=!!r.ww;s.thick=!!r.thick;s.wait=+r.wait===1?1:0;s.paused=!!r.paused;   // clear was a type until 0.1.4
  s.saved=!!r.saved;s.lh=+r.lh===.1?.1:.05;
  s.center=numOr(r.center,14,RULES.limits.time);s.base=Math.round(numOr(r.base,35,RULES.limits.base));s.bl=Math.round(numOr(r.bl,4,RULES.limits.layers));
  s.t=numOr(r.t,null,RULES.limits.time);s.start=numOr(r.start,s.center,RULES.limits.time);s.found=numOr(r.found,null,RULES.limits.time);

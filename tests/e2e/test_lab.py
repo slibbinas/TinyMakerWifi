@@ -886,7 +886,7 @@ def test_pirmi_sluoksniai(lab, printer):
 
 
 def test_juosta_pulte(lab, printer):
-    """Outside the lab view a narrow strip says a test is under way; Leave puts it aside, Back opens the test."""
+    """Outside the lab view a narrow strip says a test is under way; Pause test puts it aside, Back opens the test."""
     lab.new('Strip resin')
     lab.strips(base=False)
     lab.start('base')
@@ -896,17 +896,29 @@ def test_juosta_pulte(lab, printer):
     bar.filter(has_text='First layers 35 s · ready to print').wait_for(timeout=5000)
     assert 'Strip resin' in bar.inner_text()
     assert lab.page.locator('#labBar').evaluate('e=>e.nextElementSibling.id') == 'dryRunBanner'
-    bar.locator('[data-a=leave]').click()
-    assert bar.is_hidden()
-    lab.page.wait_for_timeout(1500)
-    assert bar.is_hidden()                                                 # stays aside while nothing changes
+    bar.locator('[data-a=pause]').click()
+    bar.filter(has_text='Test paused. Open Resin lab to go on from First layers 35 s.').wait_for(timeout=2000)
+    assert bar.locator('[data-a=pause]').is_hidden()
+    bar.wait_for(state='hidden', timeout=8000)                             # says so for a few seconds
+    lab.page.wait_for_function('()=>!labUi.test.state().DIRTY[Object.keys(labUi.test.state().RECS)[0]]', timeout=10000)
+    lab.page.reload()                                                      # paused on the printer, not in the page
+    lab.page.wait_for_function('()=>typeof openView==="function"')
     lab.page.evaluate("()=>openView('lab')")
+    lab.page.locator('#labHost tr', has_text='Strip resin').filter(has_text='Paused').wait_for(timeout=10000)
+    assert lab.page.evaluate("()=>JSON.parse(localStorage.getItem('tmLabRuns'))[0].on") is False   # no Lab button
+    lab.page.evaluate("()=>openView('home')")
+    lab.page.wait_for_timeout(1500)
+    assert bar.is_hidden()                                                 # nothing is under way
+    lab.page.evaluate("()=>openView('lab')")
+    lab.page.locator('#labHost [data-resin]').first.click()                # Continue
     lab.see('First layers')                                                # the test is where it was
+    assert 'Paused' not in lab.text()
+    lab.start('base')                                                      # not printed yet: picked again from the path
     printer.card.layer = .4                                                # long enough to reload meanwhile
     lab.print_()
     lab.page.evaluate("()=>openView('home')")
     bar.filter(has_text='the printer uses the test profile').wait_for(timeout=5000)
-    assert bar.locator('[data-a=leave]').is_hidden()                       # a running print has no Leave
+    assert bar.locator('[data-a=pause]').is_hidden()                       # a running print has no Pause
     lab.page.evaluate("()=>openView('lab')")
     lab.go('home')                                                         # the lab shows the table of resins
     lab.page.evaluate("()=>openView('home')")
@@ -919,6 +931,27 @@ def test_juosta_pulte(lab, printer):
     bar.locator('[data-a=back]').click()
     lab.see('Judge: First layers, 35 s')
     assert bar.is_hidden()
+    lab.page.reload()                                                      # a reload: the lab opens at the table
+    lab.page.wait_for_function('()=>typeof openView==="function"')
+    lab.page.evaluate("()=>openView('lab')")
+    lab.see('My resins')
+    lab.page.evaluate("()=>openView('home')")                               # the test still waits for its answers
+    bar.filter(has_text='waiting for your answers').wait_for(timeout=5000)
+    bar.locator('[data-a=back]').click()                                   # opens its judging screen
+    lab.see('Judge: First layers, 35 s')
+    assert lab.errors == []
+
+
+def test_pauze_is_testu_saraso(lab, printer):
+    """Pause test on the test path: the table says Paused, no Lab button; Continue clears it."""
+    lab.new('Pause resin')
+    lab.strips(base=False)
+    lab.go('pause')
+    lab.page.locator('#labHost tr', has_text='Pause resin').filter(has_text='Paused').wait_for(timeout=5000)
+    assert lab.page.evaluate("()=>JSON.parse(localStorage.getItem('tmLabRuns'))[0].on") is False
+    lab.page.locator('#labHost [data-resin]').first.click()
+    lab.see('Pause resin')
+    assert lab.page.evaluate("()=>JSON.parse(localStorage.getItem('tmLabRuns'))[0].on") is True
     assert lab.errors == []
 
 
