@@ -252,7 +252,12 @@ def test_kito_savininko_profilis(namai):
     assert p.page.locator('#rzBody .rzR').count() == 8                      # and no profile is there twice
     press(p, 'back')
     press(p, 'pick:del:sunlu toughness')                     # the same layer height twice: told by the names
-    assert 'Sunlu Toughness by printnerd, 0.05 mm' in p.text('confirmButtons')
+    assert 'Sunlu Toughness by printnerd, 0.05 mm, 12.0 s' in p.text('confirmButtons')
+    answer(p, 'Cancel')
+    p.js("resinRows.filter(r=>/^sunlu/.test(r.name)).forEach(r=>{r.display='Sunlu Toughness';r.regularExposure=12});resinsDraw()")
+    press(p, 'pick:del:sunlu toughness')                     # nothing but the file tells them apart
+    l = p.page.locator('#confirmButtons button').all_inner_texts()
+    assert len(l) == 3 == len(set(l)) and '(sunlu-toughness)' in ' '.join(l)
     answer(p, 'Cancel')
 
 

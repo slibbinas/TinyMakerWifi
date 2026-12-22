@@ -387,10 +387,13 @@ const RZ={
   back:()=>{if(rz.prof)rz.prof='';else rz.page='';},
   retry:()=>{loadResinLib(true).then(rzLibLoad);commLoad(true);loadResinQueue();},
   use:n=>applyResinProfile(n),
-  pick:async x=>{const i=x.indexOf(':'),a=x.slice(0,i),g=rzGet(x.slice(i+1)),l=a==='share'?g.on.filter(p=>rzTested(p.name)):g.on;
-    const same=new Set(l.map(p=>p.layerHeight)).size<l.length;      // next to each other: told by their names
-    const k=l.length<2?l[0].name:await uiChoice(g.name+'\n\n'+(a==='del'?'Which one to uninstall?':'Which one?'),[{label:'Cancel',value:'',secondary:true},...l.map(p=>({label:same?p.display+', '+rzMm(p.layerHeight):rzHow(p.layerHeight),value:p.name}))]);
-    if(k)return RZ[a](k);},
+  pick:async x=>{const i=x.indexOf(':'),a=x.slice(0,i),g=rzGet(x.slice(i+1)),l=(g?g.on:[]).filter(p=>a!=='share'||rzTested(p.name));
+    if(!l.length)return;
+    // Next to each other at one layer height: told by name and time, and by the file when even those are the same.
+    const uniq=f=>new Set(l.map(f)).size===l.length,full=p=>p.display+', '+rzMm(p.layerHeight)+', '+rzF1(p.regularExposure)+' s',
+      name=uniq(p=>p.layerHeight)?p=>rzHow(p.layerHeight):uniq(full)?full:p=>full(p)+' ('+p.name+')';
+    const k=l.length<2?l[0].name:await uiChoice(g.name+'\n\n'+(a==='del'?'Which one to uninstall?':'Which one?'),[{label:'Cancel',value:'',secondary:true},...l.map(p=>({label:name(p),value:p.name}))]);
+    if(k&&rzP(k))return RZ[a](k);},
   inst:(id,b)=>rzInstall(id,b),
   ginst:async(id,b)=>{const g=rzGet(id),us=g.profs.filter(rzUs);let o=g.profs[0];
     if(us.length>1){const k=await uiChoice(g.name+'\n\nWhich layer height do you print with?',
@@ -413,7 +416,7 @@ const RZ={
   show:n=>{commSeen(n);resinsGo('lib',resinsOf(n));},seen:()=>commSeen(),
   // The flask of a profile, and of a resin that is not on the printer.
   flask:async n=>{const r=rzOpenRun(n);
-    if(!r&&rzTested(n))return resinsGo('lib',resinsOf(n));
+    if(!rzBegun(r)&&rzTested(n))return resinsGo('lib',resinsOf(n));
     if(!r){closeResinModal();return rzBegin(resinTitle(n),{profile:n});}
     closeResinModal();if(await rzActivate(r.id))labGo({id:r.id});},
   gflask:async id=>{const g=rzGet(id);if(!g.run)return rzBegin(g.name,rzWant(g));

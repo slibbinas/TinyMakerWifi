@@ -79,7 +79,7 @@ def test_baigtas_testas(window):
     assert fl.get_attribute('title') == 'Test result'
     fl.click()
     p.wait_for_timeout(300)
-    assert 'tested 6 of 6' in p.locator('#rzBody').inner_text()
+    assert 'tested by you, 6 of 6' in p.locator('#rzBody').inner_text()
 
 
 def test_eile_be_dublikatu(window):
