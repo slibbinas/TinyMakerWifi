@@ -116,7 +116,7 @@ const commShrink=f=>new Promise((ok,bad)=>{
       if(b.size>1024*1024&&q>.5)return go(q-.15);ok(b);},'image/jpeg',q);
     go(.85);
   };
-  im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error('"'+f.name+'" is not a photo this browser can read.'));};
+  im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error('"'+(f.name||'The test photo')+'" is not a photo this browser can read.'));};
   im.src=u;
 });
 
@@ -130,7 +130,7 @@ const commShareForm=async p=>{
   const wait=commEl('div',null,'Loading…');wait.className='hint';card.appendChild(wait);
   try{if(!commMeta)commMeta=await commFetch('/v1/meta');if(!commList)await commLoad(false);}
   catch(e){if(gone())return;wait.textContent='Could not reach TinyMaker Community. '+e.message;commBtns(card,[['Close',commClose,1]]);return;}
-  let t=null;const run=rzRuns().find(r=>r.from===p.name&&r.done);
+  let t=null;const run=rzRuns().filter(r=>r.from===p.name&&r.ph==='finished').sort((a,b)=>a.last<b.last?1:-1)[0];
   if(run&&labUi&&labUi.share)try{t=await labUi.share(run.id);}catch(e){}   // the form works without it
   if(gone())return;                             // closed, or opened for another resin meanwhile
   wait.remove();
@@ -147,7 +147,7 @@ const commShareForm=async p=>{
   field('Tested with',kind);
   const tm=document.createElement('select');tm.style.width='100%';
   Object.entries(commMeta.tm).forEach(([k,t])=>tm.add(new Option(t+' ('+k+')',k)));
-  const tmW=field('Which test model',tm);
+  const tmW=field('Which test model',tm);if(t&&t.model&&commMeta.tm[t.model])tm.value=t.model;
   const cm=document.createElement('select');cm.style.width='100%';
   own.forEach(e=>cm.add(new Option(e.model.title+' - '+e.model.checks+' (from '+e.display+')',e.id)));
   const cmW=field('Which shared model',cm);
