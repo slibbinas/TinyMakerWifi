@@ -205,7 +205,9 @@ const commViewDraw=()=>{
         const r=commEl('div');r.className='cvV';const vv=e.vals;
         if(e.official)r.appendChild(Object.assign(commEl('span'),{className:'ph'}));
         else{const im=document.createElement('img');im.loading='lazy';im.alt='Test print';im.src=commPhoto(e.id,0);
-          im.addEventListener('click',()=>commDetail(e));r.appendChild(im);}
+          im.addEventListener('click',()=>commDetail(e));
+          // A photo that does not load leaves the blank tile, not its alt text.
+          im.addEventListener('error',()=>im.replaceWith(Object.assign(commEl('span'),{className:'ph'})));r.appendChild(im);}
         const mm=commEl('span',null,(vv.layer_height?vv.layer_height.toFixed(2)+' mm':'')+
           (vv.regular_exposure>0?' · '+commF1(vv.regular_exposure)+' s':'')+' · by\u00a0'+e.nick+' ');mm.className='m';
         if(e.verified)mm.appendChild(Object.assign(commEl('span',null,'✓ verified'),{className:'cvOk'}));
