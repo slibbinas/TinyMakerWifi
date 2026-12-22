@@ -39,11 +39,11 @@ export async function mount(host,bridge){
  B=bridge;
  root=host.attachShadow({mode:'open'});root.innerHTML='<style>'+CSS_TEXT+'</style><div class="wrap"><header id="top"></header><p id="sync" class="sm mut" role="status"></p><div id="gd" hidden></div><div class="cols one"><main class="card" id="main"></main><aside class="card" id="side" hidden></aside></div></div><dialog id="dlg"></dialog>';
  const theme=()=>{host.dataset.theme=document.documentElement.dataset.theme||'dark'};theme();new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
- await loadStore();head();wire();draw();setInterval(tick,2000);
+ await loadStore();head();wire();draw();setInterval(tick,2000);setInterval(drawStrip,700);
  return{show,test:{draw,advise,adviseBase,adviseRest,calibrate,greyOf,stripStart,RULES,state:()=>({S,RECS,SET,DIRTY,SREV}),flush,pull,contents}}}
 /* The lab view was opened (again); want: the resin it was opened for, see enter().
    ?lab=owner in the address, once, marks the printer of the resin page's author: the
    verdict then also asks whether to publish. */
-async function show(want){hideBar();if(want)closeGuide();if(want)work('Opening the resin...');
+async function show(want){flow=null;if(want)closeGuide();if(want)work('Opening the resin...');
  try{B.api('/api/config').then(vatOf).catch(()=>{});if(!cardBusy())await B.loadFiles();tick();await pull();if(!SET.owner&&/[?&]lab=owner\b/.test(location.search)){SET.owner=true;mark(SET);schedule()}if(want)await enter(want);else if(S&&S.scr==='print')draw()}
  finally{if(want)done()}}

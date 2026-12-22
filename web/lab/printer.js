@@ -108,7 +108,6 @@ function progress(s){const b=$('#pb'),p=$('#pt');if(!b||!p)return;const mine=s.b
  b.style.width=(mine?n:0)+'%';p.textContent=mine?n+' %, '+'layer '+(s.layerText||'')+(s.remainingTime?', '+'left '+s.remainingTime:''):s.busy?'The printer is doing something else: '+(s.model||s.state||''):'Waiting for the printer...'}
 
 /* ---------- SLICING: through the dashboard's own slicer, 0.05 mm layers ---------- */
-let bar=null;
 const radio=(n,v)=>{const e=document.querySelector(`input[name="${n}"][value="${v}"]`);if(e&&!e.checked)e.click()};
 async function gunzip(buf){return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
 async function prepare(key){
@@ -116,8 +115,8 @@ async function prepare(key){
  if(m.file){work('Loading the model...');
   try{const r=await fetch(B.GHP+'lab/models/'+m.file+'.stl.gz');if(!r.ok)throw new Error('HTTP '+r.status);file=new File([await gunzip(await r.arrayBuffer())],m.card+'.stl')}
   catch(e){done();return note('Could not download the model, the internet is needed once. '+e.message)}}
- done();showBar(key,!file);B.openView('home');B.slicerOpen(true);
- if(!await B.slicerLoadMod()){hideBar();B.openLab();return note('The slicer did not load. Check the internet connection and try again.')}
+ done();flow={key,own:!file};left='';B.openView('home');B.slicerOpen(true);
+ if(!await B.slicerLoadMod()){flow=null;B.openLab();return note('The slicer did not load. Check the internet connection and try again.')}
  /* The support type goes first: with "no" the slicer keeps the part as the file has it. */
  radio('slicerFitBy','flat');radio('slicerSize','keep');radio('slicerSupType',m.sup);radio('slicerRaft',m.raft);radio('slicerPlace',m.place);radio('slicerTip','0');radio('slicerSupDens','1');
  const inp=document.getElementById('slicerFile');
@@ -125,9 +124,29 @@ async function prepare(key){
   inp.addEventListener('change',()=>{let n=0;const t=setInterval(()=>{const e=document.getElementById('slicerName');if(++n>60)clearInterval(t);else if(e&&e.value&&e.value!==m.card&&!document.getElementById('slicerGo').disabled){clearInterval(t);nm()}},500)},{once:true});return}
  const d=new DataTransfer();d.items.add(file);inp.files=d.files;inp.dispatchEvent(new Event('change'));
  for(let i=0;i<120;i++){await pause(500);const go=document.getElementById('slicerGo');if(go&&!go.disabled&&document.getElementById('slicerName').value===m.card){go.click();return}}}
-function showBar(key,own){hideBar();const m=modelOf(key);bar=document.createElement('div');bar.id='labBar';
- bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:900;width:min(640px,calc(100vw - 20px));box-sizing:border-box;display:flex;gap:12px;align-items:center;background:var(--card);color:var(--text);border:2px solid var(--accent);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 4px 18px #0006';
- const t=document.createElement('span'),b=document.createElement('button');t.style.flex='1';b.type='button';b.className='button';b.style.cssText='width:auto;flex:none';b.textContent='Back to the test';b.onclick=()=>{hideBar();B.openLab()};
- const say=()=>{const on=cards().includes(m.card);t.textContent='Resin lab: '+(on?(m.card+' is on the printer.'):own?('choose your file, slice it and press Send to printer.'+(m.size?' Make it '+m.size+' mm long.':'')):'look at the sliced model and press Send to printer.')};
- bar.append(t,b);document.body.append(bar);say();bar.t=setInterval(say,1500)}
-function hideBar(){if(bar){clearInterval(bar.t);bar.remove();bar=null}}
+/* ---------- THE STRIP: one line above the dashboard while a test is under way ----------
+   Like the dry run banner, but narrow. It shows outside the lab view only: the test print
+   running, the model handed to the slicer (flow), or a test opened at its print or judging
+   screen. Leave puts the test aside: the strip goes, the answers stay, and the lab opens at
+   the same step. A running print has no Leave: Stop on the dashboard stops it, and the
+   user's profile comes back by itself when it ends (tick). */
+let flow=null,left='',strip=null;
+const STRIP_CSS='#labBar{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:6px 10px 6px 12px;border:1px solid var(--accent);border-left-width:4px;border-radius:8px;background:var(--banner);font-size:13px;line-height:1.3}#labBar[hidden],#labBar [hidden]{display:none}#labBar .lm{flex:1;min-width:0}#labBar b{color:var(--warncol)}#labBar button{width:auto;flex:none;margin:0;padding:6px 10px;font-size:12.5px}#labBar button.sec{background:var(--btnsec);color:var(--btnsec-t)}';
+const SAY={print:'ready to print',eval:'waiting for your answers',printed:'printed, judge it when it has rested',ended:'the print ended, see what happened'};
+function stripState(){
+ const r=Object.values(RECS).find(x=>x.run&&!x.run.ended),rec=r||(flow&&S)||(S&&S.step&&SAY[S.scr]&&S);if(!rec)return null;
+ const t=rec.step==='strip'?'':' '+(rec.step==='base'?rec.base:rec.step==='rest'?rec.wait:f1(rec.t))+' s',head='<b>Resin lab</b> · '+esc(nm(rec))+' · '+esc(T[rec.step].n+t)+' · ';
+ if(r){const s=B.status()||{},mine=s.busy&&s.model===r.run.model,n=s.totalLayers?Math.round(s.currentLayer/s.totalLayers*100):0;
+  return{rec,key:'',h:head+(r.step==='strip'?'the exposure test runs on the printer screen':(mine?'printing '+n+' %':'starting the print')+' · the printer uses the test profile')}}
+ if(flow){const m=modelOf(flow.key),on=cards().includes(m.card);
+  return{rec,key:'flow',h:head+esc(on?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer')}}
+ return{rec,key:rec.id+'|'+rec.step+'|'+rec.scr,h:head+SAY[rec.scr]}}
+function drawStrip(){
+ const at=document.getElementById('dryRunBanner'),lab=document.getElementById('labView');if(!at)return;
+ if(!strip){const c=document.createElement('style');c.textContent=STRIP_CSS;document.head.append(c);
+  strip=document.createElement('section');strip.id='labBar';strip.hidden=true;strip.innerHTML='<span class="lm"></span><button type="button" data-a="back">Back to the test</button><button type="button" class="sec" data-a="leave">Leave</button>';
+  strip.onclick=e=>{const a=e.target.dataset.a;if(!a)return;const st=stripState();flow=null;if(a==='leave')left=st?st.key:'';else{if(st&&S!==st.rec){S=st.rec;draw()}B.openLab()}drawStrip()};
+  at.before(strip)}
+ const st=lab&&!lab.classList.contains('hidden')?null:stripState(),show=!!st&&!(st.key&&st.key===left);
+ strip.hidden=!show;if(!show)return;
+ const lm=strip.querySelector('.lm');if(lm.innerHTML!==st.h)lm.innerHTML=st.h;strip.querySelector('[data-a=leave]').hidden=!st.key}
