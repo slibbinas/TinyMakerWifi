@@ -42,6 +42,8 @@ function tidy(r){const o=NEW(),s={...o};
  s.prints=(r.prints||[]).map(tidyTest).filter(p=>p.model==='cube'||p.model==='town');s.figs=(r.figs||[]).map(tidyTest).filter(f=>FIG[f.a.fig]);s.clr=(r.clr||[]).map(tidyTest);
  s.later=(r.later||[]).filter(l=>T[l.id]&&/^\d{4}-\d\d-\d\d$/.test(l.d)).map(l=>({id:l.id,d:l.d}));
  if(!T[s.step])s.step=null;if(!FIG[s.fig])s.fig=null;s.cur=r.cur&&s.step?tidyTest(r.cur):null;
+ /* A test judged later and opened again is one and the same, not two copies. */
+ const w=s.res[s.step];if(s.cur&&w&&w.st==='wait'&&w.cur.at===s.cur.at)w.cur=s.cur;
  s.run=r.run&&typeof r.run.model==='string'&&s.step?{model:r.run.model.slice(0,64),at:+r.run.at||0,lp:+r.run.lp||0,seen:!!r.run.seen,ended:String(r.run.ended||'')}:null;
  s.tall=numOr(r.tall,null,RULES.limits.time);s.known=numOr(r.known,null,RULES.limits.time);s.from=SLUG.test(r.from)?r.from:'';s.slug=SLUG.test(r.slug)?r.slug:'';s.buy=BUY.test(r.buy)?r.buy:'';s.own={};Object.keys(REST_OF).forEach(k=>{const v=r.own&&r.own[k];if(typeof v==='number'&&isFinite(v)&&v>=0)s.own[k]=v});
  s.scr=V[r.scr]&&r.scr!=='home'?r.scr:'path';
@@ -49,12 +51,16 @@ function tidy(r){const o=NEW(),s={...o};
 
 const setSync=(s,t)=>{sync={s,t:t||''};const e=root&&$('#sync');if(e)e.textContent=syncText()};
 /* Said only when the answers are not on the printer: that they are is how it should be. */
-const syncText=()=>({wait:'Saved in this browser only, goes to the printer when it is free.',
+/* Tests changed here and on another device, not decided yet: neither copy is written over the
+   other. Asked when the wizard is opened, and again after the next answer given in it. */
+const CLASH={};
+const settled=()=>setSync(Object.keys(CLASH).length?'clash':'ok');
+const syncText=()=>({clash:'Changed on another device too. The answers of this browser are not on the printer yet.',wait:'Saved in this browser only, goes to the printer when it is free.',
  err:'Saved in this browser only: '+sync.t})[sync.s]||'';
 /* Why the card cannot be used right now; '' = it can. */
 const cardBusy=()=>{const s=B.status();return!s||s.busy?'wait':!s.sdReady?'no SD card':''};
 const save=()=>{if(S&&!(blank(S)&&!RECS[S.id]))mark(S);schedule()};
-function mark(r){r.upd=Date.now();if(r.id!=='settings'){r.dev=DEV;RECS[r.id]=r;sayRuns()}DIRTY[r.id]=1;put('rec',{id:r.id,rec:r,srev:SREV[r.id]||0,dirty:1})}
+function mark(r){if(seen())delete CLASH[r.id];r.upd=Date.now();if(r.id!=='settings'){r.dev=DEV;RECS[r.id]=r;sayRuns()}DIRTY[r.id]=1;put('rec',{id:r.id,rec:r,srev:SREV[r.id]||0,dirty:1})}
 const schedule=()=>{clearTimeout(pushT);pushT=setTimeout(()=>flush().catch(()=>{}),1200)};
 
 /* ---- card access ----
@@ -69,7 +75,7 @@ const photosOf=r=>{const n=[];const add=c=>c&&(c.ph||[]).forEach(p=>n.push(p.n))
 
 /* Push everything that is dirty. Returns when the card holds it (or throws with .why). */
 const flush=inTurn(async()=>{
- const ids=Object.keys(DIRTY);if(!ids.length&&!Object.keys(DEL).length&&!Object.values(PH).some(p=>!p.up))return;
+ const ids=Object.keys(DIRTY).filter(id=>!CLASH[id]);if(!ids.length&&!Object.keys(DEL).length&&!Object.values(PH).some(p=>!p.up))return;
  const why=cardBusy();if(why){setSync(why==='wait'?'wait':'err',why);throw new Error(why)}
  try{setSync('work');
   for(const id of ids){const r=id==='settings'?SET:RECS[id];if(!r){delete DIRTY[id];continue}
@@ -80,16 +86,18 @@ const flush=inTurn(async()=>{
    await writeCard(id+'.json',new Blob([body],{type:'application/json'}));
    cur.rev=rev;SREV[id]=rev;if(cur.upd===stamp)delete DIRTY[id];put('rec',{id,rec:cur,srev:rev,dirty:DIRTY[id]?1:0})}
   for(const n of Object.keys(DEL)){await B.api('/api/lab/delete',{method:'POST',body:new URLSearchParams({name:n})});delete DEL[n];drop('del',n)}
-  setSync('ok')}
+  settled()}
  catch(e){setSync(e.busy||cardBusy()==='wait'?'wait':'err',e.message);throw e}
- if(Object.keys(DIRTY).length)schedule()});
+ if(Object.keys(DIRTY).some(id=>!CLASH[id]))schedule()});
 
-/* The card holds a newer copy than the one we started from. Returns true = write ours. */
+/* The card holds a newer copy than the one we started from. Returns true = write ours,
+   false = theirs is taken, or not decided (CLASH). */
 async function settle(id,there){
  if(id==='settings'){SET={...SET,models:{...(there.models||{}),...SET.models},prev:SET.prev||String(there.prev||''),vat:there.vat&&RECID.test(there.vat.id)?{id:there.vat.id,sel:String(there.vat.sel||'')}:SET.vat,owner:SET.owner||there.owner===true};SREV[id]=+there.rev||0;return true}
  const mine=RECS[id],k=await ask('Changed on another device',esc(mine.name||'This resin')+': '+'the printer has newer answers than this browser. Which ones stay?',
   [['The ones on the printer','there'],['The ones in this browser','mine']]);
- if(k===null)throw Object.assign(new Error('later'),{busy:true});       // closed without an answer: nothing is written, asked again
+ if(k===null){CLASH[id]=1;settled();sayRuns();return false}
+ delete CLASH[id];
  if(k==='mine'){SREV[id]=+there.rev||0;return true}
  adopt(id,there);if(S&&S.id===id){S=RECS[id];draw()}return false}
 function adopt(id,there){const r=tidy({...there,id});RECS[id]=r;SREV[id]=r.rev;delete DIRTY[id];put('rec',{id,rec:r,srev:r.rev,dirty:0})}
@@ -104,7 +112,7 @@ const pull=inTurn(async()=>{
  let list;try{list=(await B.api('/api/lab/files',null,15000)).files}catch(e){return fail(e.message)}
  if(!Array.isArray(list))return fail('this firmware cannot store the tests');
  const names=list.map(f=>f.name),homeNow=!S;let changed=false;
- for(const n of names){const id=n.replace(/\.json$/,'');if(id!=='settings'&&!RECID.test(id)||DEL[n])continue;
+ for(const n of names){const id=n.replace(/\.json$/,'');if(id!=='settings'&&!RECID.test(id)||DEL[n]||CLASH[id])continue;
   try{const there=await readCard(n);if(!there)continue;const rev=+there.rev||0;
    if(id==='settings'){if(rev>(SREV.settings||0)){await settle(id,there);put('rec',{id,rec:SET,srev:rev,dirty:DIRTY[id]?1:0})}continue}
    if(rev<=(SREV[id]||0)&&RECS[id])continue;
@@ -112,9 +120,9 @@ const pull=inTurn(async()=>{
  /* Gone from the card after having been there: deleted on another device. An empty list is
     more likely another or a freshly formatted card, so it deletes nothing here. */
  if(names.length)for(const id of Object.keys(RECS))if(SREV[id]&&!DIRTY[id]&&!names.includes(id+'.json')&&names.length<64){delete RECS[id];delete SREV[id];drop('rec',id);if(S&&S.id===id)S=null;changed=true}
- cardRead=true;sayRuns();if(sync.s!=='err'||!Object.keys(DIRTY).length)setSync('ok');if(changed||homeNow&&!S)draw();if(Object.keys(DIRTY).length)schedule();return true});
+ cardRead=true;sayRuns();if(sync.s!=='err'||!Object.keys(DIRTY).length)settled();if(changed||homeNow&&!S)draw();if(Object.keys(DIRTY).some(id=>!CLASH[id]))schedule();return true});
 
-async function removeRec(id){const r=RECS[id];if(!r)return;photosOf(r).forEach(dropPhoto);delete RECS[id];delete DIRTY[id];drop('rec',id);if(SREV[id]){DEL[id+'.json']=1;put('del',{name:id+'.json'})}delete SREV[id];sayRuns();schedule()}
+async function removeRec(id){const r=RECS[id];if(!r)return;photosOf(r).forEach(dropPhoto);delete RECS[id];delete DIRTY[id];delete CLASH[id];drop('rec',id);if(SREV[id]){DEL[id+'.json']=1;put('del',{name:id+'.json'})}delete SREV[id];sayRuns();schedule()}
 function dropPhoto(n){const p=PH[n];delete PH[n];drop('ph',n);if(urls[n]){URL.revokeObjectURL(urls[n]);delete urls[n]}if(!p||p.up){DEL[n]=1;put('del',{name:n})}}
 
 /* ---- photos ---- */

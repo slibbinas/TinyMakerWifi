@@ -1188,30 +1188,108 @@ def test_dalijimosi_duomenys(lab, printer, tmp_path):
     lab.new('Shared', 'std', False)
     page = lab.page
     rid = page.evaluate('labUi.test.state().S.id')
-    assert page.evaluate('id=>labUi.share(id).catch(e=>e.message)', rid) == 'This test has no result yet.'
+    assert page.evaluate('id=>labUi.share(id)', rid) is None         # no result yet
     lab.strips()
     lab.start('time')
     lab.print_()
     lab.judge('Time')
-    page.locator('#labHost #ph').set_input_files([photo(tmp_path / ('%d.jpg' % i)) for i in range(4)])
-    page.wait_for_function("labUi.test.state().S.cur.ph.length===4")
+    page.locator('#labHost #ph').set_input_files([photo(tmp_path / ('%d.jpg' % i)) for i in range(7)])
+    page.wait_for_function("labUi.test.state().S.cur.ph.length===7")
     page.locator('#labHost #nt').fill('corners <b>fine</b>')
     lab.answer(stick='yes', inside='open', bottom='flat')
     lab.go('eval')
     lab.adv()
+    page.evaluate("()=>{labUi.test.state().S.scr='done';labUi.test.draw()}")
+    assert page.evaluate('id=>labUi.share(id)', rid) is None         # not saved: no profile to share
+    lab.go('save')
+    lab.go('pset')
+    page.locator('#labHost dialog', has_text='is on the printer').wait_for()
+    page.locator('#labHost dialog [data-ans="1"]').click()
     lab.settled()
     lab.go('home')
     lab.go('fresh')
     before = len(printer.card.log)
     x = page.evaluate("""async id=>{const x=await labUi.share(id);return{...x,photos:await Promise.all(x.photos.map(async b=>[b instanceof Blob,b.type,b.size,Math.max(...await createImageBitmap(b).then(i=>[i.width,i.height]))]))}}""", rid)
-    assert [p[:2] for p in x['photos']] == [[True, 'image/jpeg']] * 3 and all(p[3] <= 1600 for p in x['photos']) and x['missing'] == 0
-    assert x['notes'] == 'Time: corners <b>fine</b>' and x['model'] == 'TM_test_S16'
+    assert [p[:2] for p in x['photos']] == [[True, 'image/jpeg']] * 6 and all(p[3] <= 1600 for p in x['photos'])
+    assert x['notes'] == 'Time: corners <b>fine</b>' and x['lab']['notes'] is None and x['model'] == 'TM_test_S16'
     t = {k['key']: k for k in x['lab']['tests']}
     assert t['time']['done'] and t['time']['result'] and t['town'] == dict(key='town', name='Town', done=False)
     assert x['lab']['v'] == (REPO / 'web' / 'lab' / 'VERSION').read_text().strip() and '<' not in json.dumps(x['lab'])
     assert page.evaluate("labUi.test.state().S.name") == '' and not [q for q in printer.card.log[before:] if q.get('form')]
-    (tmp_path / 'lab.json').write_text(json.dumps(x['lab']))
+    printer.card.p['profiles']['shared']['regularExposure'] += 1     # the numbers were changed since
+    assert page.evaluate('id=>labUi.share(id)', rid) is None
     assert lab.errors == []
+
+
+def test_atidetas_vertinimas_po_perkrovimo(lab, printer):
+    """Judge later, answer, a reload in between: leaving for the list keeps the answers given after the reload."""
+    lab.new('Later resin', 'tough')
+    lab.settle_time()
+    lab.page.evaluate("()=>{const{S}=labUi.test.state();S.res.town={st:'done',t:7.8,base:35,model:'',a:{},ph:[],note:''};labUi.test.draw()}")
+    lab.start('det')
+    lab.print_()
+    lab.judge('Detail plate')
+    lab.go('evlater')
+    lab.page.locator('#labHost [data-eval=det]').click()
+    lab.judge('Detail plate')
+    lab.settled()
+    lab.open()
+    lab.page.locator('#labHost [data-resin]').click()
+    if lab.has('[data-eval=det]'):
+        lab.page.locator('#labHost [data-eval=det]').click()
+    lab.judge('Detail plate')
+    lab.answer(gap='0.3', beam='0.7')
+    lab.page.locator('#labHost #nt').fill('after the reload')
+    lab.go('all')
+    lab.page.locator('#labHost [data-eval=det]').click()
+    lab.judge('Detail plate')
+    assert lab.page.locator('#labHost #nt').input_value() == 'after the reload'
+    assert lab.page.evaluate('labUi.test.state().S.cur.a') == {'gap': '0.3', 'beam': '0.7'}
+    assert lab.errors == []
+
+
+def test_profilis_pervadintas(lab, printer):
+    """The dashboard renames a profile: its test, the resin to give back and the one in the vat follow."""
+    lab.new('Old name', 'std', False)
+    page, P = lab.page, printer.card.p['profiles']
+    P['new-name'] = dict(mock_printer.FAST, display='New name', builtin=False)
+    page.evaluate("()=>{const{S,SET}=labUi.test.state();S.from='old-name';SET.vat={id:S.id,sel:'old-name'};labUi.test.state().DIRTY[S.id]=1}")
+    lab.settled()
+    page.evaluate("labUi.renamed('old-name','new-name')")
+    r = page.evaluate('labUi.runs()')[0]
+    assert (r['from'], r['name']) == ('new-name', 'New name')
+    assert page.evaluate('labUi.test.state().SET.vat.sel') == 'new-name'
+    f, = (printer.card.root / 'tmlab').glob('r-*.json')
+    j = json.loads(f.read_text('utf-8'))
+    assert (j['from'], j['name']) == ('new-name', 'New name') and lab.errors == []
+
+
+def test_du_irenginiai_ir_uzdarytas_vedlys(lab, printer):
+    """The same test changed on two devices while the wizard is not shown: said on the dashboard, asked when it is opened."""
+    lab.new('Twice', 'std', False)
+    lab.strips()
+    lab.settled()
+    page, bar = lab.page, lab.page.locator('#labBar')
+    f, = (printer.card.root / 'tmlab').glob('r-*.json')
+    r = json.loads(f.read_text('utf-8'))
+    page.evaluate("()=>openView('home')")
+    f.write_text(json.dumps(dict(r, rev=r['rev'] + 1, name='From the phone')), 'utf-8')
+    reads = []
+    page.on('request', lambda q: '/api/lab/' in q.url and reads.append(q.method + q.url))
+    page.evaluate("id=>{const s=labUi.test.state();s.RECS[id].name='From here';s.DIRTY[id]=1;return labUi.pull()}", r['id'])
+    page.wait_for_timeout(1000)
+    reads.clear()
+    page.wait_for_timeout(7000)
+    assert reads == []                                               # the card is not read over and over
+    bar.filter(has_text='changed on another device too').wait_for(timeout=5000)
+    assert bar.locator('[data-a=hide]').count() == 0
+    assert json.loads(f.read_text('utf-8'))['name'] == 'From the phone'
+    bar.locator('[data-a=go]').click()
+    page.locator('#labHost dialog', has_text='Changed on another device').wait_for()
+    page.locator('#labHost [data-ans="1"]').click()                  # the ones in this browser
+    lab.settled()
+    assert json.loads(f.read_text('utf-8'))['name'] == 'From here'
+    assert 'changed on another device' not in page.evaluate('labUi.runs()[0].text') and lab.errors == []
 
 
 def test_pirmi_sluoksniai_uztenka(lab, printer):

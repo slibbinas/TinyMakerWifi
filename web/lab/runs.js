@@ -21,7 +21,7 @@ function sayRun(ph,id){
  if(S.scr==='ended')return T[id].n+': the print ended, see what happened';
  return isAre(id)+' printed, look at it and answer'}
 const doRun=ph=>ph==='printing'||ph==='answer'&&['run','ended'].includes(S.scr)?'Open':({answer:'Answer',ready:'Continue'})[ph]||'See the result';
-const runOf=r=>as(r,()=>{const p=sum(r),ph=phase(),id=atStep();return{id:r.id,name:nm(r),from:r.from,slug:r.slug,done:p.n,total:p.k.length,on:p.on,ph,step:id?T[id].n:'',text:sayRun(ph,id),action:doRun(ph),last:r.upd}});
+const runOf=r=>as(r,()=>{const p=sum(r),clash=!!CLASH[r.id],ph=clash?'answer':phase(),id=atStep();return{id:r.id,name:nm(r),from:r.from,slug:r.slug,done:p.n,total:p.k.length,on:p.on,ph,step:id?T[id].n:'',text:clash?'changed on another device too, choose which answers stay':sayRun(ph,id),action:clash?'Choose':doRun(ph),last:r.upd}});
 const runs=()=>Object.values(RECS).map(runOf);
 let told='';
 function sayRuns(){const l=runs(),k=JSON.stringify(l.map(({last,...x})=>x));
@@ -57,6 +57,13 @@ function list(host,id){
 function drawLists(){for(const[h,id]of lists){if(!h.isConnected){lists.delete(h);continue}
  const r=RECS[id],w=h.shadowRoot.querySelector('.wrap'),t=r?as(r,testList):'';h.dataset.theme=document.documentElement.dataset.theme||'dark';
  if(h.said!==t){h.said=t;const open=w.querySelector('details[open]');w.innerHTML=t;if(open&&w.querySelector('details'))w.querySelector('details').open=true}}}
+/* The dashboard has given a profile another name: its tests go with it. */
+async function renamed(was,now){
+ if(!cardRead)await pull();
+ const p=(await onPrinter().catch(()=>[])).find(x=>x.name===now);
+ Object.values(RECS).filter(r=>r.from===was).forEach(r=>{r.from=now;if(p&&p.display)r.name=p.display.slice(0,40);mark(r)});
+ if(SET.prev===was||SET.vat&&SET.vat.sel===was){if(SET.prev===was)SET.prev=now;if(SET.vat&&SET.vat.sel===was)SET.vat.sel=now;mark(SET)}
+ sayRuns();if(S&&seen())draw();await flush().catch(()=>{})}
 /* The dashboard has asked already. */
 async function discard(id){const r=RECS[id];if(!r)return;
  if(r.run&&!r.run.ended&&(B.status()||{}).busy)throw new Error('This test is printing now. Stop the print first.');
