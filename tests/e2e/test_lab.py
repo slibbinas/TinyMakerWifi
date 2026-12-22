@@ -52,7 +52,7 @@ def printer(tmp_path, pages):
     install(srv, pages)
     png = io.BytesIO()
     Image.new('L', (320, 240)).save(png, 'PNG')
-    for name in ('TMLab-pads', 'TMLab-wait', 'TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
+    for name in ('TMLab-pads', 'TMLab-wait-S', 'TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
                  'TMLab-clear-steps', 'TMLab-tower', 'my-own-model'):
         with zipfile.ZipFile(tmp_path / 'card' / 'models' / (name + '.zip'), 'w') as z:
             for i in range(25):
@@ -271,6 +271,7 @@ def test_kitas_irenginys_ir_perkrovimas(lab, printer, browser, tmp_path):
     lab.print_()
     lab.see('Judge: Exact time')
     lab.page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'a.jpg'))
+    lab.page.wait_for_selector('#labHost .ph img[src^="blob:"]')     # shrunk and added
     lab.answer(stick='yes', inside='clog', bottom='flat')
     lab.go('eval')
     lab.settled()
@@ -566,7 +567,7 @@ def test_visi_ekranai_telefone(browser, printer):
 
 
 @pytest.mark.skipif(not GHP.is_dir() or not STLS.is_dir(), reason="needs the published slicer module and the model files")
-@pytest.mark.parametrize('test,name,sup', [('base', 'TMLab-pads', 'no'), ('rest', 'TMLab-wait', 'no'), ('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no')])
+@pytest.mark.parametrize('test,name,sup', [('base', 'TMLab-pads', 'no'), ('rest', 'TMLab-wait-S', 'no'), ('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no')])
 def test_pjaustymas(browser, tmp_path, test, name, sup):
     """The wizard hands its model to the dashboard's slicer, the user sends it, the test is ready to print."""
     out = tmp_path / 'ghp'
@@ -591,7 +592,7 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     assert x.page.locator('#labHost [data-go=ask]').is_enabled()
     n = srv.card.models()[name]
     print(name, n, 'layers')
-    assert n * .05 == pytest.approx({'base': 8, 'rest': 2.5, 'time': 21.2, 'det': 6.5, 'steps': 8}[test], abs=.4)
+    assert n * .05 == pytest.approx({'base': 8, 'rest': 8, 'time': 21.2, 'det': 6.5, 'steps': 8}[test], abs=.4)
     assert x.errors == []
     x.ctx.close()
     srv.shutdown()
@@ -1160,7 +1161,7 @@ def test_laukimas_tirstai_dervai(lab, printer):
     lab.see('Judge: Exact time')
     assert printer.card.p['profiles']['tinymakerlab']['preExposureWait'] == 1
     j = lab.page.evaluate("()=>JSON.parse(new TextDecoder().decode(labUi.test.contents().list.find(x=>x[0]==='tests.json')[1]))")
-    assert [t['result'] for t in j['tests'] if t['test'] == 'rest'] == ['0 s: the big one rougher', '1 s: sides the same']
+    assert [t['result'] for t in j['tests'] if t['test'] == 'rest'] == ['0 s: waves on the sides', '1 s: sides smooth']
     assert (j['thick'], j['settings']['pre_exposure_wait']) == (True, 1)
 
 

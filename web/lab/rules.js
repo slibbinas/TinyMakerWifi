@@ -83,7 +83,7 @@ function adviseBase(tries){
    Buttons: {l, wait, end?}. */
 function adviseRest(tries){
   const a=tries[tries.length-1].a,one=a.s==='1';
-  if(a.w==='same')return one?{h:'Wait: 1 s',why:'The difference is gone, so the wait helps.',go:[{l:'Take 1 s',wait:1,end:1}]}:{h:'No wait needed',why:'The sides are the same without a wait.',go:[{l:'Continue',wait:0,end:1}]};
+  if(a.w==='same')return one?{h:'Wait: 1 s',why:'The waves are gone, so the wait helps.',go:[{l:'Take 1 s',wait:1,end:1}]}:{h:'No wait needed',why:'The sides are smooth without a wait.',go:[{l:'Continue',wait:0,end:1}]};
   return one?{h:'No wait needed',why:'The wait did not help, so it stays at 0 s. The layer time is the next suspect: the cubes will check it.',go:[{l:'Continue',wait:0,end:1}]}
     :{h:'Repeat with a 1 s wait',why:'The resin under a large area may not settle in time. One more print shows if a wait helps.',go:[{l:'Print with a 1 s wait',wait:1}]}}
 
