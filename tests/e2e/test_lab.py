@@ -556,6 +556,18 @@ def test_kopija_ir_svetimas_tekstas(lab, printer, tmp_path):
     assert card(printer) == []
 
 
+def test_svetimos_kopijos_atsakymai(lab, tmp_path):
+    """The answers of a foreign copy are text too, on the screens that list the earlier tries of the wait."""
+    try_ = lambda s: {'t': 8, 'base': 35, 'model': 'rest', 'a': {'s': s, 'w': 'rough'}}
+    rec = {'name': 'Foreign', 'type': 'std', 'thick': True, 'sel': {'rest': True}, 'step': 'rest', 'scr': 'advice', 'found': 8,
+           'rests': [try_('<b id=evil>'), try_('<b id=evil>')]}
+    f = tmp_path / 'c.json'
+    f.write_text(json.dumps({'kind': 'tinymakerlab', 'v': 1, 'rec': rec}), 'utf-8')
+    lab.page.locator('#labHost #imp').set_input_files(str(f))
+    lab.page.locator('#labHost [data-resin]').click()
+    assert '<b id=evil> s: waves on the sides' in lab.text() and lab.page.locator('#labHost #evil').count() == 0
+
+
 def test_failas_neprapuola_persipiesus(lab, tmp_path):
     """The screen redraws while the file picker is open; the photo still arrives."""
     lab.new('Camera', 'std', False)
@@ -616,7 +628,7 @@ def test_is_interneto_nieko_nepaleidzia(lab, printer, tmp_path, empty):
     if empty:
         lab.page.goto('about:blank')
         lab.page.goto('http://127.0.0.1:%d/#lab' % printer.server_port)
-        lab.page.locator('#labMsg', has_text='press Test it to install it').wait_for()
+        lab.page.locator('#labMsg', has_text='Resin labs is not on the printer').wait_for()
     else:
         lab.open()
     assert lab.page.evaluate('window.HACK') is None

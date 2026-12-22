@@ -49,13 +49,13 @@ const res=id=>{const r=S.res[id];if(!r||r.st!=='done')return'';
  if(id==='time'){const n=S.prints.filter(p=>p.model==='cube').length;return (n+(n===1?' cube':' cubes')+', found ')+f1(r.t)+' s'}
  if(id==='town')return 'confirmed '+f1(r.t)+' s';if(id==='steps'&&S.clr.length>1)return S.clr.map(p=>f1(p.t)+' s: '+out(id,p.a)).join('<br>');return out(id,r.a)};
 const said=a=>a.stick==='no'?'came off':Object.entries(a).filter(([k])=>TXT[k]).map(([k,v])=>TXT[k][v]||'').join(', ');
-const saidRest=a=>a.s+' s: '+(a.w==='same'?'sides smooth':'waves on the sides');
+const saidRest=a=>esc(a.s)+' s: '+(a.w==='same'?'sides smooth':'waves on the sides');
 const saidBase=a=>{a=baseNorm(a);return a.fell==='yes'?'fell off':a.nine==='easy'&&a.six==='push'?'the 9 mm pad went easily: check the plate':a.six==='easy'&&a.nine==='easy'?'both went easily':a.six==='easy'?'the 6 mm pad went easily':a.six==='soft'&&a.nine!=='easy'?'held, but weaker than before':'held tight'};
 const howl=id=>{const h=val(T[id].how);return h?`<h3>What to do</h3><ol class="how">${h.map(x=>`<li>${x}</li>`).join('')}</ol>`:''};
 const timed=()=>['base','rest','time','town'].includes(S.step),tries=()=>S.step==='base'?S.bases:S.step==='rest'?S.rests:S.prints;
 const photos=()=>`<h3>Photos</h3><p class="sm mut">On a phone you can take one right away. Photos are shrunk and stay with this test.</p><label class="btn sec file">Add a photo<input id="ph" type="file" accept="image/*" multiple></label><div class="ph">${S.cur.ph.map((p,k)=>`<figure>${photo(p)}${p.kb} KB <button data-del="${k}">Remove</button></figure>`).join('')}</div><h3>Note</h3><textarea id="nt" rows="2" maxlength="2000" aria-label="Note" placeholder="Optional">${esc(S.cur.note)}</textarea>`;
 /* Which try of a timed test this is. */
-const tryTx=()=>S.step==='base'?', '+S.cur.base+' s':S.step==='rest'?', '+S.cur.a.s+' s':['time','town'].includes(S.step)?', '+f1(S.cur.t)+' s':'';
+const tryTx=()=>S.step==='base'?', '+S.cur.base+' s':S.step==='rest'?', '+esc(S.cur.a.s)+' s':['time','town'].includes(S.step)?', '+f1(S.cur.t)+' s':'';
 const lf=()=>T[S.step].f.filter(f=>!(f.hide&&f.hide()));
 const full=()=>{const a=S.cur.a;if(S.step==='strip')return!!a.bar;if(S.step==='rest')return!!a.w;if(S.step==='grey')return!!(a.g&&a.m);if(S.step==='base')return a.fell==='yes'||!!(a.fell&&a.six&&a.nine);if(S.step==='time')return a.stick==='no'||!!(a.stick&&a.inside&&a.bottom);if(S.step==='town')return a.stick==='no'||!!(a.stick&&a.thin&&a.win);return lf().every(f=>a[f.k])};
 const b=(go,t,sec,dis)=>`<button class="${sec?'sec':''}" data-go="${go}" ${dis?'disabled':''}>${t}</button>`;

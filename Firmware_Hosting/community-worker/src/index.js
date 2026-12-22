@@ -20,7 +20,7 @@
 //   GET  /v1/admin/list?status=pending|all
 //   POST /v1/admin/:id/publish | reject {reason} | hide | delete
 import {
-  cleanValues, cleanText, cleanNotes, cleanLab, LICENSES, REJECT_REASONS, TM_MODELS, LIMITS,
+  cleanValues, cleanText, isOurName, cleanNotes, cleanLab, LICENSES, REJECT_REASONS, TM_MODELS, LIMITS,
   isJpeg, isPng, stripJpeg, stripPng, isStl, newId, keyOk, sha256hex,
 } from './lib.mjs';
 import ADMIN_HTML from './admin.html';
@@ -193,6 +193,9 @@ async function share(request, env, ctx) {
     return fail(400, 'Bad model choice');
   }
 
+  const nick = cleanText(form.get('nick'), 30);
+  if (isOurName(nick)) return fail(400, 'This name is ours - please sign with your own');
+
   // Photos: 1-3, JPEG or PNG up to 1 MB, metadata removed here as well.
   const photos = [];
   for (const f of form.getAll('photo')) {
@@ -222,7 +225,6 @@ async function share(request, env, ctx) {
   }
   if (stl) await env.FILES.put(`md/${id}.stl`, stl, { httpMetadata: { contentType: 'model/stl' } });
 
-  const nick = cleanText(form.get('nick'), 30);
   const notes = cleanNotes(form.get('notes'), 600);
   await env.DB.prepare(`INSERT INTO profiles (id, owner, local_name, nick, display, vals, notes, lab, model_kind, model_ref,
       model_title, model_checks, model_license, photos, photo_types, status, created)

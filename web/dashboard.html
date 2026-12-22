@@ -2387,7 +2387,8 @@ const deleteResinRow=async(p)=>{
     (inst?'\n\n'+(rzChanged(p)?'Your changes will be lost. ':'')+'You can install it again from Resin library.'
          :'\n\nIt is your own profile, it cannot be brought back.'),{danger:true,ok:inst?'Uninstall':'Delete'}))return;
   try{
-    if(run&&run.state==='active')await rzPause();
+    /* A wizard that cannot be read must not keep the resin on the card. */
+    if(run&&run.state==='active')try{await rzPause();}catch(e){}
     await api('/api/resin-profile/delete',{method:'POST',body:new URLSearchParams({name:p.name})});
     rzForget(p.name);
     /* Eilute dingsta is saraso - be snacko (V 08-17). */

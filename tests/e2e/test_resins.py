@@ -438,6 +438,34 @@ def test_testo_metu(namai):
 
 @online
 @pytest.mark.stendas('writes to the printer')
+def test_testo_skaiciai_liko(namai):
+    """Printeryje likę testo skaičiai (neatsakytos juostelės ar kitas įrenginys): nieko nepaleidžia, prašo pasirinkti dervą; pasirinkus - paleidžia."""
+    p = namai
+    p.js("""fetch('/api/resin-profile/save',{method:'POST',headers:{'X-TinyMaker':'1'},body:new URLSearchParams({name:'tinymakerlab',display:'Resin lab test',mode:'new',
+      layer_height:'0.05',base_exposure:35,regular_exposure:14,base_layers:4})}).then(()=>fetch('/api/resin-profile/select',{method:'POST',headers:{'X-TinyMaker':'1'},body:new URLSearchParams({name:'tinymakerlab'})}))""")
+    p.js("void startPrint('ScreamingEvil')")                  # no test known here, as on another device
+    p.until("!document.getElementById('resinModal').classList.contains('hidden')")
+    assert not p.js('statusData.busy') and not p.visible('#confirmModal')
+    lab(p)
+    p.js("closeResinModal();void startPrint('ScreamingEvil')")
+    p.wait(400)
+    answer(p, 'OK')                                         # paused, but the numbers are still the test's
+    p.until("!document.getElementById('resinModal').classList.contains('hidden')")
+    p.wait(500)
+    assert p.js('LOG') == [['activate', '']] and not p.js('statusData.busy')
+    p.js("void applyResinProfile('fast')")
+    p.until("resinSel==='fast'")
+    p.js("closeResinModal();void startPrint('ScreamingEvil')")
+    p.wait(400)
+    answer(p, 'Yes' if 'VAT' in p.text('confirmText') else 'OK')
+    p.wait(400)
+    if p.visible('#confirmModal'):
+        answer(p, 'Yes')
+    p.until('statusData.busy')
+
+
+@online
+@pytest.mark.stendas('writes to the printer')
 def test_testuojama_istrinta(namai):
     """Šalinant testuojamą dervą klausime parašyta, kad ji testuojama; testas lieka „Resin labs“ kaip pradėtas."""
     p = namai

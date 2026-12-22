@@ -3,8 +3,9 @@
    other owners (parts/community.js) or waiting for somebody to test it (queue.json).
    The numbers of a resin are edited in Settings, Print; the tests are done by the wizard
    (parts/lab.js). The internet part is fetched by the browser, not by the printer. */
+const RZ_MAX=16;                      // RESIN_MAX_PROFILES in the firmware
 const RZ_LAB='tinymakerlab';          // the wizard's working profile, not a resin
-const RZ_US='TinyMakerWiFi';
+const RZ_US='TinyMakerWiFi',rzUs=o=>o.id.startsWith('lib:');   // ours by where it comes from, not by a name anyone can type
 const RZ_PAGE=10,RZ_TESTS=5;          // rows on a page; tests going on at once, postponed ones not counted
 const rz={tab:'lib',page:'',prof:'',f:'all',pg:0,q:'',post:false,later:'',want:null};
 const rzEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -97,7 +98,7 @@ const rzAll=()=>{
   m.forEach(g=>{
     g.run=g.runs.find(r=>r.state==='active')||g.runs.find(r=>r.state!=='finished')||null;
     g.on.sort((a,b)=>(b.name===resinSel)-(a.name===resinSel)||a.layerHeight-b.layerHeight);
-    g.profs.sort((a,b)=>(b.by===RZ_US)-(a.by===RZ_US)||(a.by===RZ_US?a.lh-b.lh:b.up-a.up));});
+    g.profs.sort((a,b)=>rzUs(b)-rzUs(a)||(rzUs(a)?a.lh-b.lh:b.up-a.up));});
   return [...m.values()].filter(g=>g.on.length||g.profs.length||g.queue||g.run);
 };
 const rzGet=id=>rzAll().find(g=>g.id===id)||null;
@@ -111,11 +112,11 @@ const rzWhy=()=>{const s=statusData||{};
   if(s.webControl===false)return 'Web control is off, so nothing can be changed from here.';
   if(s.busy)return 'The printer is '+(s.sdJob?'busy with the card':'printing')+'. You can look around, changes wait until it is done.';
   return'';};
-const RZ_LOCK=/^(use|inst|edit|del|orig|sw|post|dt|new|labinst)(:|$)/;
+const RZ_LOCK=/^(use|inst|ginst|edit|del|orig|sw|post|dt|new|labinst)(:|$)/;
 
 /* ---- Resin library: the list ---- */
-const RZ_FILT={all:['All',()=>true],on:['On the printer',g=>g.on.length],us:[RZ_US,g=>g.profs.some(p=>p.by===RZ_US)],
-  com:['Other owners',g=>g.profs.some(p=>p.by!==RZ_US)],none:['No profile yet',g=>!g.profs.length&&!g.on.length]};
+const RZ_FILT={all:['All',()=>true],on:['On the printer',g=>g.on.length],us:[RZ_US,g=>g.profs.some(rzUs)],
+  com:['Other owners',g=>g.profs.some(p=>!rzUs(p))],none:['No profile yet',g=>!g.profs.length&&!g.on.length]};
 const rzShared=name=>{const s=commShareOf(name);return s?' · '+commShareLabel(s):'';};
 const rzMine=p=>rzFlask(p.name)+rzShareIcon(p.name)+rzIcon('edit:'+p.name,'✎','Open its settings')+
   (rzChanged(p)?rzIcon('orig:'+p.name,'↺','Back to the original values'):'')+rzIcon('del:'+p.name,'✕',rzOrig(p)?'Uninstall':'Delete','rbDel');
@@ -279,7 +280,18 @@ const rzMaySwitch=async name=>{
   return rzAskPause(a,'Switch to "'+resinTitle(name)+'"?\n\nYou are testing '+a.name+'.');
 };
 // Before any print started from the dashboard: 0 = no, 1 = go on, 2 = go on, already confirmed.
+// The numbers of a test may still be on the printer (strips not answered, a test left by another
+// device). Pausing does not take them off, so the printer itself is asked, whatever the test says.
 const rzMayStart=async name=>{
+  const may=await rzAskStart(name);if(!may)return 0;
+  try{if((await api('/api/resin-profile')).selected!==RZ_LAB)return may;}
+  catch(e){msg(e.message,true);return 0;}
+  await loadConfig();await loadResinProfiles();
+  msg('The printer still has the numbers of a test. Pick the resin that is in the vat, then start again.',true);
+  openResinModal();
+  return 0;
+};
+const rzAskStart=async name=>{
   const a=rzActive();if(!a)return 1;
   await labEnsure();
   const m=labUi&&labUi.model?labUi.model(name):null;
@@ -328,6 +340,8 @@ const rzInstall=async(id,b)=>{
     if(!k)return;
     if(k==='swap'){to=same.name;display=same.display;}else display=(display+' by '+o.by).slice(0,40);
   }
+  // The printer lists no more than this: one over it would be on the card and not in any list.
+  if(!to&&resinRows.length>=RZ_MAX)throw new Error('The printer holds '+RZ_MAX+' resins at most. Uninstall one you do not use.');
   if(b){b.disabled=true;b.textContent='Installing…';}
   try{
     if(!o.vals){await rzLibLoad();o.vals=rzLib[o.e.name];if(!o.vals)throw new Error('The library file could not be downloaded.');}
@@ -368,7 +382,7 @@ const RZ={
   retry:()=>{loadResinLib(true).then(rzLibLoad);commLoad(true);loadResinQueue();},
   use:n=>applyResinProfile(n),
   inst:(id,b)=>rzInstall(id,b),
-  ginst:async(id,b)=>{const g=rzGet(id),us=g.profs.filter(o=>o.by===RZ_US);let o=g.profs[0];
+  ginst:async(id,b)=>{const g=rzGet(id),us=g.profs.filter(rzUs);let o=g.profs[0];
     if(us.length>1){const k=await uiChoice(g.name+'\n\nWhich layer height do you print with?',
       [{label:'Cancel',value:'',secondary:true},...us.map(x=>({label:rzMm(x.lh)+(x.lh<.075?', finer':', faster'),value:x.id}))]);
       if(!k)return;o=us.find(x=>x.id===k);}

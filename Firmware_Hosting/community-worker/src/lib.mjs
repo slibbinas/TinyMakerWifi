@@ -48,6 +48,8 @@ export function cleanText(s, max) {
   return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]+/g, ' ')
     .replace(/\s+/g, ' ').trim().slice(0, max);
 }
+// Our own name, however it is written: nobody else may sign a profile with it.
+export const isOurName = s => /tinymakerwifi/.test(s.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g, ''));
 // Several lines (notes): keeps line breaks, at most 3 empty in a row.
 export function cleanNotes(s, max) {
   return String(s == null ? '' : s).replace(/\r\n?/g, '\n')

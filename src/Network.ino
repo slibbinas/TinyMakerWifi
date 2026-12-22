@@ -1979,8 +1979,7 @@ void applyConfigRequest() {
                  server.hasArg("vat_ml") &&
                  server.hasArg("pause_lift") &&
                  server.hasArg("ui_timeout");
-  // The resin's own numbers are not in that form any more: they are edited in the
-  // resin's profile (/api/resin-profile/save), and what is not sent stays as it is.
+  // What is not sent stays as it is.
   long oldBase = Base_Exposure;
   Base_Exposure = formLong("base_exposure", Base_Exposure, 5, 60);   // 0.17 0-3: base min 5 s
   rememberPrevBaseExposure(oldBase);   // no-op unless it actually changed

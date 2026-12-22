@@ -1,7 +1,7 @@
 // node --test test/lib.test.mjs   (Windows: name the file, not the folder)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanValues, cleanText, cleanNotes, cleanLab, stripJpeg, stripPng, isStl, keyOk, newId } from '../src/lib.mjs';
+import { cleanValues, cleanText, isOurName, cleanNotes, cleanLab, stripJpeg, stripPng, isStl, keyOk, newId } from '../src/lib.mjs';
 
 const GOOD = {
   layer_height: 0.05, base_exposure: 25, regular_exposure: 2.5, base_layers: 3, transition_layers: 2,
@@ -102,4 +102,8 @@ test('lab: notes only with a key and text, cut to 300', () => {
   const r = cleanLab(JSON.stringify({ ...LAB, notes: [{ key: 'base', text: 'y'.repeat(400) }, { key: 'time', text: '' }] })).lab;
   assert.equal(r.notes.length, 1);
   assert.equal(r.notes[0].text.length, 300);
+});
+test('nick: our own name is refused, others are not', () => {
+  for (const n of ['TinyMakerWiFi', 'tiny maker wifi', 'Tiny-Maker_Wi.Fi', 'by TinyMakerWifi']) assert.equal(isOurName(n), true, n);
+  for (const n of ['', 'Jonas', 'TinyMaker fan']) assert.equal(isOurName(n), false, n);
 });

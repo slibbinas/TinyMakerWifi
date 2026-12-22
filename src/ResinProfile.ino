@@ -174,7 +174,10 @@ int listResinProfileFiles(String out[], int maxN) {
   dir.close();
   String name = cut.substring(strlen(RESIN_EDIT_TMP));
   if (name.length()) {
-    if (resinProfileFileExists(name)) SD.remove(resinProfilePath(cut).c_str());   // cut earlier: the old one is whole
+    String check;
+    if (resinProfileFileExists(name) ||                                       // cut earlier: the old one is whole
+        !resinProfileReadJson(cut, check) || !check.endsWith("}\n"))          // a new one, cut while it was written
+      SD.remove(resinProfilePath(cut).c_str());
     else if (SD.rename(resinProfilePath(cut).c_str(), resinProfilePath(name).c_str()) &&
              count < maxN && resinBuiltinIndex(name) < 0) out[count++] = name;   // a built-in is listed from flash
   }
