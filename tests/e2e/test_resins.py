@@ -226,7 +226,8 @@ def test_kito_savininko_profilis(namai):
     p.wait(300)
     press(p, 'open:sunlu toughness')
     t = p.text('rzBody')
-    assert 'You can install' in t and 'by printnerd' in t and 'by TinyMakerWiFi' in t
+    assert 'By other owners' in t and 'by printnerd' in t and 'Tested by TinyMakerWiFi' in t and '0.05 mm, finer' in t and '0.10 mm, faster' in t
+    assert p.page.locator('#rzBody .rzR .b').evaluate_all("l=>new Set(l.map(b=>b.textContent+getComputedStyle(b).backgroundColor)).size") == 1   # every Install looks the same
     press(p, 'prof:p0000000005')
     t = p.text('rzBody')
     assert 'Sunlu Toughness by printnerd' in t and '16.0 s' in t and p.page.locator('.rzPh img').count() == 1
@@ -248,6 +249,46 @@ def test_kito_savininko_profilis(namai):
     mine = {x['display']: x['regularExposure'] for x in profiles(p).values() if x['display'].startswith('Sunlu')}
     assert mine == {'Sunlu Toughness': 14, 'Sunlu Toughness by printnerd': 12}
     assert p.page.locator('#rzBody [data-a^="use:"]').count() == 2          # both under the same resin
+    assert p.page.locator('#rzBody .rzR').count() == 8                      # and no profile is there twice
+    press(p, 'back')
+    press(p, 'pick:del:sunlu toughness')                     # the same layer height twice: told by the names
+    assert 'Sunlu Toughness by printnerd, 0.05 mm' in p.text('confirmButtons')
+    answer(p, 'Cancel')
+
+
+@online
+@pytest.mark.stendas('writes to the printer')
+def test_du_sluoksnio_auksciai(namai):
+    """Abu mūsų aukščiai printeryje: sąraše tie patys ženklai, ✎ ir ✕ klausia, kurį; dervos puslapyje po vieną eilutę, „Use“ parenka; testas be atsakymų kolbos nepildo."""
+    p = namai
+    go(p)
+    p.js("(async()=>{await rzInstall('lib:sunlu-tough');void rzInstall('lib:sunlu-tough-010')})()")
+    p.until("!!resinById('sunlu-tough-010')")
+    p.wait(600)
+    lab(p)
+    assert acts(p, 'Sunlu Toughness') == ['pick', 'pick', 'pick']
+    t = row(p, 'Sunlu Toughness').inner_text()
+    assert 'on the printer: 0.05 and 0.10 mm' in t and 'tested by TinyMakerWiFi' in t and '6 profiles by other owners' in t
+    p.js("RUNS.push({id:'t9',name:'Sunlu Toughness',from:'sunlu-tough',slug:'',done:0,total:7,on:true,ph:'ready',step:'Time',text:'',state:'started',last:1});resinsDraw()")
+    flask = lambda: row(p, 'Sunlu Toughness').locator('[data-a^="gflask:"] path').count()
+    empty = flask()
+    p.js("RUNS[RUNS.length-1].done=1;resinsDraw()")
+    assert flask() == empty + 1
+    p.shot('Abu aukščiai', ('#resinsView',))
+    press(p, 'open:sunlu toughness')
+    assert p.page.locator('#rzBody .rzR').count() == 8 and p.page.locator('#rzBody .rzR', has_text='on the printer').count() == 2
+    p.js("RUNS.length=0")
+    press(p, 'use:sunlu-tough-010')
+    p.until("resinSel==='sunlu-tough-010'")
+    p.wait(400)
+    assert 'in the vat' in row(p, '0.10 mm, faster').inner_text() and p.page.locator('#rzBody [data-a^="use:"]').count() == 1
+    fits(p)
+    press(p, 'back')
+    press(p, 'pick:del:sunlu toughness')
+    answer(p, '0.05 mm, finer')
+    answer(p, 'Uninstall')
+    p.until("!resinById('sunlu-tough')")
+    assert profiles(p)['sunlu-tough-010']['regularExposure'] == 13.2
 
 
 @online
