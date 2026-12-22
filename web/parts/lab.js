@@ -20,7 +20,7 @@ const labLoad=async()=>{
   say('');
   return m.mount($('labHost'),{GHP,api,status:()=>statusData,files:()=>filesItems,loadFiles,refreshStatus,
     loadConfig,loadResinProfiles,openView,openLab:()=>openView('lab'),
-    openResins:resinsGoRun,resinsChanged:()=>resinsDraw(),dryRunOff:()=>dryRunSet(false),scrollTop:()=>window.scrollTo(0,0),
+    openResins:resinsGoRun,resin:()=>({name:resinSel,display:resinTitle(resinSel)}),resinsChanged:()=>resinsDraw(),dryRunOff:()=>dryRunSet(false),scrollTop:()=>window.scrollTo(0,0),
     slicerOpen,slicerLoadMod:async()=>{await slicerLoadMod();return !!slicerMod;}});
 };
 let labWant=null;
