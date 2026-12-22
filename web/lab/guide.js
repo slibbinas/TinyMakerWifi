@@ -19,17 +19,17 @@ const GUIDE=[
  how:['Take the plate out and push each handle sideways, at the top, with one finger: first the 6 mm, then the 9 mm','A pad that holds needs a push, then snaps off. One that goes with almost no push holds too weakly','Take off whatever is left with a scraper: how hard that is does not matter'],
  see:[['Both needed a push','Shorter: -30%, until a pad holds too weakly.'],['A pad went with almost no push','The time before it is the answer. On the first print: longer, +40%.'],['The 6 mm pad needed less push than at the time before','You choose: that time before, or this one if it is good enough.'],['A pad fell off during the print','The same, and on the first print +80%. Check that the plate is level and clean.'],['The 9 mm pad went easily, the 6 mm one held','The time is not to blame: level and clean the plate.']],
  u:'The first layers of every later print and of the profile.'},
-{id:'rest',e:1,n:'Wait before light',w:'Only for thick resin: tick "Thick resin" when you add it',t:'about 45 min, one or two prints',
+{id:'rest',e:1,n:'Wait',w:'Only for thick resin: tick "Thick resin" when you add it',t:'about 45 min, one or two prints',
  p:['After each layer the plate comes down and squeezes the resin out of the gap. Thin resin settles at once. Thick resin, the kind that pours like honey, may still be moving when the light comes on, mostly under large areas. The sides of big parts then come out rough.','It comes before the cubes, because rough sides look like a wrong layer time.'],
  how:['Wash and dry both pieces','Look along the straight sides and the S-shaped cut against a light, or run a fingernail up them. The top and the lowest millimetre do not matter here'],
  see:[['Smooth sides','No wait needed.'],['Horizontal waves or steps','One more print, with a 1 s wait.'],['Fine upright lines on the curves','Screen pixels, not the wait.'],['Still waves with 1 s','The wait is not the reason, it stays at 0 s.']],
  u:'The wait in every later print and in the profile. Each second adds about 7 min to a 20 mm tall part.'},
-{id:'time',e:1,n:'Exact time',w:'Always',t:'2 h each, usually 3-4 cubes',
+{id:'time',e:1,n:'Time',w:'Always',t:'2 h each, usually 3-4 cubes',
  p:['This is the main test. The cube has channels inside and supports at the bottom, so one part shows both mistakes: too much light fills the channels, too little bends the bottom at the supports.','The wizard goes shorter, cube by cube, until the bottom starts to bend. The best time is the shortest one that still keeps the bottom flat.'],
  how:['Wash and dry the cube, judge it before curing','Look right through it: are the channels open','Look from the side at the half that had supports'],
  see:[['Channels filled in, bottom flat','Too long: shorter.'],['Bottom bent','Too short: longer, or back to the last flat cube.'],['Channels open, bottom flat','Found.'],['Channels filled in and bottom bent','Not about time. Check the resin, the film, the room temperature and the washing.']],
  u:'The layer time of the profile and of every later print.'},
-{id:'town',e:1,n:'AmeraLabs Town',w:'Always',t:'about 1 h 50 min',
+{id:'town',e:1,n:'Town',w:'Always',t:'about 1 h 50 min',
  p:['The cube is solid, real models have thin parts. Town has spokes, frames and small windows, so it checks that the time found also works for thin shapes.'],
  how:['Wash and dry it, judge it before curing','Look at the wheel and the frame at the ends, then at the windows in the middle'],
  see:[['Thin parts fine, windows open','The time is confirmed.'],['Thin parts broken or bent','Too short: half a step longer, then Town again.'],['Thin parts fine, windows filled in','It works. You may accept it or try half a step shorter.']],
@@ -97,7 +97,7 @@ function help(id){close();dlg(`<div class="in gs">${guideSec(guideOf(id))}</div>
 /* The guide covers the wizard, which goes on underneath. Opened from a "?" it starts there. */
 function openGuide(at){const to=(id,t)=>`<button data-at="${id}">${t}</button>`;localStorage.setItem('tmLabGuide','1');
  $('#gd').innerHTML=`<div class="row">${b('guideoff','Back to the wizard',1)}</div><div class="pg"><nav class="toc" aria-label="Contents"><details ${innerWidth>999?'open':''}><summary>Contents</summary>${to('intro','How it works')}${GST.map(e=>`<b>Stage ${e}. ${GSTAGE[e][0]}</b>`+GUIDE.filter(g=>g.e===e).map(g=>to(g.id,g.n)).join('')).join('')}<b>More</b>${to('weigh',GWEIGH.n)}${to('after',GAFTER[0])}</details></nav><article class="gp"><h2 class="ti">How to test a resin</h2><section class="gs" id="g-intro">${GINTRO.map(x=>`<h4>${x[0]}</h4><p>${x[1]}</p>`).join('')}</section>${GST.map(e=>`<div class="st"><h2>Stage ${e}. ${GSTAGE[e][0]}</h2><p class="mut">${GSTAGE[e][1]}</p></div>`+GUIDE.filter(g=>g.e===e).map(g=>`<section class="gs" id="g-${g.id}">${guideSec(g)}</section>`).join('')).join('')}<section class="gs" id="g-weigh">${guideSec(GWEIGH)}</section><section class="gs" id="g-after"><h3 class="h">${GAFTER[0]}</h3><p>${GAFTER[1]}</p></section></article></div>`;
- $('#gd').hidden=false;$('.cols').hidden=$('#top [data-go=guide]').hidden=true;top();if(at)root.getElementById('g-'+at).scrollIntoView()}
-function closeGuide(){$('#gd').hidden=true;$('#gd').innerHTML='';$('.cols').hidden=$('#top [data-go=guide]').hidden=false;if(!S)draw()}
+ $('#gd').hidden=false;$('#main').hidden=$('#top [data-go=guide]').hidden=true;top();if(at)root.getElementById('g-'+at).scrollIntoView()}
+function closeGuide(){$('#gd').hidden=true;$('#gd').innerHTML='';$('#main').hidden=$('#top [data-go=guide]').hidden=false;if(!S)draw()}
 /* Offered once, before anybody has tested anything here. */
 const guideInvite=()=>localStorage.getItem('tmLabGuide')||Object.keys(RECS).length?'':`<div class="inv"><p><b>First time here?</b><br>Read how the testing works: which tests there are, why, and in what order.</p>${b('guide','Read the guide')}${b('guideno','Not now',1)}</div>`;

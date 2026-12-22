@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 const [src, out] = process.argv.slice(2);
 if (!src || !out) { console.error('usage: node scripts/lab_export.mjs <records> <out>'); process.exit(2); }
 const lab = new URL('../web/lab/', import.meta.url);
-const code = ['base', 'rules', 'tests', 'store', 'printer', 'ui', 'zip'].map(p => readFileSync(new URL(p + '.js', lab), 'utf8')).join('\n');
+const code = ['base', 'rules', 'tests', 'store', 'printer', 'runs', 'ui', 'zip'].map(p => readFileSync(new URL(p + '.js', lab), 'utf8')).join('\n');
 const read = new Function('location', code + '\nreturn rec=>{S=tidy(rec);return contents()}')({ host: 'export' });
 
 for (const f of readdirSync(src).filter(f => /^r-[a-z0-9]+\.json$/.test(f))) {

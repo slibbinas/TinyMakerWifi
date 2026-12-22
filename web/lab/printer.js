@@ -61,35 +61,38 @@ async function sendZip(key){const m=modelOf(key);work('Sending the model to the 
  for(let i=0;i<60;i++){await pause(1000);await B.refreshStatus().catch(()=>{});const s=B.status();if(!s||s.busy)continue;await B.loadFiles();if(cardModel(key))return}
  throw new Error('The printer has not unpacked the model. Look at its screen and try again.')}
 
+/* Asked again right before a print: a dry run hardens nothing, so there would be nothing to judge. */
+async function fit(){await B.refreshStatus().catch(()=>{});const g=guard()||((B.status()||{}).dryRun?'Dry run is on: the light stays off, so nothing would harden. Turn it off first.':'');if(g){draw();note(g)}return!g}
 async function startPrint(){
- const g=guard();if(g)return note(g);
- if(modelOf(modelKey()).zip&&!cardModel(modelKey())){try{await sendZip(modelKey())}catch(e){done();return note(e.message)}done();const b=guard();if(b)return note(b)}
+ if(!await fit())return;
+ if(modelOf(modelKey()).zip&&!cardModel(modelKey())){try{await sendZip(modelKey())}catch(e){done();return note(e.message)}done();if(!await fit())return}
  const model=cardModel(modelKey());if(!model)return note('This model is not on the printer yet.');
- const s=B.status(),dry=!!s.dryRun,o=setup(),wb=weighs(S.step)&&!dry?before():'';
- if(dry&&await ask('Dry run is on','The printer will only move, nothing will cure. There will be nothing to judge.',[['Start anyway',1],['Cancel',0]])!==1)return;
- if(s.askRefill&&!dry&&!wb&&await ask('Is the vat full?','The printer counts how much resin is left.',[['Yes, filled full',1],['No',0]])===1)await B.api('/api/vat/refilled',{method:'POST'}).catch(()=>{});
+ const s=B.status(),o=setup(),wb=weighs(S.step)?before():'';
+ if(s.askRefill&&!wb&&await ask('Is the vat full?','The printer counts how much resin is left.',[['Yes, filled full',1],['No',0]])===1)await B.api('/api/vat/refilled',{method:'POST'}).catch(()=>{});
  work('Preparing the printer...');
  if(!await claim())return;
  try{
   if(!await setProfile(o)){done();return}
   if(wb)await B.api('/api/vat/weight',{method:'POST',body:form({grams:nf(wb)})}).catch(()=>{});   // after the profile: the printer counts with its density
   S.cur={t:S.t,base:S.base,model:T[S.step].model||S.step,a:S.step==='mini'?{fig:S.fig}:S.step==='rest'?{s:String(S.wait)}:{},ph:[],note:'',at:Date.now(),...(wb?{w:{b:wb,a:'',raw:0}}:{})};
-  S.run={model,at:Date.now(),lp:(s.lastPrint&&s.lastPrint.at)||0,seen:false,dry,ended:''};S.scr='run';mark(S);await flush();
+  S.run={model,at:Date.now(),lp:(s.lastPrint&&s.lastPrint.at)||0,seen:false,ended:''};S.scr='run';mark(S);await flush();
   const url=f=>'/api/print/start?name='+encodeURIComponent(model)+(f?'&force=1':'');
   let r=null;await ours();try{r=await B.api(url(0),{method:'POST'},15000)}catch(e){if(!await started(model))throw e}
   if(r&&r.warning==='low_resin'){done();
    if(await ask('Little resin left','By the printer\'s count there is '+r.vatRemainingMl+' ml.',[['Start anyway',1],['Cancel',0]])!==1)throw new Error('');
    await ours();try{await B.api(url(1),{method:'POST'},15000)}catch(e){if(!await started(model))throw e}}
-  S.run.at=Date.now();S.wb=null;done();B.refreshStatus();go('run')}
+  S.run.at=Date.now();S.wb=null;pour();done();B.refreshStatus();go('run')}
  catch(e){done();S.run=null;S.cur=null;S.scr='print';draw();starting=false;restoreAt=0;restoreProfile();if(e.message)note(e.message)}
  finally{starting=false}}
 /* The answer got lost on the way: did the print start all the same? */
 async function started(model){for(let i=0;i<4;i++){await pause(1500);await B.refreshStatus().catch(()=>{});const s=B.status();if(s&&s.busy&&s.model===model)return true}return false}
 
+/* From now on the vat holds this resin. */
+const pour=()=>{SET.vat={id:S.id,sel:SET.prev};mark(SET)};
 async function startStrip(){
- const g=guard();if(g)return note(g);work('Preparing the printer...');if(!await claim())return;
+ if(!await fit())return;work('Preparing the printer...');if(!await claim())return;
  try{if(!await setProfile({t:S.center,base:S.base,bl:S.bl,lh:S.lh,own:props()})){done();return}
-  S.cur={t:S.center,base:S.base,model:'strip',a:{},ph:[],note:'',at:Date.now()};S.run=null;done();go('run')}
+  S.cur={t:S.center,base:S.base,model:'strip',a:{},ph:[],note:'',at:Date.now()};S.run=null;pour();done();go('run')}
  catch(e){done();note(e.message);starting=false;restoreAt=0;restoreProfile()}
  finally{starting=false}}
 
@@ -97,14 +100,15 @@ async function startStrip(){
 function tick(){
  if(!cardRead&&!working&&!cardBusy())pull();          // the card was busy when the lab opened
  const s=B.status();if(!s||starting)return;
+ if(S&&!view&&S.scr==='print'&&heldKey()!==heldSaid)draw();
  const r=Object.values(RECS).find(x=>x.run&&!x.run.ended);
  if(r){const u=r.run;
   if(s.busy){if(s.model===u.model&&!u.seen){u.seen=true;mark(r)}}
   else{const l=s.lastPrint,fresh=l&&l.name===u.model&&l.result!=='printing'&&(l.at!==u.lp||u.seen);
-   if(u.dry?u.seen:fresh)end(r,u.dry?'dry':l.result);else if((u.seen||Date.now()-u.at>45000)&&!(l&&l.result==='printing')){u.miss=(u.miss||0)+1;if(u.miss>5)end(r,'unknown')}}}
+   if(fresh)end(r,l.result);else if((u.seen||Date.now()-u.at>45000)&&!(l&&l.result==='printing')){u.miss=(u.miss||0)+1;if(u.miss>5)end(r,'unknown')}}}
  if(S&&S.scr==='run'&&S.step!=='strip')progress(s);
  if(!s.busy){if(!r&&(SET.prev||uncounted())&&!Object.values(RECS).some(x=>x.scr==='run'&&x.step==='strip'))restoreProfile();if((Object.keys(DIRTY).length||Object.keys(DEL).length)&&!working&&sync.s==='wait')schedule()}}
-function end(r,how){r.run.ended=how;if(r.cur&&r.cur.w&&how!=='dry'&&how!=='unknown')r.cur.w.raw=-1;const ok=how==='finished';r.scr=ok?(T[r.step].wait?'printed':'eval'):'ended';if(ok)r.run=null;mark(r);schedule();restoreAt=0;if(S===r)draw();restoreProfile()}
+function end(r,how){r.run.ended=how;if(r.cur&&r.cur.w&&how!=='unknown')r.cur.w.raw=-1;const ok=how==='finished';r.scr=ok?(T[r.step].wait?'printed':'eval'):'ended';if(ok)r.run=null;mark(r);schedule();restoreAt=0;if(S===r)draw();restoreProfile()}
 function progress(s){const b=$('#pb'),p=$('#pt');if(!b||!p)return;const mine=s.busy&&s.model===S.run.model,n=s.totalLayers?Math.round(s.currentLayer/s.totalLayers*100):0;
  b.style.width=(mine?n:0)+'%';p.textContent=mine?n+' %, '+'layer '+(s.layerText||'')+(s.remainingTime?', '+'left '+s.remainingTime:''):s.busy?'The printer is doing something else: '+(s.model||s.state||''):'Waiting for the printer...'}
 
@@ -125,32 +129,30 @@ async function prepare(key){
   inp.addEventListener('change',()=>{let n=0;const t=setInterval(()=>{const e=document.getElementById('slicerName');if(++n>60)clearInterval(t);else if(e&&e.value&&e.value!==m.card&&!document.getElementById('slicerGo').disabled){clearInterval(t);nm()}},500)},{once:true});return}
  const d=new DataTransfer();d.items.add(file);inp.files=d.files;inp.dispatchEvent(new Event('change'));
  for(let i=0;i<120;i++){await pause(500);const go=document.getElementById('slicerGo');if(go&&!go.disabled&&document.getElementById('slicerName').value===m.card){go.click();return}}}
-/* ---------- THE STRIP: one line above the dashboard while a test is under way ----------
-   Like the dry run banner, but narrow. It shows outside the lab view only: the test print
-   running, the model handed to the slicer (flow), or a test opened at its print or judging
-   screen. Pause test marks the resin paused on the printer: no strip and no Lab button until
-   Continue in the table of resins, which opens the same step. The answers stay. A running print has no Pause: Stop on the dashboard stops it, and the
-   user's profile comes back by itself when it ends (tick). */
-let flow=null,paused=null,strip=null;
-const STRIP_CSS='#labBar{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:6px 10px 6px 12px;border:1px solid var(--accent);border-left-width:4px;border-radius:8px;background:var(--banner);font-size:13px;line-height:1.3}#labBar[hidden],#labBar [hidden]{display:none}#labBar .lm{flex:1;min-width:0}#labBar b{color:var(--warncol)}#labBar button{width:auto;flex:none;margin:0;padding:6px 10px;font-size:12.5px}#labBar button.sec{background:var(--btnsec);color:var(--btnsec-t)}';
-const SAY={print:'ready to print',eval:'waiting for your answers',printed:'printed, judge it when it has rested',ended:'the print ended, see what happened'};
-/* A test printed and waiting for its answers, though not open: the one changed last. */
-const toJudge=()=>Object.values(RECS).filter(x=>!x.paused&&x.step&&T[x.step]&&(x.scr==='eval'||x.scr==='ended')).sort((a,b)=>(b.upd||0)-(a.upd||0))[0]||null;
-function stripState(){
- const r=Object.values(RECS).find(x=>x.run&&!x.run.ended),rec=r||(flow&&S)||(S&&!S.paused&&S.step&&SAY[S.scr]&&S)||toJudge();if(!rec)return null;
- const t=rec.step==='strip'?'':' '+(rec.step==='base'?rec.base:rec.step==='rest'?rec.wait:f1(rec.t))+' s',what=T[rec.step].n+t,head='<b>Resin lab</b> · '+esc(nm(rec))+' · '+esc(what)+' · ';
- if(r){const s=B.status()||{},mine=s.busy&&s.model===r.run.model,n=s.totalLayers?Math.round(s.currentLayer/s.totalLayers*100):0;
-  return{rec,what,key:'',h:head+(r.step==='strip'?'the exposure test runs on the printer screen':(mine?'printing '+n+' %':'starting the print')+' · the printer uses the test profile')}}
- if(flow){const m=modelOf(flow.key),on=cards().includes(m.card);
-  return{rec,what,key:'flow',h:head+esc(on?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer')}}
- return{rec,what,key:rec.id+'|'+rec.step+'|'+rec.scr,h:head+SAY[rec.scr]}}
+/* ---------- THE STRIP: one line above the dashboard while there is a test ----------
+   One for all of them: the one printing, then the one waiting for answers, then the resin in
+   the vat, then the last one touched. The ✕ only hides it, until a test is opened again; a
+   test that prints or waits for answers always shows. While a model is in the slicer (flow)
+   it says what to press there. */
+let flow=null,strip=null;
+const BAR_OFF='tmLabBarOff';
+const barHidden=()=>{try{return!!localStorage.getItem(BAR_OFF)}catch(e){return false}};
+const hideBar=v=>{try{v?localStorage.setItem(BAR_OFF,'1'):localStorage.removeItem(BAR_OFF)}catch(e){}};
+const STRIP_CSS='#labBar{display:flex;align-items:center;gap:4px 14px;margin:0 0 12px;padding:5px 6px 5px 14px;border:1px solid var(--line2);border-left:4px solid var(--accent);border-radius:8px;background:var(--card);font-size:14px}#labBar[hidden]{display:none}#labBar span{flex:1;min-width:0}#labBar small{color:var(--muted);font-size:13px}#labBar button{width:auto;flex:none;margin:0;min-height:40px;padding:8px 14px;font-size:13.5px}#labBar button.sec{background:var(--btnsec);color:var(--btnsec-t,var(--text))}#labBar button.l{background:none;color:var(--link);font-weight:400;padding:8px 4px}#labBar button.x{background:none;color:var(--muted);font-weight:400;padding:8px 10px}@media(max-width:640px){#labBar{flex-wrap:wrap;padding-top:9px}#labBar span{flex:1 1 100%}#labBar .x{margin-left:auto}}';
+const rank=p=>p.ph==='printing'?3:p.ph==='answer'?2:inVat(RECS[p.id])?1:0;
+const begunRuns=()=>runs().filter(p=>p.ph!=='finished'&&(p.on||p.ph!=='ready')).sort((x,y)=>rank(y)-rank(x)||y.last-x.last);
 function drawStrip(){
- const at=document.getElementById('dryRunBanner'),lab=document.getElementById('labView');if(!at)return;
+ drawLists();const home=document.getElementById('homeView');if(!home)return;
  if(!strip){const c=document.createElement('style');c.textContent=STRIP_CSS;document.head.append(c);
-  strip=document.createElement('section');strip.id='labBar';strip.hidden=true;strip.innerHTML='<span class="lm"></span><button type="button" data-a="back">Back to the test</button><button type="button" class="sec" data-a="pause">Pause test</button>';
-  strip.onclick=e=>{const a=e.target.dataset.a;if(!a)return;const st=stripState();flow=null;if(a==='pause'){if(st&&st.key){st.rec.paused=true;mark(st.rec);schedule();if(S===st.rec)S=null}paused=st&&{at:Date.now(),h:'<b>Resin lab</b> · Test paused. Open Resin lab to go on from '+esc(st.what)+'.'}}else{paused=null;if(st&&S!==st.rec){S=st.rec;draw()}B.openLab()}drawStrip()};
-  at.before(strip)}
- const inLab=lab&&!lab.classList.contains('hidden');if(paused&&(inLab||Date.now()-paused.at>5000))paused=null;
- const st=inLab?null:stripState(),show=!!paused||!!st,h=paused?paused.h:st&&st.h;
+  strip=document.createElement('section');strip.id='labBar';strip.hidden=true;home.before(strip);
+  strip.onclick=e=>{const x=e.target.closest('button');if(!x)return;const l=begunRuns(),a=x.dataset.a,r=flow?S:l[0]&&RECS[l[0].id];
+   if(a==='hide'){flow=null;hideBar(1)}
+   else if(r&&a==='all'){if(inPage())l.length>1?B.openResins():B.openResins(r.id);else{S=l.length>1?null:r;view='path';draw();B.openLab()}}
+   else if(r){S=r;flow?draw():onward();flow=null;B.openLab()}
+   drawStrip()}}
+ const f=flow&&S,l=f?[]:begunRuns(),p=l[0],show=!home.classList.contains('hidden')&&!!(f||p&&(rank(p)>1||!barHidden()));
  strip.hidden=!show;if(!show)return;
- const lm=strip.querySelector('.lm');if(lm.innerHTML!==h)lm.innerHTML=h;strip.querySelector('[data-a=pause]').hidden=!!paused||!st.key}
+ const m=f&&modelOf(flow.key),say=f?cards().includes(m.card)?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer'
+  :(p.ph==='ready'?p.done+' of '+p.total+' done, ':'')+p.text+(l.length>1?' · '+(l.length-1)+' more waiting':'');
+ const h=`<span>${esc(f?nm(S):p.name)} test <small>· ${esc(say)}</small></span><button type="button" class="${p&&p.ph==='printing'?'sec':''}" data-a="go">${f?'Back to the test':p.action}</button>${f?'':'<button type="button" class="l" data-a="all">All tests</button>'}${p&&rank(p)>1?'':'<button type="button" class="x" data-a="hide" title="Hide, nothing is deleted" aria-label="Hide this line, nothing is deleted">✕</button>'}`;
+ if(strip.said!==h){strip.said=h;strip.innerHTML=h}}
