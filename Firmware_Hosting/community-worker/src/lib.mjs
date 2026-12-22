@@ -116,6 +116,7 @@ export const REJECT_REASONS = [
 export const TM_MODELS = {
   TM_padai:       'Base pads',
   TM_base_testas: 'Wait before exposure',
+  TM_laukimas:    'Wait before light',     // Resin lab 0.1.15+; TM_base_testas stays for older shares
   TM_test_S16:    'Exposure cube',
   TM_test_Dmax20: 'Fine exposure cube',
   TM_detales:     'Detail plate',
