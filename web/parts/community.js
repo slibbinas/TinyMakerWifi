@@ -158,14 +158,37 @@ const commShareForm=async p=>{
     if(k==='tm')tmW.parentNode.style.display='';if(k==='community')cmW.parentNode.style.display='';
     if(k==='own')[stlW,mtW,mcW,licW].forEach(w=>w.parentNode.style.display='');};
   kind.addEventListener('change',sync);sync();
+  let labNotes='';
   // Photos
   const ph=document.createElement('input');ph.type='file';ph.accept='image/jpeg,image/png';ph.multiple=true;
   field('Photo of the printed test model (1-3)',ph,
     'Only the printed model, whole, on the plate or on a table. No people, text or anything else. '+
     'Photos are made smaller here and lose their location data before they leave this browser.');
+  // Tested with Resin lab: its photos, notes and the list of tests done come along, all in sight.
+  const tested=[];let lab=null;
+  const run=rzRuns().find(r=>r.from===p.name&&r.done);
+  if(run&&labUi&&labUi.share)try{
+    const t=await labUi.share(run.id);
+    if(t){
+      const row=commEl('div','display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px');
+      (t.photos||[]).forEach((b,i)=>{
+        const c=document.createElement('input'),w=commEl('label','position:relative;cursor:pointer'),im=document.createElement('img');
+        c.type='checkbox';c.checked=i<2;c.style.cssText='position:absolute;top:4px;left:4px;width:20px;height:20px;margin:0';
+        c.setAttribute('aria-label','Send test photo '+(i+1));
+        im.alt='Test photo '+(i+1);im.style.cssText='display:block;width:92px;height:92px;object-fit:cover;border-radius:8px';
+        im.src=URL.createObjectURL(b);im.onload=()=>URL.revokeObjectURL(im.src);
+        w.appendChild(im);w.appendChild(c);row.appendChild(w);tested.push([c,b]);});
+      if(tested.length)card.insertBefore(row,ph.parentNode.nextSibling);
+      lab=t.lab||null;
+    }
+    if(t&&t.notes)labNotes=String(t.notes).slice(0,600);
+  }catch(e){}                                  // the form works without them
   const notes=document.createElement('textarea');notes.rows=3;notes.maxLength=600;notes.style.width='100%';
   notes.placeholder='Washing, curing, what worked and what did not (optional)';
+  notes.value=labNotes;
   field('Notes',notes);
+  if(lab)card.appendChild(commEl('div','font-size:13px;margin:0 0 12px','Goes with it: which Resin lab tests you did and their results ('+
+    lab.tests.filter(x=>x.done).map(x=>x.name).join(', ')+').'));
   const nick=document.createElement('input');nick.type='text';nick.maxLength=30;nick.placeholder='optional';
   nick.value=commLs('tmCommunityNick')||'';
   field('Nickname shown with the profile',nick);
@@ -182,12 +205,13 @@ const commShareForm=async p=>{
     err.textContent='';
     try{
       if(!agree.checked)throw new Error('Tick the box above first.');
-      const files=Array.from(ph.files||[]);
+      const files=[...tested.filter(([c])=>c.checked).map(([,b])=>b),...(ph.files||[])];
       if(!files.length)throw new Error('Add a photo of the printed test model.');
       if(files.length>3)throw new Error('At most 3 photos.');
       const fd=new FormData();
       fd.append('key',commKey());fd.append('agree','1');fd.append('display',p.display);fd.append('local_name',p.name);
       fd.append('values',JSON.stringify(commValues(p)));fd.append('notes',notes.value);fd.append('nick',nick.value);
+      if(lab)fd.append('lab',JSON.stringify(lab));
       fd.append('model_kind',kind.value);
       if(kind.value==='tm')fd.append('model_ref',tm.value);
       if(kind.value==='community')fd.append('model_ref',cm.value);

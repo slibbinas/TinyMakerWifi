@@ -175,6 +175,28 @@ def test_dalijimasis(namai, tmp_path):
         assert part in body, part
 
 
+@pytest.mark.tinklas(COMM, comm_route)
+def test_dalijimasis_po_resin_lab(namai):
+    """Resin lab ištestuota derva: testo nuotraukos rodomos su varnelėmis (dvi pažymėtos), pastabos matomame lauke, testų santrauka keliauja kartu."""
+    p = namai
+    p.js("""(()=>{const c=document.createElement('canvas');c.width=c.height=8;
+      labCard='0.2.0';labUi={runs:()=>[{id:'r1',name:'x',from:resinRows.find(r=>!r.builtin).name,done:3,total:3,on:false,ph:'finished'}],
+      share:async()=>{const b=await new Promise(k=>c.toBlob(k));return{photos:[b,b,b],notes:'Washed twice',lab:{v:'0.2.0',good:[],limits:[],notes:null,tests:[{key:'time',name:'Time',done:true,result:'12 s'}]}}}};
+      commShareForm(resinRows.find(r=>!r.builtin))})()""")
+    p.until("document.querySelectorAll('#commModal img').length===3")
+    p.wait(300)
+    ticks = "[...document.querySelectorAll('#commModal input[type=checkbox]')].map(c=>c.checked)"
+    assert p.js(ticks) == [True, True, False, False]
+    assert p.js("document.querySelector('#commModal textarea').value") == 'Washed twice' and '(Time)' in modal(p)
+    p.shot('Po Resin lab', ('#commModal .modalCard',))
+    p.click('#commModal input[type=checkbox] >> nth=1')
+    p.click('#commModal input[type=checkbox] >> nth=3')
+    p.click("#commModal button:has-text('Share')")
+    p.until("document.getElementById('commModal').classList.contains('hidden')")
+    body = [b for x, b in SENT if x == '/v1/profiles'][-1]
+    assert body.count(b'name="photo"') == 1 and b'name="lab"' in body and b'Washed twice' in body
+
+
 @pytest.mark.tinklas(COMM, comm_down)
 def test_serveris_nepasiekiamas(namai):
     """Serveris nepasiekiamas: dalijimosi langas tai pasako ir siūlo tik uždaryti."""
