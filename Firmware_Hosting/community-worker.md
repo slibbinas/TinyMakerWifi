@@ -2,12 +2,14 @@
 
 Owners share a resin profile they tuned, with a photo of its test print and,
 optionally, the test model. The maintainer reviews each one before anybody else
-sees it. Other owners install it from Settings > Print > Resin, section
-"From the community".
+sees it. Other owners find it in the dashboard view "Community" (one list with
+the tested library, search and filters) and install it from there; Settings > Print >
+Resin links to it ("From other owners") and is where a share starts.
 
 - **Worker:** `tinymaker-community` → `https://community.tinymakerwifi.com`
 - **Source:** [community-worker/](community-worker/) (`wrangler.jsonc`, `src/`, `schema.sql`, `test/`)
-- **Dashboard part:** [web/parts/community.js](../web/parts/community.js), hooked into
+- **Dashboard part:** [web/parts/community.js](../web/parts/community.js), drawn into
+  `<section id='commView'>` (`commViewDraw`) and hooked into `openView` and
   `renderResinModal` in `web/dashboard.html`
 - **Storage:** D1 `tinymaker-community` (binding `DB`), R2 bucket `tinymaker-community`
   (binding `FILES`: photos `ph/<id>/<n>.jpg|png`, models `md/<id>.stl`)
