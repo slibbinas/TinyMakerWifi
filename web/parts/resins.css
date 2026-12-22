@@ -39,3 +39,5 @@
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .rzFree img{filter:brightness(0);opacity:.75}}
 @media(max-width:480px){.rzR .rzA{gap:4px}.rz .rbIcon{width:36px}}
 #rzModal .modalCard,#commModal .modalCard{max-width:480px;max-height:92vh;overflow-y:auto}.rz .modalBtns{margin-top:14px}
+/* The wizard is open: only the tabs are left of this card. */
+#resinsView:has(>#rzBody.hidden){padding-bottom:6px}#resinsView:has(>#rzBody.hidden) .cfgNav{margin-bottom:0;border:0}

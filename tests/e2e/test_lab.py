@@ -1886,8 +1886,8 @@ def first_test(lab, name):
     page.wait_for_selector('#labHost #nm')
     page.locator('#labHost #nm').fill(name)
     lab.go('begin')
+    page.locator('#labHost .ts [data-open=strip]').click()
     lab.go('ask')
-    lab.yes()
     lab.go('stripdone')
     lab.answer(bar='6')
     lab.go('eval')
@@ -1940,8 +1940,9 @@ def test_liko_testo_profilis(tikras, printer):
     first_test(lab, 'Liko resin')
     own = printer.card.p['selected']
     printer.card.layer = .06
-    lab.print_()
-    lab.printing('First layers')
+    lab.page.evaluate("labGo({id:labUi.runs()[0].id,step:'base'})")
+    lab.go('ask')
+    page.wait_for_function("statusData.busy&&!document.getElementById('homeView').classList.contains('hidden')")
     assert printer.card.p['selected'] == 'tinymakerlab' != own
     page.evaluate('localStorage.clear()')                            # as another device
     page.goto('about:blank')
