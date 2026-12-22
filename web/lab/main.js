@@ -47,7 +47,7 @@ export async function mount(host,bridge){
  root=host.attachShadow({mode:'open'});root.innerHTML='<style>'+CSS_TEXT+'</style><div class="wrap"><header id="top"></header><p id="sync" class="sm mut" role="status"></p><div id="gd" hidden></div><main class="card" id="main"></main></div><dialog id="dlg"></dialog>';
  const theme=()=>{host.dataset.theme=document.documentElement.dataset.theme||'dark'};theme();new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
  await loadStore();head();wire();draw();sayRuns();readSel().then(drawStrip);setInterval(tick,2000);setInterval(drawStrip,700);
- return{show,runs,list,discard,pull,test:{draw,advise,adviseBase,adviseRest,calibrate,greyOf,stripStart,RULES,state:()=>({S,RECS,SET,DIRTY,SREV}),flush,pull,contents}}}
+ return{show,runs,list,discard,pull,share,test:{draw,advise,adviseBase,adviseRest,calibrate,greyOf,stripStart,RULES,state:()=>({S,RECS,SET,DIRTY,SREV}),flush,pull,contents}}}
 /* The lab view was opened (again); want: the resin it was opened for, see enter(). Without
    one the wizard shows what it had, or its table; that table is the Resins page if there is one.
    ?lab=owner in the address, once, marks the printer of the resin page's author: the

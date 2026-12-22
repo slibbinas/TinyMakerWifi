@@ -1173,6 +1173,37 @@ def test_su_resins_puslapiu(rz, printer, tmp_path):
     assert lab.errors == []
 
 
+def test_dalijimosi_duomenys(lab, printer, tmp_path):
+    """share(): what the tests add to a shared profile. Nothing is sent, another open resin is not disturbed."""
+    lab.new('Shared', 'std', False)
+    page = lab.page
+    rid = page.evaluate('labUi.test.state().S.id')
+    assert page.evaluate('id=>labUi.share(id).catch(e=>e.message)', rid) == 'This test has no result yet.'
+    lab.strips()
+    lab.start('time')
+    lab.print_()
+    lab.judge('Time')
+    page.locator('#labHost #ph').set_input_files([photo(tmp_path / ('%d.jpg' % i)) for i in range(4)])
+    page.wait_for_function("labUi.test.state().S.cur.ph.length===4")
+    page.locator('#labHost #nt').fill('corners <b>fine</b>')
+    lab.answer(stick='yes', inside='open', bottom='flat')
+    lab.go('eval')
+    lab.adv()
+    lab.settled()
+    lab.go('home')
+    lab.go('fresh')
+    before = len(printer.card.log)
+    x = page.evaluate("""async id=>{const x=await labUi.share(id);return{...x,photos:await Promise.all(x.photos.map(async b=>[b instanceof Blob,b.type,b.size,Math.max(...await createImageBitmap(b).then(i=>[i.width,i.height]))]))}}""", rid)
+    assert [p[:2] for p in x['photos']] == [[True, 'image/jpeg']] * 3 and all(p[3] <= 1600 for p in x['photos']) and x['missing'] == 0
+    assert x['notes'] == 'Time: corners <b>fine</b>' and x['model'] == 'TM_test_S16'
+    t = {k['key']: k for k in x['lab']['tests']}
+    assert t['time']['done'] and t['time']['result'] and t['town'] == dict(key='town', name='Town', done=False)
+    assert x['lab']['v'] == (REPO / 'web' / 'lab' / 'VERSION').read_text().strip() and '<' not in json.dumps(x['lab'])
+    assert page.evaluate("labUi.test.state().S.name") == '' and not [q for q in printer.card.log[before:] if q.get('form')]
+    (tmp_path / 'lab.json').write_text(json.dumps(x['lab']))
+    assert lab.errors == []
+
+
 def test_pirmi_sluoksniai_uztenka(lab, printer):
     """Both pads tight: Take keeps that time without printing a shorter one."""
     lab.new('Enough resin')
