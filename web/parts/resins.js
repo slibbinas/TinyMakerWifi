@@ -136,8 +136,8 @@ const rzGFlask=g=>labCard?rzIcon('gflask:'+g.id,RZ_FLASK[g.run?1:0],g.run?'Go on
 const rzNet=()=>resinLibState==='fail'?`<div class='hint rzNet'>This phone or computer could not reach the internet: only the resins on the printer are shown. ${rzLink('retry','Try again')}</div>`
   :commState==='fail'?`<div class='hint rzNet'>The profiles of other owners could not be reached. ${rzLink('retry','Try again')}</div>`:'';
 let rzThanks=[['Resione','logos/resione.png','https://www.resione.com'],['SUNLU','logos/sunlu.png','https://www.sunlu.com']];
-const rzThanksHtml=()=>rzThanks.length&&resinLibState!=='fail'?`<b>Created with the help of</b><div>${rzThanks.map(([n,l,u])=>
-  `<a href='${rzEsc(u)}' target='_blank' rel='noopener noreferrer'>${l?`<img src='${RESIN_LIB_URL+rzEsc(l)}' alt='${rzEsc(n)}'>`:rzEsc(n)}</a>`).join('')}</div><p>They provided resins for creating and testing Resin labs, free of charge and with no say in the results.</p>`:'';
+const rzThanksHtml=()=>rzThanks.length&&resinLibState!=='fail'?`<div>${rzThanks.map(([n,l,u])=>
+  `<a href='${rzEsc(u)}' target='_blank' rel='noopener noreferrer'>${l?`<img src='${RESIN_LIB_URL+rzEsc(l)}' alt='${rzEsc(n)}'>`:rzEsc(n)}</a>`).join('')}</div><p>Resin labs was created with the help of ${rzEsc(rzThanks.map(x=>x[0]).join(', ').replace(/, ([^,]*)$/,' and $1'))}. They provided the resins free of charge and had no say in the results.</p>`:'';
 // Who is thanked can change without a firmware release: resin/thanks.json, [[name, logo or '', address]].
 const rzThanksLoad=async()=>{try{
   const r=await fetch(RESIN_LIB_URL+'thanks.json',{signal:AbortSignal.timeout(7000)});if(!r.ok)return;
@@ -184,7 +184,7 @@ const rzList=()=>{
       return `<div class='rzGr' data-go='open:${rzEsc(g.id)}'>`+`<div class='rzR'><span class='rzNm'><button type='button' class='n${v?' on':''}' data-a='open:${rzEsc(g.id)}'>${rzEsc(g.name)} ›</button>${buyLink(rzBuy(g))}<small>${sub}</small></span>${(f=>f&&`<span class='rzA'>${f}</span>`)(run||!g.on.length&&!g.profs.length?rzGFlask(g):'')}</div>`+mine.map(p=>line(p)).join('')+show.map(o=>line(of(o),o)).join('')+(more?`<div class='rzR rzS'><button type='button' class='n rzMo' data-a='open:${rzEsc(g.id)}'>+ ${rzMore(more,show.some(o=>!rzUs(o)))} ›</button></div>`:'')+`</div>`;
     }).join('')||`<p class='hint'>${load?'Loading…':'Nothing found.'}</p>`)+
     rzPager('pg',rz.pg,n)+(l.length||load?'':rzRow('Your resin is not in the list?','',rzB('new','Test a new resin',1)))+
-    (h=>h?`<footer class='rzFt'>${h}</footer>`:'')(rzThanksHtml()+(l.some(rzBuy)?`<p>${BUY_NOTE}</p>`:''));
+    (h=>h?`<footer class='rzFt'>${h}</footer>`:'')(rzThanksHtml()+(l.some(rzBuy)?`<p class='rzBn'>${BUY_NOTE}</p>`:''));
 };
 
 /* ---- one resin, one profile of it ---- */

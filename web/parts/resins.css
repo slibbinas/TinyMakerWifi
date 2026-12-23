@@ -58,8 +58,8 @@
 [data-theme=light] .rzOkB{background:#e8f7ec}[data-theme=light] .rzOkB strong,[data-theme=light] .rz .rzYes,[data-theme=light] .rz.banner .rzYes{color:#1a7f37}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .rzOkB{background:#e8f7ec}:root:not([data-theme=dark]) .rzOkB strong,:root:not([data-theme=dark]) .rzYes{color:#1a7f37}}
 #rzTop{display:flex;gap:10px;align-items:center;margin:4px 0 10px}#rzTop.hidden{display:none}.rz #rzTop input{margin:0;flex:1;min-width:0}.rz #rzTop button{flex:none;padding:10px 14px;background:none;border:1px solid var(--accent);color:var(--accent);border-radius:8px;font-size:14px}.rz #rzTop button:hover{background:var(--tile)}
-.rzFt{margin:28px 0 0;padding:20px 0 4px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.5;text-align:center}.rzFt b{font-weight:400;letter-spacing:.04em}.rzFt p{margin:12px 0 0}
-.rzFt div{display:flex;justify-content:center;align-items:center;gap:36px;margin-top:12px}.rzFt a{color:inherit}.rzFt img{display:block;height:26px;filter:brightness(0) invert(1);opacity:.75}.rzFt a:hover img{opacity:1}[data-theme=light] .rzFt img{filter:brightness(0);opacity:.7}
+.rzFt{margin:28px 0 0;padding:20px 0 4px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.5;text-align:center}.rzFt p{margin:16px 0 0;text-wrap:balance}.rzFt .rzBn{margin-top:18px;font-size:12px;opacity:.75}
+.rzFt div{display:flex;justify-content:center;align-items:center;gap:36px;margin-top:4px}.rzFt a{color:inherit}.rzFt img{display:block;height:26px;filter:brightness(0) invert(1);opacity:.75}.rzFt a:hover img{opacity:1}[data-theme=light] .rzFt img{filter:brightness(0);opacity:.7}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .rzFt img{filter:brightness(0);opacity:.7}}
 /* Resione's lines are hair-thin at this size: a shadow of the same colour thickens them. */
 .rzFt img[alt=Resione]{--k:drop-shadow(0 0 .45px #fff);height:50px;opacity:1!important;filter:brightness(0) invert(1) var(--k) var(--k)}
