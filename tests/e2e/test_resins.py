@@ -40,10 +40,11 @@ def share(n, display, lh, t, nick='', up=0, day=10):
                 created=d, published=d, installs=0, up=up)
 
 
-# Shared by others: 6 profiles of Sunlu Toughness (beside the library's 2), one
-# Elegoo, and 10 more resins with one profile each = 13 resins in all.
+# Shared by others: 6 profiles of Sunlu Toughness (beside the library's 2), both
+# heights and another owner's one of Elegoo, and 10 more resins with one profile each = 13 resins in all.
 SHARES = ([share(i, 'Sunlu Toughness', 0.05, 11 + i, nick='printnerd' if i % 2 else '', up=i) for i in range(1, 7)]
-          + [share(7, 'Elegoo Standard 2.0', 0.05, 8.5, nick='mk3d', day=20)]
+          + [share(7, 'Elegoo Standard 2.0', 0.05, 8.5, nick='mk3d', day=20), share(8, 'Elegoo Standard 2.0', 0.1, 11.5, nick='mk3d', up=3),
+             share(9, 'Elegoo Standard 2.0', 0.05, 9, nick='ona')]
           + [share(10 + i, 'Resin %02d' % i, 0.1, 10, nick='a%d' % i, day=1) for i in range(10)])
 def lib_route(r):
     name = r.request.url.split('?')[0].split('/')[-1]
@@ -201,6 +202,24 @@ def test_sarasas(namai):
         first.click()
         p.wait(200)
         assert first.get_attribute('aria-expanded') == want
+
+
+@online
+@pytest.mark.stendas('fixed data')
+def test_abu_auksciai_sarase(namai):
+    """Kito žmogaus derva sąraše: abu jo aukščiai su diena; kitas autorius - po „+ 1 more“; įsidiegus vieną, antras lieka greta."""
+    p = namai
+    go(p)
+    p.page.fill('#rzQ', 'elegoo')
+    p.wait(300)
+    r = row(p, 'Elegoo Standard 2.0')
+    assert re.findall(r'(0\.\d+) mm[^\n]*?s\s*(?:- )?by (\w+), (2026-12-\d\d)', r.inner_text()) == [('0.05', 'mk3d', '2026-12-20'), ('0.10', 'mk3d', '2026-12-10')]
+    assert r.locator('.rzMo').inner_text().startswith('+ 1 more profile by another owner')
+    press(p, 'inst:p0000000007')
+    p.until("resinRows.some(r=>r.regularExposure===8.5)")
+    p.wait(600)
+    assert r.locator('[data-a="inst:p0000000008"]').count() == 1 and r.inner_text().count('by mk3d') == 2
+    fits(p)
 
 
 @online

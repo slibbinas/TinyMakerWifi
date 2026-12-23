@@ -148,6 +148,7 @@ const rzUps=o=>o&&o.up?'👍 '+o.up:'';
 // A shop link only from our own lists: the library and the resins waiting for a test, never from another owner.
 const rzBuy=g=>{const o=g.profs.find(x=>rzUs(x)&&x.vals&&x.vals.buy_url);return o?o.vals.buy_url:g.queue&&g.queue.buy||'';};
 const rzMore=(n,m)=>n+(m?' more':'')+(n>1?' profiles by other owners':' profile by another owner');
+const rzAuthor=o=>o.e.who||(o.e.nick?'n'+o.e.nick:o.id);      // the server tells two owners of the same name apart (who)
 /* One profile reads the same in the Dashboard's window, in the list and on the page of its resin:
    layer height and times, who tested or shared it and when. */
 const rzSrc=p=>{const id=p.builtin?'':rzFrom(p),lib=id.startsWith('lib:'),e=id&&(lib?resinLib:commList||[]).find(x=>lib?'lib:'+x.name===id:x.id===id);
@@ -173,7 +174,10 @@ const rzList=()=>{
     (l.slice(rz.pg*RZ_PAGE,rz.pg*RZ_PAGE+RZ_PAGE).map(g=>{
       // Under the name one line per profile: what is on the printer, and ours that can be installed.
       const v=rzInVat(g),us=g.profs.filter(rzUs),ot=g.profs.filter(o=>!rzUs(o)),of=o=>g.on.find(p=>rzFrom(p)===o.id);
-      const mine=g.on.filter(p=>!g.profs.some(o=>of(o)===p)),show=[...us,...ot.filter(of),...(us.length||g.on.length?[]:ot.slice(0,1))],more=ot.filter(o=>!show.includes(o)).length;
+      // Of an author shown, every layer height, one profile each.
+      const base=[...ot.filter(of),...(us.length||g.on.length?[]:ot.slice(0,1))],au=base.map(rzAuthor),lhs=new Set(base.map(o=>rzAuthor(o)+rzMm(o.lh)));
+      const fits=o=>{const a=rzAuthor(o),k=a+rzMm(o.lh);return base.includes(o)||au.includes(a)&&!lhs.has(k)&&!!lhs.add(k);};
+      const mine=g.on.filter(p=>!g.profs.some(o=>of(o)===p)),show=[...us,...ot.filter(fits).sort((a,b)=>a.lh-b.lh)],more=ot.filter(o=>!show.includes(o)).length;
       const run=g.run&&!g.on.some(p=>(rzOpenRun(p.name)||{}).id===g.run.id),twin=p=>g.on.some(x=>x!==p&&x.display===p.display&&rzMm(x.layerHeight)===rzMm(p.layerHeight));
       const sub=run?rzTesting(g.run):g.on.length||g.profs.length?'':'no profile yet';
       const line=(p,o)=>`<div class='rzR rzS'><span class='n${p&&p.name===resinSel?' on':''}'>${rzTop(p,o)}<small>${rzSub(p,o,p&&!o?(twin(p)?p.display+' ('+p.name+')':p.display!==g.name?p.display:''):'')}</small></span><span class='rzA'>${rzActs(p,o)}</span></div>`;
@@ -205,8 +209,8 @@ const rzOne=g=>{
   const of=o=>g.on.find(p=>rzFrom(p)===o.id),us=g.profs.filter(rzUs),mine=g.on.filter(p=>!g.profs.some(o=>of(o)===p)),by=new Map(),l=[];
   if(us.length)l.push({k:'us',t:'by '+RZ_US,l:us.map(o=>({p:of(o),o}))});
   if(mine.length)l.push({k:'me',t:'Yours',l:mine.map(p=>({p}))});
-  g.profs.filter(o=>!rzUs(o)).forEach(o=>{       // the server tells two owners of the same name apart (who)
-    const k=o.e.who||(o.e.nick?'n'+o.e.nick:o.id),x=by.get(k)||{k:o.id,t:'by '+o.by,l:[],up:0};by.set(k,x);
+  g.profs.filter(o=>!rzUs(o)).forEach(o=>{
+    const k=rzAuthor(o),x=by.get(k)||{k:o.id,t:'by '+o.by,l:[],up:0};by.set(k,x);
     x.l.push({p:of(o),o});x.up+=o.up;if(o.id<x.k)x.k=o.id;});
   l.push(...[...by.values()].sort((a,b)=>b.up-a.up));
   l.forEach(x=>x.l.sort((a,b)=>rzLh(a)-rzLh(b)));
