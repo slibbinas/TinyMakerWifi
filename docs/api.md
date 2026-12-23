@@ -250,7 +250,7 @@ most) or `.jpg` (900 KB at most); anything else is refused.
 
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/api/lab/files` | GET | `{"files":[{"name":"r-x1.json","bytes":812}]}` - the `.json` files, up to 64 |
+| `/api/lab/files` | GET | `{"files":[{"name":"r-x1.json","bytes":812}]}` - the `.json` files, up to 64. `community.json` (the dashboard's own: which profiles were installed from whom, the key and state of this printer's shares) is not listed |
 | `/api/lab/file?name=` | GET | one file, as stored |
 | `/api/lab/file` | POST | multipart, the filename is the name. Written beside the old copy and swapped in only when whole |
 | `/api/lab/delete` | POST | `name=` - delete one file; `deleted:false` when it was not there |

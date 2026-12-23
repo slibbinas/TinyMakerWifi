@@ -3,9 +3,14 @@ resin, the like and the answer to a share. The lists are the Resins page. The
 community server answers with fixed data (marker `tinklas`) and remembers
 what it was sent (SENT), so the tests see exactly what left the browser."""
 import json
+import sys
 from datetime import datetime
+from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'dev'))
+import mock_printer   # noqa: E402
 
 COMM = 'https://community.tinymakerwifi.com/**'
 CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type',
@@ -204,7 +209,7 @@ def test_dalijimosi_riba(namai):
     for status, said in (('pending', 'in review already'), ('published', 'shared already')):
         MINE[:] = [dict(id='p1', local_name='anycubic-ww-clear-005', display='x', status=status, reason='', created=9e15)]
         p.js('commLoad(true)')
-        p.wait(500)
+        p.until("commState===''&&commMine.shares[0].status==='%s'" % status)
         p.js("commShareForm(resinById('anycubic-ww-clear'))")
         p.page.wait_for_selector('#csGo')
         assert said in modal(p) and p.text('csGo') == 'Share 0.10 mm' and p.page.locator('#commModal .csH').count() == 2
@@ -240,6 +245,7 @@ def test_atsakymas(namai):
     p.wait(500)
     assert not b.is_visible()                               # not again
     shares('rejected')
+    MINE[0]['id'] = 'pmine000009'                           # shared again: a share of its own
     waiting(p)
     assert 'not published' in b.inner_text() and 'Photo does not show' in b.inner_text()
     p.page.evaluate(TESTED)
@@ -300,3 +306,83 @@ def test_patinka(namai):
     p.until("commVoteOf('p0000000007')===0")
     assert fits and p.visible('#resinModal') and p.js('resinSel') == was
     assert [b['v'] for path, b in SENT if path.endswith('/vote')] == [1, 0]
+
+
+@pytest.mark.stendas('its own fake printer')
+def test_du_irenginiai_zino_ta_pati(browser, tmp_path):
+    """Kompiuteryje įdiegta kito savininko derva, pasidalinta sava: telefonas rodo tą patį autorių, būseną ir atsakymą; pašalinus viename, antrame nelieka."""
+    srv, ctx = mock_printer.serve(tmp_path / 'card'), []
+    f = srv.card.root / 'tmlab' / 'community.json'
+
+    def device():
+        c = browser.new_context()
+        ctx.append(c)
+        c.route(COMM, comm_route)
+        p = c.new_page()
+        p.goto('http://127.0.0.1:%d/' % srv.server_port)
+        p.wait_for_function('statusData&&resinRowsLoaded')
+        return p
+
+    def library(p):
+        p.evaluate("resinsGo('lib')")
+        p.wait_for_function("commList&&commState===''")
+        p.wait_for_timeout(500)
+
+    try:
+        pc = device()
+        library(pc)
+        assert not f.exists()                                    # only looking writes nothing to the card
+        pc.evaluate("rzInstall('p0000000007')")
+        pc.wait_for_function("resinRows.some(r=>r.display==='Elegoo Standard 2.0')")
+        name = pc.evaluate("resinRows.find(r=>r.display==='Elegoo Standard 2.0').name")
+        pc.evaluate("commSync()")
+        assert json.loads(f.read_text('utf-8'))['from'][name]['by'] == 'mk3d' and not json.loads(f.read_text('utf-8'))['key']
+        # a share sent from the computer, as the form leaves it
+        MINE[:] = [dict(id='pmine000001', local_name='fast', display='Fast', status='published', reason='', created=1)]
+        pc.evaluate("()=>{commLs('tmCommunityWait',['pmine000001']);return commSync()}")
+        key = json.loads(f.read_text('utf-8'))['key']
+        assert key == pc.evaluate('commKey()')
+
+        tel = device()
+        tel.evaluate('commAnswers()')
+        tel.wait_for_function('commNews.length===1')             # the answer is here too, asked with the same key
+        assert tel.evaluate('commKey()') == key and SENT[-1][1]['key'] == key
+        library(tel)
+        page = "([n])=>{resinsGo('lib',resinsOf(n));return $('rzBody').innerText}"
+        assert 'by mk3d' in tel.evaluate(page, [name]) and 'Yours' not in tel.evaluate(page, [name])
+        assert tel.evaluate("n=>rzOrig(rzP(n)).id", name) == 'p0000000007'   # so removing it says it can be installed again
+        tel.evaluate("()=>{commSeen();return commSync()}")
+        pc.evaluate("commSync()")
+        assert pc.evaluate("commLs('tmCommunityWait')") == []    # read on the phone: not shown on the computer again
+
+        # A phone that had shared with a key of its own before: that key is kept and asked with as well
+        tel.evaluate("()=>{localStorage.setItem('tmCommunityKey','f'.repeat(32));localStorage.setItem('tmCommunityUsed','1');return commSync()}")
+        assert tel.evaluate('commKey()') == key and json.loads(f.read_text('utf-8'))['old'] == ['f' * 32]
+        SENT.clear()
+        pc.evaluate("commLoad()")                                # read once more by itself: something has changed
+        pc.wait_for_function("commState===''")
+        assert {b['key'] for path, b in SENT if path == '/v1/mine'} == {key, 'f' * 32}
+        f.write_text(json.dumps(dict(json.loads(f.read_text('utf-8')), **{'from': {name: {'id': 123}}})), 'utf-8')
+        pc.evaluate("commSync()")                                # a broken entry is not believed
+        assert json.loads(f.read_text('utf-8'))['from'][name]['id'] == 'p0000000007'
+
+        # Unpublished: still that owner's profile, on both
+        for p in (pc, tel):
+            p.evaluate("commList=commList.filter(x=>x.id!=='p0000000007')")
+            t = p.evaluate(page, [name])
+            assert 'by mk3d' in t and 'Yours' not in t and p.locator('#rzBody [data-a^="like:"]').count() == 0
+
+        # Removed on the phone: a resin of the same name made later is the user's own on the computer as well
+        tel.evaluate("n=>commSetFrom(n,'')", name)
+        pc.evaluate("commSync()")
+        assert pc.evaluate("n=>!commFrom()[n]", name) and 'Yours' in pc.evaluate(page, [name])
+
+        # The wizard never sees the file, and a card without it gets it back
+        assert 'community.json' not in tel.evaluate("fetch('/api/lab/files').then(r=>r.text())")
+        f.unlink()
+        pc.evaluate("commSync()")
+        assert json.loads(f.read_text('utf-8'))['key'] == key
+    finally:
+        for c in ctx:
+            c.close()
+        srv.shutdown()

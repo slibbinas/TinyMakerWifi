@@ -25,9 +25,10 @@ profile through the printer's own `/api/resin-profile/save`. Firmware is unchang
 
 ## Identity and privacy
 
-No accounts. The dashboard makes a random 32-hex key per printer address and keeps
-it in `localStorage` (`tmCommunityKey`); the Worker stores only its SHA-256 as
-`owner`. The key ties shares, installs and votes to one printer, nothing else:
+No accounts. The dashboard makes a random 32-hex key per printer and keeps it on the
+printer's card (`/tmlab/community.json`, beside what was installed from whom), so every
+phone and computer shows the same; the browser has a copy (`tmCommunityKey`). The Worker
+stores only its SHA-256 as `owner`. The key ties shares, installs and votes to one printer, nothing else:
 no printer IP, serial or hardware hash is sent. Photos go through a canvas in the
 browser (max 1200 px, JPEG, no EXIF); the Worker strips JPEG APP1-APP15/COM and
 PNG text/EXIF/time chunks again before storing.
@@ -35,7 +36,8 @@ PNG text/EXIF/time chunks again before storing.
 ## Review
 
 Every share waits for **Publish / Reject** - a look at the photos and the numbers, no
-printing. Publish only says that it is not junk: how good a profile is, other owners show
+printing. A newer share of the same resin and layer height from the same printer takes the
+place of the one published before (that one is `hidden`, Publish brings it back). Publish only says that it is not junk: how good a profile is, other owners show
 with 👍. Nothing is public until published. Reject reasons are shown to the sender in the
 dashboard. The page sets the shared numbers beside ours (gh-pages/resin) and the most
 liked ones of other owners, of the same name and layer height; a number more than 20 %

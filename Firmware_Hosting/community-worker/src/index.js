@@ -413,9 +413,11 @@ async function adminList(env, status) {
     profiles: results.map(r => ({ ...publicRow(r), status: r.status, reason: r.reason })) });
 }
 
+const REPLACED = 'Replaced by a newer version';
+
 async function adminAct(request, env, id, what) {
   const from = ACTS_FROM[what];
-  const row = await env.DB.prepare('SELECT status FROM profiles WHERE id = ?').bind(id).first();
+  const row = await env.DB.prepare('SELECT status, owner, display FROM profiles WHERE id = ?').bind(id).first();
   if (!row) return fail(404, 'Not found');
   if (!from.includes(row.status)) return fail(409, 'It is ' + row.status + ' already');
   let b = {};
@@ -423,9 +425,16 @@ async function adminAct(request, env, id, what) {
   // The state is asked once more in the update itself: of two at the same moment only one counts.
   const set = (status, reason) => env.DB.prepare(`UPDATE profiles SET status = ?, reason = ?, decided = ? WHERE id = ? AND status = ?`)
     .bind(status, reason, Date.now(), id, row.status).run();
-  let done = null;
+  let done = null, replaced = 0;
   if (what === 'publish') {
     done = await set('published', '');
+    // One profile of a resin and layer height from each owner: this one takes the place of the one
+    // published before. The likes stay with the numbers they were given to.
+    if (done.meta.changes) replaced = (await env.DB.prepare(
+      `UPDATE profiles SET status = 'hidden', reason = ?1, decided = ?2 WHERE id != ?3 AND owner = ?4 AND status = 'published'
+         AND LOWER(TRIM(display)) = LOWER(TRIM(?5))
+         AND json_extract(vals, '$.layer_height') = (SELECT json_extract(vals, '$.layer_height') FROM profiles WHERE id = ?3)`)
+      .bind(REPLACED, Date.now(), id, row.owner, row.display).run()).meta.changes;
   } else if (what === 'reject' || what === 'takedown') {   // the files stay: Publish can still bring it back whole
     const reason = cleanText(b.reason, 160);
     if (!reason) return fail(400, 'Give a reason');
@@ -440,5 +449,5 @@ async function adminAct(request, env, id, what) {
     ]);
   }
   if (done && !done.meta.changes) return fail(409, 'It has just been changed');
-  return json({ ok: true });
+  return json({ ok: true, replaced });
 }

@@ -1,9 +1,9 @@
 /* ===== TinyMaker Community: resin profiles shared by other owners ===============
    The BROWSER talks to community.tinymakerwifi.com (Firmware_Hosting/community-worker);
    the printer never does. Installing goes through the same /api/resin-profile/save a
-   library profile uses. No account: a random key made here, kept in this browser
-   (localStorage is per printer address), identifies this printer's shares; the server
-   stores only its hash. This part gives the data and the share form; the lists are
+   library profile uses. No account: a random key made here identifies this printer's shares;
+   the server stores only its hash. The key, what was installed from whom and which answers
+   were seen live on the printer's card (commSync), with a copy in every browser. This part gives the data and the share form; the lists are
    drawn by the Resins page (parts/resins.js, resinsDraw). */
 const COMM_URL=(()=>{try{return localStorage.getItem('tmCommunityUrl')||'';}catch(e){return '';}})()   // dev: a local worker
   ||'https://community.tinymakerwifi.com';
@@ -16,6 +16,43 @@ const commKey=()=>{
   return k;
 };
 const commLs=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v));}catch(e){}return null;};
+/* ---- on the card: /tmlab/community.json, so that every phone and computer knows the same ----
+   {key, old:[keys], from:{name:{id,by,name,at,m}}, wait:[ids], seen:[ids]}. Copies are merged, never replaced: of two
+   entries of a resin the later one (m) stays, one without an id = uninstalled. The key on the card wins;
+   a browser puts its own there only once it has shared or liked something with it. A second key used
+   that way goes to old: its shares are asked for as well. */
+const COMM_CARD='community.json';
+const commIsKey=k=>typeof k==='string'&&/^[0-9a-f]{32}$/.test(k);
+const commNorm=c=>{
+  const ids=l=>(Array.isArray(l)?l:[]).filter(x=>typeof x==='string'&&/^\w{1,40}$/.test(x)),from={};
+  Object.entries(c&&c.from&&typeof c.from==='object'?c.from:{}).forEach(([n,f])=>{
+    if(f&&typeof f.id==='string'&&/^((lib:)?[\w-]{1,60})?$/.test(f.id))from[n]={id:f.id,by:String(f.by||''),name:String(f.name||''),at:+f.at||0,m:+f.m||+f.at||0};});
+  return {key:c&&commIsKey(c.key)?c.key:'',old:(c&&Array.isArray(c.old)?c.old:[]).filter(commIsKey),from,wait:ids(c&&c.wait),seen:ids(c&&c.seen)};
+};
+const commHere=()=>commNorm({key:commLs('tmCommunityUsed')||commLs('tmCommunityWait')?commKey():'',
+  old:commLs('tmCommunityOld'),from:commLs('tmResinFrom'),wait:commLs('tmCommunityWait'),seen:commLs('tmCommunitySeen')});
+const commMerge=(c,h)=>{
+  const from={...c.from},seen=[...new Set([...c.seen,...h.seen])].slice(-200);
+  Object.entries(h.from).forEach(([n,f])=>{if(!from[n]||f.m>from[n].m)from[n]=f;});
+  const key=c.key||h.key;
+  return {key,old:[...new Set([...c.old,...h.old,h.key])].filter(k=>k&&k!==key),from,wait:[...new Set([...c.wait,...h.wait])].filter(x=>!seen.includes(x)),seen};
+};
+let commTurn=Promise.resolve(),commStale=false;      // commStale: the lists were read before something here changed
+// Brings this browser and the card together. Not while printing: the next time will do.
+const commSync=()=>commTurn=commTurn.then(async()=>{
+  if(!statusData||statusData.busy)return;
+  const r=await fetch('/api/lab/file?name='+COMM_CARD,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!r.ok&&r.status!==404)return;
+  const t=r.ok?await r.text():'';let c=null;try{c=JSON.parse(t);}catch(e){}
+  c=commNorm(c);const h=commHere(),n=commMerge(c,h),is=x=>JSON.stringify([x.old,x.from]);
+  if(n.key&&n.key!==commKey()||is(n)!==is(h))commStale=true;
+  if(n.key)try{localStorage.setItem('tmCommunityKey',n.key);}catch(e){}
+  commLs('tmCommunityOld',n.old);commLs('tmResinFrom',n.from);commLs('tmCommunitySeen',n.seen);
+  if(n.wait.length||commLs('tmCommunityWait'))commLs('tmCommunityWait',n.wait);
+  if(JSON.stringify(n)!==JSON.stringify(c)&&statusData.webControl!==false){
+    const f=new FormData();f.append('file',new Blob([JSON.stringify(n)],{type:'application/json'}),COMM_CARD);
+    await api('/api/lab/file',{method:'POST',body:f},15000);}
+}).catch(()=>{});
 let commList=null,commState='',commMine=null,commNews=[];   // commState: '' | 'load' | 'fail'
 let commLibUp={};                      // likes of the TinyMakerWiFi profiles, by their name
 const commFetch=async(path,opt)=>{
@@ -26,14 +63,25 @@ const commFetch=async(path,opt)=>{
 };
 const commPost=(path,body)=>commFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({key:commKey(),...(body||{})})});
+// This printer's shares and likes, of every key it has used; k = the key a like was given with.
+const commAsk=async()=>{
+  const keys=[commKey(),...(commLs('tmCommunityOld')||[])],l=await Promise.all(keys.map(key=>commPost('/v1/mine',{key})));
+  return {shares:l.flatMap(x=>x.shares).sort((a,b)=>b.created-a.created),acts:l.flatMap((x,i)=>x.acts.map(a=>({...a,k:keys[i]})))};
+};
+let commMore=false;                    // asked anew while a load was under way: once more after it
 const commLoad=async force=>{
-  if(commState==='load'||(commList&&!force))return;
-  commState='load';resinsDraw();
+  if(commState==='load'){commMore=commMore||!!force;return;}
+  const have=commList&&!force;
+  if(!have){commState='load';resinsDraw();}
+  await commSync();
+  if(have){if(!commStale||commState==='load')return;commState='load';}
+  commStale=false;
   try{
-    const [l,m]=await Promise.all([commFetch('/v1/profiles'),commPost('/v1/mine')]);
+    const [l,m]=await Promise.all([commFetch('/v1/profiles'),commAsk()]);
     commList=l.profiles;commLibUp=l.library||{};commMine=m;commState='';
-  }catch(e){if(!commList)commList=[];commState='fail';}
+  }catch(e){if(!commList)commList=[];commState='fail';commStale=true;}
   resinsDraw();
+  if(commMore){commMore=false;await commLoad(true);}
 };
 // The newest share of one of this printer's profiles, for the badge next to it.
 const commShareOf=name=>commMine&&commMine.shares.find(s=>s.local_name===name);
@@ -45,28 +93,34 @@ const commShareLabel=sh=>({pending:'In review',published:'Shared',rejected:'Not 
 // This printer's own shares stay out of the list while the resin itself is on it.
 const commOthers=()=>{const mine=new Set(((commMine&&commMine.shares)||[]).filter(s=>resinById(s.local_name)).map(s=>s.id));
   return (commList||[]).filter(e=>!mine.has(e.id));};
-/* Which profile a resin on the printer was installed from: {name:{id,at}}, id = a share or
-   'lib:<library name>'. Kept in this browser. */
-const commFrom=()=>commLs('tmResinFrom')||{};
-const commSetFrom=(name,id)=>{const f=commFrom();if(id)f[name]={id,at:Date.now()};else delete f[name];commLs('tmResinFrom',f);};
-const commRenamed=(was,now)=>{const f=commFrom();if(f[was]){f[now]=f[was];delete f[was];commLs('tmResinFrom',f);}};
+/* Which profile a resin on the printer was installed from: {name:{id,by,name,at}}, id = a share or
+   'lib:<library name>'; by and name of a share, for when it is no longer published. */
+const commFrom=()=>Object.fromEntries(Object.entries(commLs('tmResinFrom')||{}).filter(([,f])=>f&&f.id));
+const commPut=o=>{commLs('tmResinFrom',{...(commLs('tmResinFrom')||{}),...o});return commSync();};
+const commSetFrom=(name,id,src)=>{const t=Date.now();return commPut({[name]:{...src,id,at:t,m:t}});};
+const commRenamed=(was,now)=>{const f=commFrom()[was],m=Date.now();if(f)commPut({[now]:{...f,m},[was]:{id:'',m}});};
 // One like per printer, taken back by pressing again.
 const commVote=async(id,v)=>{
-  await commPost(id.startsWith('lib:')?'/v1/library/'+id.slice(4)+'/vote':'/v1/profiles/'+id+'/vote',{v});await commLoad(true);};
+  const was=commMine&&commMine.acts.find(x=>x.pid===id&&x.kind==='v'&&x.v);
+  await commPost(id.startsWith('lib:')?'/v1/library/'+id.slice(4)+'/vote':'/v1/profiles/'+id+'/vote',{v,...(was?{key:was.k}:{})});commLs('tmCommunityUsed',1);await commLoad(true);};
 
 /* The answer to a share is shown once, above the page. The server is asked only while this
-   browser waits for one: tmCommunityWait holds the ids sent from here. */
+   printer waits for one: tmCommunityWait holds the ids sent, tmCommunitySeen those done with. */
+const commDrop=ids=>{if(!ids.length)return;
+  commLs('tmCommunityWait',(commLs('tmCommunityWait')||[]).filter(id=>!ids.includes(id)));
+  commLs('tmCommunitySeen',[...(commLs('tmCommunitySeen')||[]),...ids]);commSync();};
 const commAnswers=async()=>{
+  await commSync();
   const w=commLs('tmCommunityWait')||[];if(!w.length)return;
-  try{commMine=await commPost('/v1/mine');}catch(e){return;}
+  try{commMine=await commAsk();}catch(e){return;}
   commNews=commMine.shares.filter(s=>w.includes(s.id)&&(s.status==='published'||s.status==='rejected'));
   // Withdrawn, hidden or deleted there: nothing to wait for.
-  commLs('tmCommunityWait',w.filter(id=>commMine.shares.some(s=>s.id===id&&s.status!=='hidden')));
+  commDrop(w.filter(id=>!commMine.shares.some(s=>s.id===id&&s.status!=='hidden')));
   resinsDraw();
 };
 const commSeen=name=>{                 // one of them, or all
   const gone=commNews.filter(s=>!name||s.local_name===name).map(s=>s.id);
-  commLs('tmCommunityWait',(commLs('tmCommunityWait')||[]).filter(id=>!gone.includes(id)));
+  commDrop(gone);
   commNews=commNews.filter(s=>!gone.includes(s.id));
 };
 
@@ -119,6 +173,7 @@ const commShareForm=async p=>{
   const q=other.find(q=>!commDone(commShareOf(q.name),rzTested(q.name))),was2=q?null:other[0];   // was2: the other height, shared before
   card.innerHTML=head+`<p class='hint'>Loading…</p>`;show('commModal',true);
   let l=[],models={};
+  await commSync();
   try{await labEnsure();}catch(e){}
   for(const x of [p,q])if(x&&labUi)try{const t=await labUi.share(rzTested(x.name).id,x.name);if(t)l.push({p:x,t,on:true,pics:(t.photos||[]).slice(0,3)});}catch(e){}
   try{models=(await commFetch('/v1/meta')).tm;}catch(e){}
@@ -163,7 +218,7 @@ const commShareForm=async p=>{
         const r=await commFetch('/v1/profiles',{method:'POST',body:fd});
         x.sent=true;
         commLs('tmCommunityNick',nick);commLs('tmCommunityNotes',{...(commLs('tmCommunityNotes')||{}),[p.name]:notes});
-        commLs('tmCommunityWait',[...(commLs('tmCommunityWait')||[]),r.id]);
+        commLs('tmCommunityWait',[...(commLs('tmCommunityWait')||[]),r.id]);commSync();
       }
       card.innerHTML=`<h2>Thank you, we got it</h2><p>We will look at your ${rzEsc(p.display)}. The answer will show up here, in the dashboard.</p><small>Until then it says “In review” next to the resin.</small><div class='modalBtns'>${B('csNo','OK')}</div>`;
       $('csNo').onclick=commClose;
