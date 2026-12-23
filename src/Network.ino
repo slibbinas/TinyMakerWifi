@@ -5279,20 +5279,17 @@ void handleApiResinProfileList() {
   String names[RESIN_MAX_PROFILES];
   int n = listResinProfiles(names, RESIN_MAX_PROFILES);
   String out = "{\"ok\":true,\"selected\":\"" + jsonEscape(resinProfileName) + "\",\"profiles\":[";
-  /* Rezervas turi buti VIRS savo paties ribos, kaip /api/files kelyje (zemiau
-     reserve(15360) prie 14000 ribos). Buvo 4096 prie 9500 ribos, o vienas
-     profilis uzima ~430 B: nuo ~10 profiliu (leidziama 16) String pradetu augti
-     po 16 B ir vienam atsakymui tektu keli simtai realloc'u su pakeltu WiFi
-     steku - tyliai fragmentuota kruva vietoj vieno kartinio rezervo.
-     Rado abu auditai, 08-17. */
-  out.reserve(9728);
+  // Sent in chunks: 40 profiles of ~480 B would need a 19 KB block, and a failed
+  // String append is silent. The reserve is above the flush limit plus one profile.
+  out.reserve(2560);
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "application/json", "");
   bool first = true;   // NOT the loop index: a skipped unreadable file would
                        // otherwise leave a stray comma and break the whole list
   for (int i = 0; i < n; i++) {
     ResinProfileInfo info;
     if (!resinProfileInfo(names[i], info)) continue;
-    if (out.length() > 9500) break;   // before the comma: a break after one
-                                      // would leave invalid JSON
+    if (out.length() > 1400) { server.sendContent(out); out = ""; }
     if (!first) out += ",";
     first = false;
     const ResinProfileValues &v = info.v;
@@ -5329,7 +5326,8 @@ void handleApiResinProfileList() {
     out += "}";
   }
   out += "]}";
-  server.send(200, "application/json", out);
+  server.sendContent(out);
+  server.sendContent("");   // end of the chunked body
 }
 
 // POST /api/resin-profile/select  body: name=<slug>

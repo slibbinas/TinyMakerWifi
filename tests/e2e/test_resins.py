@@ -105,7 +105,7 @@ def names(p, root='#rzBody'):
 
 
 def row(p, name):
-    return p.page.locator('#rzBody .rzR', has=p.page.locator('.n').filter(has_text=re.compile('^' + re.escape(name)))).first
+    return p.page.locator('#rzBody .rzGr, #rzBody .rzR', has=p.page.locator('.n').filter(has_text=re.compile('^' + re.escape(name)))).first
 
 
 def acts(p, name):
@@ -164,7 +164,7 @@ def test_sarasas(namai):
     press(p, 'pg:1')
     n += names(p)
     assert len(n) == N_ALL and n[-2:] == ['Resione F69', 'Resione G217']
-    assert acts(p, 'Resione G217') == ['gflask'] and acts(p, 'Sunlu Toughness') == ['ginst']
+    assert acts(p, 'Resione G217') == ['gflask'] and acts(p, 'Sunlu Toughness') == ['inst', 'inst']
     press(p, 'f:none')
     assert names(p) == ['Resione F69', 'Resione G217']
     press(p, 'f:on')
@@ -190,21 +190,22 @@ def test_paieska(namai):
 @online
 @pytest.mark.stendas('writes to the printer')
 def test_idiegti_ir_isinstaliuoti(namai):
-    """„Install“ klausia sluoksnio aukščio ir įrašo profilį; jis yra pulto dervų lange; „Uninstall“ jį pašalina, derva lieka bibliotekoje."""
+    """Po dervos vardu abu aukščiai, kiekvienas su savo „Install“: įdiegus vieną, kito lieka, nieko neklausiama. Įdiegtas yra pulto dervų lange; „Uninstall“ jį pašalina, derva lieka bibliotekoje."""
     p = namai
     go(p)
     p.page.fill('#rzQ', 'sunlu')
     p.wait(300)
-    press(p, 'ginst:sunlu toughness')
-    p.page.locator('#confirmButtons button', has_text='0.05 mm').click()
+    press(p, 'inst:lib:sunlu-tough')
     p.until("!!resinById('sunlu-tough')")
     p.wait(600)
     assert profiles(p)['sunlu-tough']['testedBy'] == 'TinyMakerWiFi' and p.js('resinSel') == 'fast'
-    assert acts(p, 'Sunlu Toughness') == ['flask', 'edit', 'del']
+    assert acts(p, 'Sunlu Toughness') == ['flask', 'edit', 'del', 'inst'] and not p.visible('#confirmModal')
     p.click('#homeViewButton')
     p.click('#homeResinButton')
     assert 'Sunlu Toughness' in p.text('resinModalList') and 'Resione G217' not in p.text('resinModalList')
     p.shot('Pulto dervų langas', ('#resinModal .modalCard',))
+    fits(p, '#resinModal')
+    assert p.js("innerWidth<900||document.querySelector('#resinModal .modalCard').offsetWidth===760")
     p.click('#resinModalLib')                                # straight to the page, not another list in the window
     p.wait(600)
     assert p.visible('#resinsView') and not p.visible('#resinModal')
@@ -213,7 +214,11 @@ def test_idiegti_ir_isinstaliuoti(namai):
     answer(p, 'Uninstall')
     p.until("!resinById('sunlu-tough')")
     p.wait(500)
-    assert acts(p, 'Sunlu Toughness') == ['ginst']
+    assert acts(p, 'Sunlu Toughness') == ['inst', 'inst']
+    p.js("for(let i=0;resinRows.length<40;i++)resinRows.push({...resinRows[0],name:'x'+i,display:'X'+i});resinsDraw()")
+    press(p, 'inst:lib:sunlu-tough')                          # no room: said at once
+    p.until("document.body.innerText.includes('holds 40 resins at most')")
+    assert not p.visible('#confirmModal')
 
 
 @online
@@ -251,31 +256,28 @@ def test_kito_savininko_profilis(namai):
     assert p.page.locator('#rzBody [data-a^="use:"]').count() == 2          # both under the same resin
     assert p.page.locator('#rzBody .rzR').count() == 8                      # and no profile is there twice
     press(p, 'back')
-    press(p, 'pick:del:sunlu toughness')                     # the same layer height twice: told by the names
-    assert 'Sunlu Toughness by printnerd, 0.05 mm, 12.0 s' in p.text('confirmButtons')
-    answer(p, 'Cancel')
-    p.js("resinRows.filter(r=>/^sunlu/.test(r.name)).forEach(r=>{r.display='Sunlu Toughness';r.regularExposure=12});resinsDraw()")
-    press(p, 'pick:del:sunlu toughness')                     # nothing but the file tells them apart
-    l = p.page.locator('#confirmButtons button').all_inner_texts()
-    assert len(l) == 3 == len(set(l)) and '(sunlu-toughness)' in ' '.join(l)
-    answer(p, 'Cancel')
+    t = row(p, 'Sunlu Toughness').inner_text()               # the same layer height twice: told by the owner
+    assert '12.0 s · by printnerd · on the printer' in t and '14.0 s · by' in t
+    p.js("resinRows.filter(r=>/^sunlu/.test(r.name)).forEach(r=>{r.display='Sunlu Toughness'});localStorage.removeItem('tmResinFrom');resinsDraw()")
+    t = row(p, 'Sunlu Toughness').inner_text()               # nothing but the file tells them apart
+    assert '(sunlu-toughness)' in t and t.count('on the printer') == 2
 
 
 @online
 @pytest.mark.stendas('writes to the printer')
 def test_du_sluoksnio_auksciai(namai):
-    """Abu mūsų aukščiai printeryje: sąraše tie patys ženklai, ✎ ir ✕ klausia, kurį; dervos puslapyje po vieną eilutę, „Use“ parenka; testas be atsakymų kolbos nepildo."""
+    """Abu mūsų aukščiai printeryje: sąraše kiekvienas su savo ženklais, ✕ trina tik savo aukštį; dervos puslapyje po vieną eilutę, „Use“ parenka; testas be atsakymų kolbos nepildo."""
     p = namai
     go(p)
     p.js("(async()=>{await rzInstall('lib:sunlu-tough');void rzInstall('lib:sunlu-tough-010')})()")
     p.until("!!resinById('sunlu-tough-010')")
     p.wait(600)
     lab(p)
-    assert acts(p, 'Sunlu Toughness') == ['pick', 'pick', 'pick']
+    assert acts(p, 'Sunlu Toughness') == ['flask', 'edit', 'del'] * 2
     t = row(p, 'Sunlu Toughness').inner_text()
-    assert 'on the printer: 0.05 and 0.10 mm' in t and 'tested by TinyMakerWiFi' in t and '6 profiles by other owners' in t
+    assert t.count('on the printer') == 2 and '0.05 mm, finer' in t and '0.10 mm, faster' in t and 'tested by TinyMakerWiFi' in t and '6 profiles by other owners' in t
     p.js("RUNS.push({id:'t9',name:'Sunlu Toughness',from:'sunlu-tough',slug:'',done:0,total:7,on:true,ph:'ready',step:'Time',text:'',state:'started',last:1});resinsDraw()")
-    flask = lambda: row(p, 'Sunlu Toughness').locator('[data-a^="gflask:"] path').count()
+    flask = lambda: row(p, 'Sunlu Toughness').locator('[data-a="flask:sunlu-tough"] path').count()
     empty = flask()
     p.js("RUNS[RUNS.length-1].done=1;resinsDraw()")
     assert flask() == empty + 1
@@ -289,8 +291,7 @@ def test_du_sluoksnio_auksciai(namai):
     assert 'in the vat' in row(p, '0.10 mm, faster').inner_text() and p.page.locator('#rzBody [data-a^="use:"]').count() == 1
     fits(p)
     press(p, 'back')
-    press(p, 'pick:del:sunlu toughness')
-    answer(p, '0.05 mm, finer')
+    press(p, 'del:sunlu-tough')
     answer(p, 'Uninstall')
     p.until("!resinById('sunlu-tough')")
     assert profiles(p)['sunlu-tough-010']['regularExposure'] == 13.2
@@ -374,7 +375,7 @@ def test_spausdinant(namai):
     p.wait(1200)
     assert 'The printer is printing' in p.text('rzBody')
     press(p, 'pg:1')
-    row(p, 'Sunlu Toughness').locator('.n').click()
+    row(p, 'Sunlu Toughness').locator('button.n').click()
     p.wait(400)
     b = p.page.locator('#rzBody [data-a^="inst:"]')
     assert b.count() == 8 and b.evaluate_all('l=>l.every(x=>x.disabled)')
@@ -492,6 +493,7 @@ def test_testo_skaiciai_liko(namai):
     p.js("void startPrint('ScreamingEvil')")                  # no test known here, as on another device
     p.until("!document.getElementById('resinModal').classList.contains('hidden')")
     assert not p.js('statusData.busy') and not p.visible('#confirmModal')
+    p.until('labUi&&!labLoading')                            # the real wizard has loaded by itself: only then the stand-in
     lab(p)
     p.js("closeResinModal();void startPrint('ScreamingEvil')")
     p.wait(400)

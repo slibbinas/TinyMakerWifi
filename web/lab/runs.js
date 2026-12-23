@@ -54,7 +54,7 @@ async function useOwn(r){
  const l=(await B.api('/api/resin-profile')).profiles||[],free=l.map(p=>p.name);
  if(!r.from||!free.includes(r.from)){
   const id=freeId(nm(r),free);await B.api('/api/resin-profile/save',{method:'POST',body:form({...profileForm(id,nm(r),{t:r.known||r.start,base:r.base,bl:r.bl,lh:r.lh,own:as(r,props)}),mode:'new'})},15000);
-  if(!((await B.api('/api/resin-profile')).profiles||[]).some(p=>p.name===id)){await B.api('/api/resin-profile/delete',{method:'POST',body:form({name:id})}).catch(()=>{});throw new Error('The printer lists 16 resin profiles at most. Delete one you do not use.')}
+  if(!((await B.api('/api/resin-profile')).profiles||[]).some(p=>p.name===id)){await B.api('/api/resin-profile/delete',{method:'POST',body:form({name:id})}).catch(()=>{});throw new Error('The printer has no room for another resin profile. Delete one you do not use.')}
   r.from=id;mark(r)}
  await selectProfile(r.from)}
 async function activate(id){

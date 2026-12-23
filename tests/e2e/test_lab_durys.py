@@ -57,7 +57,7 @@ def window(request, browser, tmp_path):
 
 
 def row(p, name):
-    return p.locator('#rzBody .rzR', has=p.locator('.n').filter(has_text=name))
+    return p.locator('#rzBody .rzGr', has=p.locator('.n').filter(has_text=name))
 
 
 def test_pradetas_testas_matomas(window):

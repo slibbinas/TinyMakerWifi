@@ -16,7 +16,10 @@
 .rz .rzF button.on{border-color:var(--accent);color:var(--accent)}
 .rzR{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .rz .rzR .n{flex:1 1 auto;min-width:0;background:none;border:0;color:var(--text);text-align:left;font-size:15px;font-weight:600;padding:4px 0;overflow-wrap:anywhere}
-.rz .rzR .n.on{color:var(--accent)}.rz .rzR button.n:hover{text-decoration:underline}.rz .rzR small{display:block;font-weight:400;font-variant-numeric:tabular-nums}
+.rzGr{border-bottom:1px solid var(--line);padding:3px 0}.rzGr .rzR{border:0;padding:2px 0}
+.rz .rzS .n{font-size:14px;font-weight:400;padding:0 0 0 18px}.rz .rzR .n.on{color:var(--accent)}.rz .rzR button.n:hover{text-decoration:underline}.rz .rzR small{display:block;font-weight:400;font-variant-numeric:tabular-nums}
+.rz .rzS .n small{display:inline;margin-left:10px}@media(min-width:700px){.rz .rzGr>.rzR:not(.rzS) .n small{display:inline;margin-left:10px}}
+@media(max-width:480px){.rz .rzS .n{padding-left:12px}.rz .rzS .n small{display:block;margin:0}}
 .rzA{display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:0 0 auto}.rzR .rzA{gap:6px}
 .rz .rzR .rzA .b{padding:8px 12px}.rzGot{color:var(--muted);font-size:13px}
 .rz .pager{justify-content:center;margin:12px 0}.rzEnds{justify-content:space-between}.rzEnds .pager{margin:0}
@@ -38,6 +41,9 @@
 .rzFree img{max-height:36px;max-width:96px;filter:brightness(0) invert(1);opacity:.85}[data-theme=light] .rzFree img{filter:brightness(0);opacity:.75}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .rzFree img{filter:brightness(0);opacity:.75}}
 @media(max-width:480px){.rzR:has([data-a^="use:"]){flex-wrap:wrap}.rz .rzR:has([data-a^="use:"]) .n{flex-basis:100%}.rzR .rzA{gap:4px}.rz .rbIcon{width:36px}}
+#resinModal .modalCard{max-width:760px}
+@media(min-width:700px){#resinModal .rbRow{border-bottom:1px solid var(--line);padding:4px 0}#resinModalList{max-height:64vh!important}}
+@media(max-width:480px){#resinModal .rbRow{flex-wrap:wrap;justify-content:flex-end;border-bottom:1px solid var(--line);padding:4px 0 8px}#resinModal .rbRow .rbMain{flex:1 1 100%}}
 #rzModal .modalCard,#commModal .modalCard{max-width:480px;max-height:92vh;overflow-y:auto}.rz .modalBtns{margin-top:14px}
 /* The wizard is open: only the tabs are left of this card. */
 #resinsView:has(>#rzBody.hidden){padding-bottom:6px}#resinsView:has(>#rzBody.hidden) .cfgNav{margin-bottom:0;border:0}

@@ -3,7 +3,7 @@
    other owners (parts/community.js) or waiting for somebody to test it (queue.json).
    The numbers of a resin are edited in Settings, Print; the tests are done by the wizard
    (parts/lab.js). The internet part is fetched by the browser, not by the printer. */
-const RZ_MAX=16;                      // RESIN_MAX_PROFILES in the firmware
+const RZ_MAX=40;                      // RESIN_MAX_PROFILES in the firmware
 const RZ_LAB='tinymakerlab';          // the wizard's working profile, not a resin
 const RZ_US='TinyMakerWiFi',rzUs=o=>o.id.startsWith('lib:');   // ours by where it comes from, not by a name anyone can type
 const RZ_PAGE=10,RZ_TESTS=5;          // rows on a page; tests going on at once, postponed ones not counted
@@ -114,7 +114,7 @@ const rzWhy=()=>{const s=statusData||{};
   if(s.webControl===false)return 'Web control is off, so nothing can be changed from here.';
   if(s.busy)return 'The printer is '+(s.sdJob?'busy with the card':'printing')+'. You can look around, changes wait until it is done.';
   return'';};
-const RZ_LOCK=/^(use|inst|ginst|pick:edit|pick:del|edit|del|orig|sw|post|dt|new|labinst)(:|$)/;
+const RZ_LOCK=/^(use|inst|edit|del|orig|sw|post|dt|new|labinst)(:|$)/;
 
 /* ---- Resin library: the list ---- */
 const RZ_FILT={all:['All',()=>true],on:['On the printer',g=>g.on.length],us:[RZ_US,g=>g.profs.some(rzUs)],
@@ -132,8 +132,7 @@ const rzThanksHtml=()=>rzThanks.length&&resinLibState!=='fail'?`<div class='rzFr
 const rzThanksLoad=async()=>{try{
   const r=await fetch(RESIN_LIB_URL+'thanks.json',{signal:AbortSignal.timeout(7000)});if(!r.ok)return;
   rzThanks=(await r.json()).filter(x=>Array.isArray(x)&&x[0]&&(!x[1]||/^logos\/[\w-]+\.png$/.test(x[1]))&&/^https:\/\//.test(x[2]));resinsDraw();}catch(e){}};
-// Two layer heights of one resin on the printer: the same icons, each asks which one.
-const rzTwo=g=>(g.run||!labCard?rzGFlask(g):rzIcon('pick:flask:'+g.id,RZ_FLASK[g.on.some(p=>rzTested(p.name))?2:0],'Test it in Resin labs'))+(g.on.some(p=>rzTested(p.name))?rzIcon('pick:share:'+g.id,RZ_SHARE,'Share it'):'')+rzIcon('pick:edit:'+g.id,'✎','Open its settings')+rzIcon('pick:del:'+g.id,'✕','Uninstall','rbDel');
+const rzMore=(n,m)=>n+(m?' more':'')+(n>1?' profiles by other owners':' profile by another owner');
 const rzHow=lh=>rzMm(lh)+(lh<.075?', finer':', faster');
 const rzList=()=>{
   const q=rz.q.trim(),rank=g=>rzInVat(g)?0:g.on.length?1:g.profs.length?2:3;
@@ -143,10 +142,15 @@ const rzList=()=>{
   const load=resinLibState==='load'||commState==='load';
   return `<div class='rzF' role='group' aria-label='Show'>`+Object.entries(RZ_FILT).map(([k,[t]])=>`<button type='button' class='${rz.f===k?'on':''}' aria-pressed='${rz.f===k}' data-a='f:${k}'>${t}</button>`).join('')+`</div>`+rzNet()+
     (l.slice(rz.pg*RZ_PAGE,rz.pg*RZ_PAGE+RZ_PAGE).map(g=>{
-      const v=rzInVat(g),us=g.profs.filter(rzUs).length,ot=g.profs.length-us,on=g.on.length;
-      const sub=[on?'on the printer: '+[...new Set(g.on.map(p=>rzMm(p.layerHeight)))].sort().join(', ').replace(/ mm, /,' and ')+(v?', in the vat':''):'',
-        us?'tested by '+RZ_US:'',ot>1?ot+' profiles by other owners':ot?'1 profile by another owner':'',on||g.profs.length?'':'no profile yet'].filter(Boolean).join(' · ')+(on===1?rzShared(g.on[0].name):'');
-      return rzRow(rzEsc(g.name)+(v?' ✓':'')+' ›',sub,on===1?rzMine(g.on[0]):on?rzTwo(g):g.profs.length?(rzBegun(g.run)?rzGFlask(g):'')+rzB('ginst:'+g.id,'Install'):rzGFlask(g),'open:'+g.id,v);
+      // Under the name one line per profile: what is on the printer, and ours that can be installed.
+      const v=rzInVat(g),us=g.profs.filter(rzUs),ot=g.profs.filter(o=>!rzUs(o)),of=o=>g.on.find(p=>rzFrom(p)===o.id);
+      const mine=g.on.filter(p=>!g.profs.some(o=>of(o)===p)),show=[...us,...ot.filter(of),...(us.length||g.on.length?[]:ot.slice(0,1))],more=ot.filter(o=>!show.includes(o)).length;
+      const sub=[us.length?'tested by '+RZ_US:'',more?rzMore(more,show.length&&!us.length):'',g.on.length||g.profs.length?'':'no profile yet'].filter(Boolean).join(' · ');
+      const run=rzBegun(g.run)&&!g.on.some(p=>(rzOpenRun(p.name)||{}).id===g.run.id),twin=p=>g.on.some(x=>x!==p&&x.display===p.display&&rzMm(x.layerHeight)===rzMm(p.layerHeight));
+      const line=(p,o)=>{const t=p&&rzTested(p.name),w=p&&p.name===resinSel,by=o&&!rzUs(o)?'by '+o.by:'',ex=p?p.regularExposure:o.vals&&o.vals.regular_exposure;
+        const own=p&&!by?(twin(p)?p.display+' ('+p.name+')':p.display!==g.name?p.display:''):'';
+        return `<div class='rzR rzS'><span class='n${w?' on':''}'>${rzHow(p?p.layerHeight:o.lh)}${w?' ✓':''}<small>${[ex?rzF1(ex)+' s':'',rzEsc(by||own),p?(w?'in the vat':'on the printer'):'',t?'tested by you, '+t.done+' of '+t.total:p&&rzChanged(p)?'changed by you':''].filter(Boolean).join(' · ')}${p?rzShared(p.name):''}</small></span><span class='rzA'>${p?rzMine(p):rzB('inst:'+o.id,'Install')}</span></div>`;};
+      return `<div class='rzGr'>`+rzRow(rzEsc(g.name)+' ›',sub,run||!g.on.length&&!g.profs.length?rzGFlask(g):'','open:'+g.id,v)+mine.map(p=>line(p)).join('')+show.map(o=>line(of(o),o)).join('')+`</div>`;
     }).join('')||`<p class='hint'>${load?'Loading…':'Nothing found.'}</p>`)+
     rzPager('pg',rz.pg,n)+rzRow('Your resin is not in the list?','',rzB('new','Test a new resin',1))+rzThanksHtml();
 };
@@ -387,19 +391,7 @@ const RZ={
   back:()=>{if(rz.prof)rz.prof='';else rz.page='';},
   retry:()=>{loadResinLib(true).then(rzLibLoad);commLoad(true);loadResinQueue();},
   use:n=>applyResinProfile(n),
-  pick:async x=>{const i=x.indexOf(':'),a=x.slice(0,i),g=rzGet(x.slice(i+1)),l=(g?g.on:[]).filter(p=>a!=='share'||rzTested(p.name));
-    if(!l.length)return;
-    // Next to each other at one layer height: told by name and time, and by the file when even those are the same.
-    const uniq=f=>new Set(l.map(f)).size===l.length,full=p=>p.display+', '+rzMm(p.layerHeight)+', '+rzF1(p.regularExposure)+' s',
-      name=uniq(p=>p.layerHeight)?p=>rzHow(p.layerHeight):uniq(full)?full:p=>full(p)+' ('+p.name+')';
-    const k=l.length<2?l[0].name:await uiChoice(g.name+'\n\n'+(a==='del'?'Which one to uninstall?':'Which one?'),[{label:'Cancel',value:'',secondary:true},...l.map(p=>({label:name(p),value:p.name}))]);
-    if(k&&rzP(k))return RZ[a](k);},
   inst:(id,b)=>rzInstall(id,b),
-  ginst:async(id,b)=>{const g=rzGet(id),us=g.profs.filter(rzUs);let o=g.profs[0];
-    if(us.length>1){const k=await uiChoice(g.name+'\n\nWhich layer height do you print with?',
-      [{label:'Cancel',value:'',secondary:true},...us.map(x=>({label:rzMm(x.lh)+(x.lh<.075?', finer':', faster'),value:x.id}))]);
-      if(!k)return;o=us.find(x=>x.id===k);}
-    return rzInstall(o.id,b);},
   edit:async n=>{closeResinModal();if(n!==resinSel)await applyResinProfile(n);if(n!==resinSel)return;
     openView('config');setCfgPane('print');$('cfgResinButton').scrollIntoView({block:'center'});},
   orig:async n=>{const p=rzP(n),o=rzOrig(p);

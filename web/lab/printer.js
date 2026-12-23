@@ -22,7 +22,7 @@ async function setProfile(o){
   SET.prev=sel;mark(SET);await flush()}
  await B.api('/api/resin-profile/save',{method:'POST',body:form(profileForm(TEST,'Resin lab test',o))},15000);
  const now=await B.api('/api/resin-profile'),p=(now.profiles||[]).find(x=>x.name===TEST);
- if(!p){await B.api('/api/resin-profile/delete',{method:'POST',body:form({name:TEST})}).catch(()=>{});throw new Error('The printer lists 16 resin profiles at most and the test profile did not fit. Delete one you do not use.')}
+ if(!p){await B.api('/api/resin-profile/delete',{method:'POST',body:form({name:TEST})}).catch(()=>{});throw new Error('The printer has no room for another resin profile, so the test profile did not fit. Delete one you do not use.')}
  if(!matches(p,o))throw new Error('The printer stored other numbers than the ones sent. Nothing was started.');
  if(now.selected!==TEST)await B.api('/api/resin-profile/select',{method:'POST',body:form({name:TEST})},15000);
  await refresh();return true}

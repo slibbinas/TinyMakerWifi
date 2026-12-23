@@ -90,7 +90,7 @@ extern double resinEstimateMl;
 #define PX_AREA_MM2 0.01626
 // Resin profiles (ResinProfile.ino) - declared here because Interface.ino and
 // Network.ino come before it in the .ino concatenation order.
-#define RESIN_MAX_PROFILES 16
+#define RESIN_MAX_PROFILES 40   // the dashboard's RZ_MAX (web/parts/resins.js) says the same
 // A profile is the whole print recipe: everything that decides how the print
 // comes out. What stays outside describes the MACHINE and changes nothing about
 // the result - VAT size and empty weight, the low-resin warning levels, "ask
