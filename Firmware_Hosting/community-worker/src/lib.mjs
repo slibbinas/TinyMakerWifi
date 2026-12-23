@@ -134,7 +134,7 @@ export const LIMITS = {
   photoBytes: 1024 * 1024,
   photos: 3,
   stlBytes: 20 * 1024 * 1024,
-  perKeyDay: 5,      // shares from one printer a day
+  perKeyDay: 10,     // shares from one printer a day
   allDay: 60,        // shares from everyone a day: past this, nobody can flood the inbox
   labBytes: 8192,    // Resin lab summary, JSON
   storeBytes: 8e9,   // all photos and models together: R2 is free up to 10 GB, so it never bills

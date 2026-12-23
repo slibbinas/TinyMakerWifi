@@ -222,8 +222,8 @@ async function share(request, env, ctx) {
 
   const owner = await sha256hex(key);
   const day = new Date().toISOString().slice(0, 10);
-  if (!await bump(env, `k:${day}:${owner}`, LIMITS.perKeyDay)) return fail(429, 'Five shares a day from one printer - try again tomorrow');
-  if (!await bump(env, `all:${day}`, LIMITS.allDay)) return fail(429, 'Too many shares today - try again tomorrow');
+  if (!await bump(env, `k:${day}:${owner}`, LIMITS.perKeyDay)) return fail(429, `A printer can share ${LIMITS.perKeyDay} profiles a day, and today's are used up. Share this one tomorrow.`);
+  if (!await bump(env, `all:${day}`, LIMITS.allDay)) return fail(429, 'Too many profiles were shared today. Share this one tomorrow.');
 
   const bytes = photos.reduce((a, x) => a + x.b.byteLength, 0) + (stl ? stl.byteLength : 0);
   if (!await reserve(env, bytes)) return fail(507, 'Community storage is full - shares with files are paused for now');

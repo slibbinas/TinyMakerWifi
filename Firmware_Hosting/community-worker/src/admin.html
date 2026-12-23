@@ -28,6 +28,10 @@ input,select{font:inherit;background:var(--tile);color:var(--text);border:1px so
 .wrap{position:relative}.tmcrumb{margin:0 0 14px;font-size:12px;opacity:.8}.tmcrumb a{text-decoration:none}.tmcrumb a:hover{text-decoration:underline}
 .themeSw{position:absolute;top:10px;right:10px;display:inline-flex;gap:1px}.themeSw button{background:none;padding:5px;min-height:0;color:var(--muted);line-height:0;border-radius:7px}.themeSw svg{width:18px;height:18px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.themeSw button:hover{color:var(--text)}.themeSw button[aria-pressed=true]{color:var(--accent)}
 .foot{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between}.foot button{background:none;color:var(--link);padding:0;min-height:0}
+dialog{width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text)}dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin:0 0 8px;font-size:18px;overflow-wrap:anywhere}dialog p{margin:0;color:var(--muted)}dialog textarea{width:100%;box-sizing:border-box;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;resize:vertical}dialog div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+#done{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:12px 18px;border:2px solid var(--ok);border-radius:12px;background:var(--card);box-shadow:0 6px 24px rgba(0,0,0,.4);z-index:8}#done:empty{display:none}
+.seg{display:inline-flex;max-width:100%;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card)}.seg button{background:none;color:var(--muted);border-radius:999px;padding:8px 14px;min-height:36px;white-space:nowrap}.seg button[aria-pressed=true]{background:var(--accent);color:#fff}.seg b{font-weight:600;margin-left:6px;opacity:.85}@media(max-width:480px){.seg button{padding:8px 10px;font-size:14px}}
 </style><script>/* before the first paint; ?theme= comes from the page that led here */
 (()=>{let t=new URLSearchParams(location.search).get('theme');try{if(t==='light'||t==='dark')localStorage.setItem('tmTheme',t);else t=localStorage.getItem('tmTheme')}catch(e){}if(t==='light'||t==='dark')document.documentElement.dataset.theme=t})();
 </script></head><body><div class="wrap">
@@ -37,13 +41,14 @@ input,select{font:inherit;background:var(--tile);color:var(--text);border:1px so
 <div class="muted sm">Look at the photos and the numbers. Publish only says that this is not junk: how good a profile is, other owners show with 👍.</div>
 <div id="login" class="bar" hidden><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button id="go">Open</button></div>
 <div id="main" hidden>
-  <div class="bar"><button id="tPending" class="sec">Waiting</button><button id="tAll" class="sec">All</button>
-    <span id="count" class="muted sm"></span></div>
+  <div class="bar"><div class="seg" role="group" aria-label="Which profiles"><button data-v="pending">Waiting<b></b></button><button data-v="published">Shared<b></b></button><button data-v="off">Not published<b></b></button></div></div>
   <div id="list"></div>
   <div class="foot sm"><span id="copied" class="muted"></span><button id="out" title="This browser forgets the admin key">Sign out</button></div>
 </div>
 <div id="msg" class="err"></div>
 </div><div id="zoom"><img alt=""></div>
+<div id="done" role="status"></div>
+<dialog id="ask" aria-labelledby="askT"><h2 id="askT"></h2><p></p><textarea rows="3" maxlength="200" aria-labelledby="askT"></textarea><div><button class="sec">Cancel</button><button class="bad"></button></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
 {const sw=document.querySelector('.themeSw'),R=document.documentElement,mark=()=>sw.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===(R.dataset.theme||'system')));
@@ -52,7 +57,7 @@ sw.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
 // Opened from a printer's dashboard: the way back leads there.
 try{const o=new URL(document.referrer);if(/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$/.test(o.hostname)){const a=document.querySelector('.tmcrumb a');a.textContent='Printer';a.href=o.origin+'/'}}catch(e){}}
 const TM=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' width='18' height='18' style='vertical-align:-4px;'><rect x='8' y='40' width='48' height='9' rx='3' fill='#e8720c'/><rect x='14' y='27' width='36' height='9' rx='3' fill='#e8720c' opacity='.75'/><rect x='20' y='14' width='24' height='9' rx='3' fill='#e8720c' opacity='.5'/><path d='M22 6 A14 14 0 0 1 42 6' fill='none' stroke='#4da3ff' stroke-width='5' stroke-linecap='round'/></svg>`;
-let key=localStorage.getItem('tmcAdmin')||'',view='pending',reasons=[],blobs=[],lib=[],pub=[];
+let key=localStorage.getItem('tmcAdmin')||'',view='pending',found=false,reasons=[],blobs=[],lib=[],pub=[];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const api=async(path,opt)=>{opt=opt||{};const r=await fetch(path,{...opt,headers:{Authorization:'Bearer '+key,...(opt.body?{'Content-Type':'application/json'}:{})}});
   if(r.status===404&&path.startsWith('/v1/admin/list')){throw new Error('key')}
@@ -61,17 +66,20 @@ const when=t=>t?new Date(t).toISOString().slice(0,16).replace('T',' '):'';
 const blobUrl=async path=>{const r=await api(path);const u=URL.createObjectURL(await r.blob());blobs.push(u);return u};
 async function load(){
   $('msg').textContent='';blobs.forEach(u=>URL.revokeObjectURL(u));blobs=[];
-  $('tPending').className=view==='pending'?'':'sec';$('tAll').className=view==='all'?'':'sec';
-  let d;try{d=await(await api('/v1/admin/list?status='+view)).json()}
+  let d;try{d=await(await api('/v1/admin/list?status=all')).json()}
   catch(e){if(e.message==='key'){localStorage.removeItem('tmcAdmin');key='';showLogin('Wrong key.');}else $('msg').textContent=e.message;return}
   $('login').hidden=true;$('main').hidden=false;reasons=d.reasons||[];
   await known();
   const old=!d.copied||Date.now()-d.copied>9*864e5;
   $('copied').textContent='Last copy: '+(d.copied?when(d.copied).slice(0,10):'none yet')+(d.copied&&old?', more than a week ago':'');$('copied').className=old?'err':'muted';
-  $('count').textContent=d.profiles.length+(view==='pending'?' waiting':' shown');
-  const L=$('list');L.innerHTML=d.profiles.length?'':'<div class="muted">Nothing waiting.</div>';
-  for(const p of d.profiles)L.appendChild(card(p));
-  const h=location.hash.slice(1);if(h){const c=document.getElementById('c-'+h);if(c){c.classList.add('hl');c.scrollIntoView({block:'start'})}}
+  const part=p=>p.status==='pending'||p.status==='published'?p.status:'off',h=location.hash.slice(1);
+  // The link in the letter leads to one profile, wherever it is by now.
+  if(h&&!found){const p=d.profiles.find(p=>p.id===h);found=true;if(p)view=part(p)}
+  document.querySelectorAll('.seg button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===view);b.lastChild.textContent=d.profiles.filter(p=>part(p)===b.dataset.v).length});
+  const l=d.profiles.filter(p=>part(p)===view);
+  const L=$('list');L.innerHTML=l.length?'':'<div class="muted">Nothing here.</div>';
+  for(const p of l)L.appendChild(card(p));
+  if(h){const c=document.getElementById('c-'+h);if(c){c.classList.add('hl');c.scrollIntoView({block:'start'})}}
 }
 /* What is already known about a resin: our profile (gh-pages) and the most liked one of the
    others, of the same name and layer height - with another height the exposure differs. */
@@ -104,12 +112,22 @@ function labBlock(l){
    +'<div>'+l.tests.map(t=>esc(t.name)+': '+(t.done?esc(t.result||'done'):'<span class="err">not done</span>')).join('<br>')+'</div>'
    +(l.notes?'<div>Notes:</div><ul>'+l.notes.map(n=>'<li>'+esc(n.key)+': '+esc(n.text)+'</li>').join('')+'</ul>':'')+'</div>';
 }
+let saidT=0;function said(t){$('done').textContent=t;clearTimeout(saidT);saidT=setTimeout(()=>{$('done').textContent=''},8000)}
+/* Asks before something that cannot be taken back, or for a reason in own words.
+   Gives true or the text; false when it was left. */
+function ask(title,text,ok,words){
+  const d=$('ask'),t=d.querySelector('textarea'),[no,go]=d.querySelectorAll('button');
+  $('askT').textContent=title;d.querySelector('p').textContent=text;go.textContent=ok;t.hidden=!words;t.value='';
+  t.oninput=()=>{go.disabled=words&&!t.value.trim()};t.oninput();
+  return new Promise(res=>{let r=false;d.onclose=()=>res(r);no.onclick=()=>d.close();go.onclick=()=>{r=words?t.value.trim():true;d.close()};
+    d.onclick=e=>{if(e.target===d)d.close()};d.showModal();(words?t:no).focus()});
+}
 function card(p){
   const c=document.createElement('div');c.className='card';c.id='c-'+p.id;
   const m=p.model;
   const model=!m?'none':m.kind==='tm'?esc(m.title)+' <span class="muted">(official '+esc(m.ref)+')</span>'
     :esc(m.title)+' - '+esc(m.checks)+' <span class="muted">('+esc(m.license)+(m.kind==='community'?', from '+esc(m.ref):'')+')</span>';
-  c.innerHTML=`<div class="head"><span class="name">${esc(p.display)}</span><span><span class="badge ${esc(p.status)}">${esc(p.status)}</span></span></div>
+  c.innerHTML=`<div class="head"><span class="name">${esc(p.display)}, ${Number(p.vals.layer_height).toFixed(2)} mm</span><span><span class="badge ${esc(p.status)}">${esc(p.status)}</span></span></div>
    <div class="muted sm">${esc(p.nick||'no nickname')} · sent ${when(p.created)} · ${esc(p.id)}${p.status==='published'?' · '+p.installs+' installs · 👍 '+p.up:''}</div>
    ${p.reason?'<div class="sm err">Reason: '+esc(p.reason)+'</div>':''}
    <div class="photos"></div>
@@ -125,27 +143,27 @@ function card(p){
     a.addEventListener('click',async e=>{e.preventDefault();const u=await blobUrl('/v1/model/'+(m.kind==='own'?p.id:m.ref));
       const t=document.createElement('a');t.href=u;t.download=p.id+'.stl';t.click()});c.querySelector('.dl').appendChild(a)}
   const A=c.querySelector('.acts');
+  let done='';const what=p.display+', '+Number(p.vals.layer_height).toFixed(2)+' mm';
   const btn=(t,cls,fn)=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;
-    b.addEventListener('click',async()=>{b.disabled=true;try{await fn();await load()}catch(e){$('msg').textContent=e.message;b.disabled=false}});A.appendChild(b);return b};
-  const post=(what,body)=>api('/v1/admin/'+p.id+'/'+what,{method:'POST',body:JSON.stringify(body||{})});
+    b.addEventListener('click',async()=>{b.disabled=true;try{if(await fn()===false)b.disabled=false;else{await load();said(done+': '+what)}}catch(e){$('msg').textContent=e.message;b.disabled=false}});A.appendChild(b);return b};
+  const post=(act,body)=>{done={publish:'Published',reject:'Rejected',takedown:'Taken down',hide:'Hidden',delete:'Deleted'}[act];return api('/v1/admin/'+p.id+'/'+act,{method:'POST',body:JSON.stringify(body||{})})};
   if(p.status!=='published')btn('Publish','',()=>post('publish'));
   if(p.status==='pending'||p.status==='published'){
     const down=p.status==='published',sel=document.createElement('select');sel.innerHTML=(down?['Others report that it does not print well']:[]).concat(reasons).map(r=>'<option>'+esc(r)+'</option>').join('')+'<option value="">Other...</option>';A.appendChild(sel);
-    btn(down?'Take down':'Reject','bad',()=>{let r=sel.value;if(!r)r=prompt('Reason the sender will read:')||'';if(!r)throw new Error('No reason given');return post(down?'takedown':'reject',{reason:r})});
+    btn(down?'Take down':'Reject','bad',async()=>{const r=sel.value||await ask((down?'Take down ':'Reject ')+what+'?','The sender reads this reason in the dashboard. Write it in English.',down?'Take down':'Reject',true);return r&&post(down?'takedown':'reject',{reason:r})});
   }
   if(p.status==='published'){
     btn('Hide','sec',()=>post('hide'));
   }
   if(p.status==='published')c.querySelector('.why').textContent='Take down: out of the list, the sender reads the reason in the dashboard and can share again. Hide: out of the list without a reason. After both Publish brings it back. Delete: nothing is left.';
   if(p.status==='pending')c.querySelector('.why').textContent='Publish: everybody can install it. Reject: the sender reads the reason in the dashboard, the photos are deleted. Delete: nothing is left and the sender is not told.';
-  btn('Delete','sec',()=>{if(!confirm('Delete "'+p.display+'" with its photos?'))throw new Error('Cancelled');return post('delete')});
+  btn('Delete','sec',async()=>await ask('Delete '+what+'?','The profile'+(p.photos?p.photos>1?' and its '+p.photos+' photos are':' and its photo are':' is')+' deleted for good. The sender is not told why'+(p.status==='published'?': to give a reason, use Take down.':p.status==='pending'?': to give a reason, use Reject.':'.'),'Delete')&&post('delete'));
   return c;
 }
 function showLogin(t){$('main').hidden=true;$('login').hidden=false;$('msg').textContent=t||'';$('key').focus()}
 $('go').addEventListener('click',()=>{key=$('key').value.trim();if(!key)return;localStorage.setItem('tmcAdmin',key);load()});
 $('key').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
-$('tPending').addEventListener('click',()=>{view='pending';load()});
-$('tAll').addEventListener('click',()=>{view='all';load()});
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;load()}});
 $('out').addEventListener('click',()=>{localStorage.removeItem('tmcAdmin');key='';showLogin()});
 $('zoom').addEventListener('click',()=>{$('zoom').style.display='none'});
 if(key)load();else showLogin();

@@ -172,14 +172,40 @@ def test_dalijimasis_abiem_auksciais(namai):
     assert p.text('csGo') == 'Share 0.05 mm'
     p.click('#csOn1')
     p.js("(()=>{const f=window.fetch;let n=0;window.fetch=(u,o)=>String(u).endsWith('/v1/profiles')&&o&&o.method==='POST'&&++n===2"
-         "?Promise.resolve(new Response('{\"ok\":false,\"error\":\"Too many\"}',{status:429})):f(u,o)})()")
+         "?Promise.resolve(new Response('{\"ok\":false,\"error\":\"Too many\"}',{status:503})):f(u,o)})()")
     p.click('#csGo')
     p.until("csErr.textContent.includes('Too many')")
-    assert '0.05 mm was sent. 0.10 mm: Too many' in p.text('csErr') and p.text('csGo') == 'Share 0.10 mm'
+    assert p.text('csErr') == '0.10 mm was not sent: Too many' and p.text('csGo') == 'Try 0.10 mm again'
+    assert p.text('csH0').endswith('sent') and p.page.locator('#csH0 input').count() == 0
     p.click('#csGo')
     p.page.get_by_text('Thank you, we got it').wait_for()
     sent = [b.decode('latin-1') for path, b in SENT if path == '/v1/profiles']
     assert len(sent) == 2 and '"regular_exposure":7.7' in sent[0] and '"regular_exposure":11.5' in sent[1]
+
+
+@pytest.mark.tinklas(COMM, comm_route)
+@pytest.mark.stendas('fixed data')
+def test_dalijimosi_riba(namai):
+    """Pasiekus dienos ribą langas pasako, kas išsiųsta, o kas ne, ir siųsti nebesiūlo; jau siųstas aukštis rodomas be varnelės."""
+    p = namai
+    p.page.evaluate(TESTED)
+    p.js("(()=>{const a=resinById('anycubic-ww-clear'),r=labUi.runs()[0];resinRows.push({...a,name:'anycubic-ww-clear-005',layerHeight:.05,regularExposure:7.7});"
+         "labUi.runs=()=>[{...r,from:'anycubic-ww-clear-005',also:a.name}];commShareForm(a)})()")
+    p.page.wait_for_selector('#csGo')
+    p.js("(()=>{const f=window.fetch;let n=0;window.fetch=(u,o)=>String(u).endsWith('/v1/profiles')&&o&&o.method==='POST'&&++n>1"
+         "?Promise.resolve(new Response('{\"ok\":false,\"error\":\"Share this one tomorrow.\"}',{status:429})):f(u,o)})()")
+    p.click('#csGo')
+    p.page.get_by_text('0.05 mm is sent, 0.10 mm is not').wait_for()
+    assert '0.10 mm: Share this one tomorrow.' in modal(p) and p.page.locator('#csGo').count() == 0
+    p.click('#csNo')
+    for status, said in (('pending', 'in review already'), ('published', 'shared already')):
+        MINE[:] = [dict(id='p1', local_name='anycubic-ww-clear-005', display='x', status=status, reason='', created=9e15)]
+        p.js('commLoad(true)')
+        p.wait(500)
+        p.js("commShareForm(resinById('anycubic-ww-clear'))")
+        p.page.wait_for_selector('#csGo')
+        assert said in modal(p) and p.text('csGo') == 'Share 0.10 mm' and p.page.locator('#commModal .csH').count() == 2
+        p.js('commClose()')
 
 
 @pytest.mark.tinklas(COMM, comm_route)
