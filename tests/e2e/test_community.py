@@ -115,6 +115,7 @@ def test_dalijimasis(namai):
     p.page.set_input_files('#csFile', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}])
     p.page.fill('#csNick', 'Jonas')
     shares('pending')
+    MINE[0]['id'] = 'p9999999999'                          # the server knows the share it has just taken
     p.click('#csGo')
     p.page.get_by_text('Thank you, we got it').wait_for()
     body = next(b for path, b in SENT if path == '/v1/profiles').decode('latin-1')
@@ -188,7 +189,7 @@ def test_daug_atsakymu(namai):
 @pytest.mark.tinklas(COMM, comm_route)
 @pytest.mark.stendas('writes to the printer')
 def test_patinka(namai):
-    """„👍“ yra tik prie įdiegtos dervos, tas pats sąraše, dervos ir profilio puslapiuose; antru paspaudimu atšaukiamas; „👎“ nėra."""
+    """„👍“ yra tik prie įdiegtos dervos, tas pats sąraše, dervos ir profilio puslapiuose bei pulto dervų lange; antru paspaudimu atšaukiamas; „👎“ nėra."""
     p = namai
     p.click('#resinsViewButton')
     p.until("commState===''&&commList&&commList.length===3")
@@ -208,6 +209,13 @@ def test_patinka(namai):
     for at in ((), ('elegoo standard 2.0',), ('elegoo standard 2.0', 'p0000000007')):
         see(*at)
         assert like.count() == 1 and like.get_attribute('aria-pressed') == 'true'
-    like.click()
+    p.click('#homeViewButton')
+    p.click('#homeResinButton')                              # and in the window on the Dashboard, which stays open
+    p.wait(400)
+    mine, was = p.page.locator('#resinModalList [data-a="like:p0000000007"]'), p.js('resinSel')
+    assert mine.get_attribute('aria-pressed') == 'true' and p.page.locator('#resinModalList .rzUp').count() < p.js('resinRows.length')
+    fits = p.js("[...document.querySelectorAll('#resinModalList .rbRow')].every(r=>r.scrollWidth<=r.clientWidth)")
+    mine.click()
     p.until("commVoteOf('p0000000007')===0")
+    assert fits and p.visible('#resinModal') and p.js('resinSel') == was
     assert [b['v'] for path, b in SENT if path.endswith('/vote')] == [1, 0]

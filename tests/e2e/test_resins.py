@@ -271,7 +271,7 @@ def test_kito_savininko_profilis(namai):
     assert p.page.locator('#rzBody .rzR').count() == 8                      # and no profile is there twice
     press(p, 'back')
     t = row(p, 'Sunlu Toughness').inner_text()               # the same layer height twice: told by the owner
-    assert re.search(r'12\.0s\s+by printnerd, 2026-12-\d\d', t) and re.search(r'14\.0s\s+by', t)
+    assert re.search(r'12\.0s\s*by printnerd, 2026-12-\d\d', t) and re.search(r'14\.0s\s*by', t)
     p.js("resinRows.filter(r=>/^sunlu/.test(r.name)).forEach(r=>{r.display='Sunlu Toughness'});localStorage.removeItem('tmResinFrom');resinsDraw()")
     t = row(p, 'Sunlu Toughness').inner_text()               # nothing but the file tells them apart
     assert '(sunlu-toughness)' in t
@@ -280,7 +280,7 @@ def test_kito_savininko_profilis(namai):
 @online
 @pytest.mark.stendas('writes to the printer')
 def test_du_sluoksnio_auksciai(namai):
-    """Abu mūsų aukščiai printeryje: sąraše kiekvienas su savo ženklais, ✕ trina tik savo aukštį; dervos puslapyje po vieną eilutę, „Use“ parenka; testas be atsakymų kolbos nepildo."""
+    """Abu mūsų aukščiai printeryje: sąraše kiekvienas su savo ženklais, ✕ trina tik savo aukštį; dervos puslapyje po vieną eilutę, „Use“ parenka; pradėtas testas iš karto pripildo pusę kolbos ir parašo „in testing“."""
     p = namai
     go(p)
     p.js("(async()=>{await rzInstall('lib:sunlu-tough');void rzInstall('lib:sunlu-tough-010')})()")
@@ -292,11 +292,15 @@ def test_du_sluoksnio_auksciai(namai):
     assert acts(p, 'Sunlu Toughness') == ['like', 'use', 'flask', 'edit', 'del'] * 2
     t = row(p, 'Sunlu Toughness').inner_text()
     assert '0.05 mm · ' in t and '0.10 mm · ' in t and t.count('tested by TinyMakerWiFi, 2026-11-03') == 2 and '+ 6 profiles by other owners' in t
-    p.js("RUNS.push({id:'t9',name:'Sunlu Toughness',from:'sunlu-tough',slug:'',done:0,total:7,on:true,ph:'ready',step:'Time',text:'',state:'started',last:1});resinsDraw()")
     flask = lambda: row(p, 'Sunlu Toughness').locator('[data-a="flask:sunlu-tough"] path').count()
     empty = flask()
-    p.js("RUNS[RUNS.length-1].done=1;resinsDraw()")
-    assert flask() == empty + 1
+    p.js("RUNS.push({id:'t9',name:'Sunlu Toughness',from:'sunlu-tough',slug:'',done:0,total:7,on:true,ph:'ready',step:'Time',text:'',state:'started',last:1});resinsDraw()")
+    assert flask() == empty + 1 and row(p, 'Sunlu Toughness').inner_text().count('in testing, 0 of 7') == 1
+    p.js("RUNS[RUNS.length-1].state='postponed';openResinModal()")
+    p.wait(300)
+    assert p.text('resinModalList').count('test postponed, 0 of 7') == 1         # the window on the Dashboard says the same
+    p.click('#resinModalClose')
+    p.js("RUNS[RUNS.length-1].state='started';resinsDraw()")
     p.shot('Abu aukščiai', ('#resinsView',))
     press(p, 'open:sunlu toughness')
     assert p.page.locator('#rzBody .rzR').count() == 8 and p.page.locator('#rzBody .rzR', has=p.page.locator('.rzVat')).count() == 2

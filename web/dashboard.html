@@ -2171,9 +2171,7 @@ let resinModalOpen=false;
 const closeResinModal=()=>{resinModalOpen=false;show('resinModal',false);};
 const openResinModal=()=>{
   resinModalOpen=true;$('resinQ').value='';$('resinModalList').style.minHeight='';
-  renderResinModal();show('resinModal',true);readLabCard();rzLibLoad();
-  // Whose profile it is: only the list of the other owners knows.
-  if(Object.values(commFrom()).some(f=>!f.id.startsWith('lib:')))commLoad();
+  renderResinModal();show('resinModal',true);readLabCard();rzLibLoad();commLoad();   // the likes and the other owners
 };
 // Any word that can be read in a row, or a part of it.
 const resinModalFind=()=>{
@@ -2214,11 +2212,11 @@ const renderResinModal=()=>{
     main.addEventListener('click',e=>{if(e.target.closest('a'))return;closeResinModal();applyResinProfile(p.name);});
     const sub=document.createElement('span');
     sub.className='rbSub';
-    const who=rzWho(p,rzSrc(p));
+    const src=rzSrc(p),who=[rzWho(p,src),rzTesting(rzOpenRun(p.name))].filter(Boolean).join(' · ');
     sub.innerHTML=rzEsc(resinSub(p))+(who?` · <span class='rzNb'>${rzEsc(who)}</span>`:'');
     main.appendChild(name);main.insertAdjacentHTML('beforeend',buyLink(p.buyUrl));main.appendChild(sub);
     row.appendChild(main);
-    row.insertAdjacentHTML('beforeend',rzVatIcon(p.name)+(p.builtin?'':rzFlask(p.name)+rzShareIcon(p.name)));
+    row.insertAdjacentHTML('beforeend',(src?rzUp(src):'')+rzVatIcon(p.name)+(p.builtin?'':rzFlask(p.name)+rzShareIcon(p.name)));
     const edit=document.createElement('button');
     edit.type='button';edit.className='rbIcon';edit.title='Open its settings';edit.textContent='✎';
     edit.addEventListener('click',async()=>{
