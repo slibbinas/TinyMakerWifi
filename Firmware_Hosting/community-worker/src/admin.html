@@ -112,13 +112,14 @@ function card(p){
     b.addEventListener('click',async()=>{b.disabled=true;try{await fn();await load()}catch(e){$('msg').textContent=e.message;b.disabled=false}});A.appendChild(b);return b};
   const post=(what,body)=>api('/v1/admin/'+p.id+'/'+what,{method:'POST',body:JSON.stringify(body||{})});
   if(p.status!=='published')btn('Publish','',()=>post('publish'));
-  if(p.status==='pending'){
-    const sel=document.createElement('select');sel.innerHTML=reasons.map(r=>'<option>'+esc(r)+'</option>').join('')+'<option value="">Other...</option>';A.appendChild(sel);
-    btn('Reject','bad',()=>{let r=sel.value;if(!r)r=prompt('Reason the sender will read:')||'';if(!r)throw new Error('No reason given');return post('reject',{reason:r})});
+  if(p.status==='pending'||p.status==='published'){
+    const down=p.status==='published',sel=document.createElement('select');sel.innerHTML=(down?['Others report that it does not print well']:[]).concat(reasons).map(r=>'<option>'+esc(r)+'</option>').join('')+'<option value="">Other...</option>';A.appendChild(sel);
+    btn(down?'Take down':'Reject','bad',()=>{let r=sel.value;if(!r)r=prompt('Reason the sender will read:')||'';if(!r)throw new Error('No reason given');return post(down?'takedown':'reject',{reason:r})});
   }
   if(p.status==='published'){
     btn('Hide','sec',()=>post('hide'));
   }
+  if(p.status==='published')c.querySelector('.why').textContent='Take down: out of the list, the sender reads the reason in the dashboard and can share again. Hide: out of the list without a reason. After both Publish brings it back. Delete: nothing is left.';
   if(p.status==='pending')c.querySelector('.why').textContent='Publish: everybody can install it. Reject: the sender reads the reason in the dashboard, the photos are deleted. Delete: nothing is left and the sender is not told.';
   btn('Delete','sec',()=>{if(!confirm('Delete "'+p.display+'" with its photos?'))throw new Error('Cancelled');return post('delete')});
   return c;

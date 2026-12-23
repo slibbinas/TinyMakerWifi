@@ -60,7 +60,7 @@ A wrong or missing key answers **404**.
 | `POST /v1/library/:name/vote` | printer key | the same for a TinyMakerWiFi profile |
 | `GET /v1/photo/:id/:n`, `GET /v1/model/:id` | all if published (or the model is used by a published profile), else admin |
 | `GET /v1/admin/list?status=pending\|all` | admin | review queue |
-| `POST /v1/admin/:id/publish\|reject\|hide\|delete` | admin | `reject {reason}` |
+| `POST /v1/admin/:id/publish\|reject\|takedown\|hide\|delete` | admin | `reject {reason}`: a waiting one, its photos are deleted. `takedown {reason}`: a published one, the files stay and `publish` brings it back. The sender reads both reasons in the dashboard |
 
 Values are checked against the same limits as the firmware's
 `/api/resin-profile/save` (`src/lib.mjs` `FIELDS`); out of range is refused, not clamped.

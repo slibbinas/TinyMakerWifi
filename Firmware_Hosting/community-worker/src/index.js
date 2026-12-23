@@ -18,7 +18,7 @@
 // Maintainer (Authorization: Bearer ADMIN_KEY; wrong or missing -> 404):
 //   GET  /admin                          the review page (holds no data itself)
 //   GET  /v1/admin/list?status=pending|all
-//   POST /v1/admin/:id/publish | reject {reason} | hide | delete
+//   POST /v1/admin/:id/publish | reject {reason} | takedown {reason} | hide | delete
 import { whoNumbers,
   cleanValues, cleanText, isOurName, cleanNotes, cleanLab, LICENSES, REJECT_REASONS, TM_MODELS, LIMITS,
   isJpeg, isPng, stripJpeg, stripPng, isStl, newId, keyOk, sha256hex,
@@ -68,7 +68,7 @@ export default {
       if (p.startsWith('/v1/admin/')) {
         if (!await isAdmin(request, env)) return notFound();
         if (p === '/v1/admin/list' && m === 'GET') return adminList(env, url.searchParams.get('status'));
-        if ((r = p.match(/^\/v1\/admin\/(p[a-z0-9]{10})\/(publish|reject|hide|delete)$/)) && m === 'POST')
+        if ((r = p.match(/^\/v1\/admin\/(p[a-z0-9]{10})\/(publish|reject|takedown|hide|delete)$/)) && m === 'POST')
           return adminAct(request, env, r[1], r[2]);
       }
       return notFound();
@@ -370,16 +370,17 @@ async function adminList(env, status) {
 async function adminAct(request, env, id, what) {
   const row = await env.DB.prepare('SELECT status FROM profiles WHERE id = ?').bind(id).first();
   if (!row) return fail(404, 'Not found');
+  if (what === 'takedown' && row.status !== 'published') return fail(409, 'Not published');
   let b = {};
   try { b = await request.json(); } catch (e) { /* publish, hide and delete need no body */ }
   const now = Date.now();
   if (what === 'publish') {
     await env.DB.prepare(`UPDATE profiles SET status = 'published', reason = '', decided = ? WHERE id = ?`).bind(now, id).run();
-  } else if (what === 'reject') {
+  } else if (what === 'reject' || what === 'takedown') {   // takedown: a published one, its files stay so that it can come back
     const reason = cleanText(b.reason, 160);
     if (!reason) return fail(400, 'Give a reason');
     await env.DB.prepare(`UPDATE profiles SET status = 'rejected', reason = ?, decided = ? WHERE id = ?`).bind(reason, now, id).run();
-    await dropFiles(env, id);
+    if (what === 'reject') await dropFiles(env, id);
   } else if (what === 'hide') {
     await env.DB.prepare(`UPDATE profiles SET status = 'hidden', decided = ? WHERE id = ?`).bind(now, id).run();
   } else if (what === 'delete') {
