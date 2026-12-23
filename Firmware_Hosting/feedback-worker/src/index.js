@@ -1152,6 +1152,7 @@ a{color:var(--accent)}svg{display:block;max-width:100%}
   <div class="card" data-dev="p"><h2>TinyMaker printers - versions</h2><div id="vertbl"></div></div>
   <div class="card" id="lasercard" data-dev="l" style="display:none"><h2>TinyLaser engravers - versions</h2><div id="lasertbl"></div></div>
   <div class="card" data-dev="p"><h2>TinyMaker printers over time</h2><div id="chart"></div></div>
+  <div class="card" id="lchartcard" data-dev="l" style="display:none"><h2>TinyLaser engravers over time</h2><div id="lchart"></div><div class="msg" style="margin-top:6px">Engravers are counted since 2026-12-11; earlier days are left out.</div></div>
   </div>
   <div class="row" style="margin-bottom:8px">
     <button class="pri" id="snap">Snapshot now</button>
@@ -1254,9 +1255,17 @@ function render(hist,live,rel){
     $('lasercard').style.display='';
   } else $('lasercard').style.display='none';
   if(window.devApply)window.devApply();   // the KPIs were just redrawn: hide the unticked device again
+  // TinyLaser engravers over time: snapshots carry lasers only since 2026-12-11, so older
+  // days are left out rather than drawn as zeros.
+  const lpts=snaps.filter(p=>typeof p.lasers==='number').reverse();
+  if(lpts.length>=2){ $('lchart').innerHTML=lineChart(lpts,p=>p.lasers,'engravers'); $('lchartcard').style.display=''; }
+  else $('lchartcard').style.display='none';
   // printers-over-time line
   if(snaps.length<2){ $('chart').innerHTML='<div class="msg">Chart needs at least two daily snapshots - it fills in over the coming days.</div>'; return; }
-  const pts=snaps.slice().reverse(); // oldest first
+  $('chart').innerHTML=lineChart(snaps.slice().reverse(),p=>p.printers,'printers');
+}
+// One count over time as an SVG line; pts oldest first, val(p) the count, unit for the tooltip.
+function lineChart(pts,val,unit){
   // Every point has a tick under the axis and a hover tooltip; which ones also get a
   // printed count and date is decided below, by room on the chart.
   const W=800,H=210,padL=40,padR=24,padT=26,padB=34;
@@ -1264,7 +1273,7 @@ function render(hist,live,rel){
   // one steep step.
   const day=p=>Date.parse(p.date+'T00:00:00Z')/864e5,d0=day(pts[0]),span=Math.max(1,day(pts[pts.length-1])-d0);
   const xs=pts.map(p=>padL+(W-padL-padR)*(day(p)-d0)/span);
-  const mn=Math.min(...pts.map(p=>p.printers)),mx=Math.max(...pts.map(p=>p.printers));
+  const mn=Math.min(...pts.map(val)),mx=Math.max(...pts.map(val));
   const yy=v=>H-padB-(H-padT-padB)*(mx===mn?0.5:(v-mn)/(mx-mn));
   // Labels are thinned by distance on the chart, not by index: with a point a day the
   // dates touched. Walking back from today (the newest matters most), a date is kept
@@ -1277,31 +1286,31 @@ function render(hist,live,rel){
   let lastDateX=Infinity,lastNumX=Infinity,lastNum=null;
   for(let i=last;i>=0;i--){
     if(i===last||lastDateX-xs[i]>=DATE_GAP){showDate.add(i);lastDateX=xs[i];}
-    if(i===last||(pts[i].printers!==lastNum&&lastNumX-xs[i]>=NUM_GAP)){showNum.add(i);lastNumX=xs[i];lastNum=pts[i].printers;}
+    if(i===last||(val(pts[i])!==lastNum&&lastNumX-xs[i]>=NUM_GAP)){showNum.add(i);lastNumX=xs[i];lastNum=val(pts[i]);}
   }
-  const path=pts.map((p,i)=>(i?'L':'M')+xs[i].toFixed(1)+' '+yy(p.printers).toFixed(1)).join(' ');
+  const path=pts.map((p,i)=>(i?'L':'M')+xs[i].toFixed(1)+' '+yy(val(p)).toFixed(1)).join(' ');
   let svg='<svg class="fchart" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'">';
   svg+='<line x1="'+padL+'" y1="'+(H-padB)+'" x2="'+(W-padR)+'" y2="'+(H-padB)+'" stroke="var(--line)"/>';
   svg+='<text x="'+(padL-8)+'" y="'+(yy(mx)+4).toFixed(1)+'" fill="var(--muted)" font-size="11" text-anchor="end">'+mx+'</text>';
   if(mx!==mn)svg+='<text x="'+(padL-8)+'" y="'+(yy(mn)+4).toFixed(1)+'" fill="var(--muted)" font-size="11" text-anchor="end">'+mn+'</text>';
   svg+='<path d="'+path+'" fill="none" stroke="var(--accent)" stroke-width="2"/>';
   pts.forEach((p,i)=>{
-    const x=xs[i].toFixed(1),y=yy(p.printers).toFixed(1);
-    const d=i?p.printers-pts[i-1].printers:null;
-    const tip=p.date+': '+p.printers+' printers'+(d==null?'':' ('+(d>0?'+':'')+d+' vs '+pts[i-1].date+')');
+    const x=xs[i].toFixed(1),y=yy(val(p)).toFixed(1);
+    const d=i?val(p)-val(pts[i-1]):null;
+    const tip=p.date+': '+val(p)+' '+unit+(d==null?'':' ('+(d>0?'+':'')+d+' vs '+pts[i-1].date+')');
     const anchor=i===0?'start':i===pts.length-1?'end':'middle';
     svg+='<g class="pt"><title>'+esc(tip)+'</title>'+
          '<circle cx="'+x+'" cy="'+y+'" r="12" fill="transparent"/>'+
          '<circle class="dot" cx="'+x+'" cy="'+y+'" r="'+dotR+'" fill="var(--accent)"/>';
     svg+='<line x1="'+x+'" y1="'+(H-padB)+'" x2="'+x+'" y2="'+(H-padB+4)+'" stroke="var(--muted)"/>';
     if(showNum.has(i))
-      svg+='<text x="'+x+'" y="'+(yy(p.printers)-9).toFixed(1)+'" fill="var(--text)" font-size="12" font-weight="600" text-anchor="'+anchor+'">'+p.printers+'</text>';
+      svg+='<text x="'+x+'" y="'+(yy(val(p))-9).toFixed(1)+'" fill="var(--text)" font-size="12" font-weight="600" text-anchor="'+anchor+'">'+val(p)+'</text>';
     if(showDate.has(i))
       svg+='<text x="'+x+'" y="'+(H-padB+17)+'" fill="var(--muted)" font-size="11" text-anchor="'+anchor+'">'+esc(p.date.slice(5))+'</text>';
     svg+='</g>';
   });
   svg+='</svg>';
-  $('chart').innerHTML=svg;
+  return svg;
 }
 async function load(){
   $('loading').hidden=false; $('loaderr').textContent='';
