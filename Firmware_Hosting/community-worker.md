@@ -41,8 +41,14 @@ dashboard. The page sets the shared numbers beside ours (gh-pages/resin) and the
 liked ones of other owners, of the same name and layer height; a number more than 20 %
 away from all of them is orange, and a resin nobody has yet says "New resin".
 
-Admin page: `https://community.tinymakerwifi.com/admin` asks for `ADMIN_KEY` once
-(kept in that browser). The mail links to `/admin#<id>`, never with the key.
+Admin page: `https://community.tinymakerwifi.com/admin`, one of the five admin pages with the
+shared header and sign-in (`Firmware_Hosting/shared/admin-head.mjs`; the other four are in
+feedback-worker). `ADMIN_KEY` is typed once and goes to `tinymakerwifi.com/fleet/login`; the
+browser then holds a signed session cookie for 30 days, never the key. This worker checks the
+cookie with the secret `SESSION_SECRET` (the same value in both workers); what changes something
+must also carry our own `Origin`. Scripts still send `Authorization: Bearer ADMIN_KEY`. The page
+is served with `Referrer-Policy: strict-origin`: with `no-referrer` or `same-origin` the sign-in
+form carries `Origin: null` and is refused. The mail links to `/admin#<id>`, never with the key.
 A wrong or missing key answers **404**.
 
 ## API (`/v1`, CORS `*`)

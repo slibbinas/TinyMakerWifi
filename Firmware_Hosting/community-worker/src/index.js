@@ -24,6 +24,7 @@ import { whoNumbers,
   cleanValues, cleanText, isOurName, cleanNotes, cleanLab, LICENSES, REJECT_REASONS, TM_MODELS, LIMITS,
   isJpeg, isPng, stripJpeg, stripPng, isStl, newId, keyOk, sha256hex,
 } from './lib.mjs';
+import { adminHead, gateHtml, HEAD_CSS, sessionValid, originOk, SITE, COMMUNITY_ADMIN } from '../../shared/admin-head.mjs';
 import ADMIN_HTML from './admin.html';
 
 const CORS = {
@@ -46,10 +47,11 @@ export default {
     if (m === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
       if (p === '/admin' && m === 'GET') {
-        return new Response(ADMIN_HTML, { headers: {
+        return new Response(adminPage(await isAdmin(request, env)), { headers: {
           'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-          'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer',
-          'Content-Security-Policy': "default-src 'self'; img-src 'self' blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://slibbinas.github.io; frame-ancestors 'none'",
+          'X-Robots-Tag': 'noindex', // strict-origin: with no-referrer or same-origin the sign-in form would carry "Origin: null"
+          'Referrer-Policy': 'strict-origin',
+          'Content-Security-Policy': "default-src 'self'; img-src 'self' blob: data: https://tinyowllabs.com; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://slibbinas.github.io; form-action 'self' https://tinymakerwifi.com; frame-ancestors 'none'",
         } });
       }
       if (p === '/v1/meta' && m === 'GET') {
@@ -76,7 +78,7 @@ export default {
         }
       }
       if (p.startsWith('/v1/admin/')) {
-        if (!await hasKey(request, env.ADMIN_KEY)) return notFound();
+        if (!await isAdmin(request, env)) return notFound();
         if (p === '/v1/admin/list' && m === 'GET') return adminList(env, url.searchParams.get('status'));
         if ((r = p.match(/^\/v1\/admin\/(p[a-z0-9]{10})\/(publish|reject|takedown|hide|delete)$/)) && m === 'POST')
           return adminAct(request, env, r[1], r[2]);
@@ -132,7 +134,7 @@ async function file(request, env, id, n) {
     `SELECT 1 FROM profiles WHERE model_kind = 'community' AND model_ref = ? AND status = 'published' LIMIT 1`)
     .bind(id).first();
   const open = row.status === 'published' || !!inUse;
-  if (!open && !await hasKey(request, env.ADMIN_KEY)) return notFound();
+  if (!open && !await isAdmin(request, env)) return notFound();
   let key, type;
   if (n < 0) {
     if (row.model_kind !== 'own') return notFound();
@@ -359,6 +361,20 @@ async function dropFiles(env, id) {
 }
 
 // ---- maintainer ------------------------------------------------------------------------
+
+// The browser comes with the session cookie of the shared admin sign-in, scripts with ADMIN_KEY.
+// What changes something must also come from our own page (see originOk).
+async function isAdmin(request, env) {
+  if (await hasKey(request, env.ADMIN_KEY)) return true;
+  return await sessionValid(request, env.SESSION_SECRET)
+    && (request.method === 'GET' || originOk(request, [env.PUBLIC_URL]));
+}
+
+const adminPage = (signedIn) => ADMIN_HTML
+  .replace('/*HEAD_CSS*/', () => HEAD_CSS)
+  .replace('<!--HEAD-->', () => adminHead({ here: COMMUNITY_ADMIN, crumb: 'Community &rsaquo; Resins', signedIn, base: SITE })
+    + (signedIn ? '' : gateHtml({ next: COMMUNITY_ADMIN, base: SITE })))
+  .replace('data-signed=""', () => `data-signed="${signedIn ? 1 : ''}"`);
 
 async function hasKey(request, key) {
   const h = request.headers.get('Authorization') || '';

@@ -6,7 +6,7 @@
 [data-theme=light]{color-scheme:light;--bg:#f2f2f4;--card:#fff;--tile:#eceef1;--line:#d9dbe0;--text:#1f2124;--muted:#5f6570;--link:#155fb0;--ok:#1d8a38;--bad:#c62828;--btnsec:#e2e4e8;--odd:#a85500;--wb:#fdebd3;--wt:#8a4b00;--gb:#dcf2e1;--gt:#1d6b32;--rb:#fbe0e0;--rt:#a32020}
 @media(prefers-color-scheme:light){:root:not([data-theme]){color-scheme:light;--bg:#f2f2f4;--card:#fff;--tile:#eceef1;--line:#d9dbe0;--text:#1f2124;--muted:#5f6570;--link:#155fb0;--ok:#1d8a38;--bad:#c62828;--btnsec:#e2e4e8;--odd:#a85500;--wb:#fdebd3;--wt:#8a4b00;--gb:#dcf2e1;--gt:#1d6b32;--rb:#fbe0e0;--rt:#a32020}}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-.wrap{max-width:960px;margin:0 auto;padding:18px 14px 60px}
+.wrap{max-width:860px;margin:18px auto 60px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}@media(max-width:560px){.wrap{margin:8px;padding:12px}}
 h1{color:var(--accent);font-size:22px;margin:0 0 4px}.muted{color:var(--muted)}.sm{font-size:13px}
 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 16px}
 button{font:inherit;border:0;border-radius:8px;padding:9px 14px;min-height:40px;cursor:pointer;background:var(--accent);color:#fff}
@@ -25,29 +25,22 @@ input,select{font:inherit;background:var(--tile);color:var(--text);border:1px so
 [hidden]{display:none!important}
 .vals{width:100%;max-width:560px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin:10px 0}.vals td,.vals th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}.vals th{color:var(--muted)}.vals td:nth-child(2){font-weight:600}.vals .odd{color:var(--odd)}
 #zoom{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:9}#zoom img{max-width:96vw;max-height:96vh}
-.wrap{position:relative}.tmcrumb{margin:0 0 14px;font-size:12px;opacity:.8}.tmcrumb a{text-decoration:none}.tmcrumb a:hover{text-decoration:underline}
-.themeSw{position:absolute;top:10px;right:10px;display:inline-flex;gap:1px}.themeSw button{background:none;padding:5px;min-height:0;color:var(--muted);line-height:0;border-radius:7px}.themeSw svg{width:18px;height:18px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.themeSw button:hover{color:var(--text)}.themeSw button[aria-pressed=true]{color:var(--accent)}
-.foot{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between}.foot button{background:none;color:var(--link);padding:0;min-height:0}
+.foot{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between}
 dialog{width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text)}dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog h2{margin:0 0 8px;font-size:18px;overflow-wrap:anywhere}dialog p{margin:0;color:var(--muted)}dialog textarea{width:100%;box-sizing:border-box;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;resize:vertical}dialog div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
 #done{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:12px 18px;border:2px solid var(--ok);border-radius:12px;background:var(--card);box-shadow:0 6px 24px rgba(0,0,0,.4);z-index:8}#done:empty{display:none}
 .seg{display:inline-flex;max-width:100%;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card)}.seg button{background:none;color:var(--muted);border-radius:999px;padding:8px 14px;min-height:36px;white-space:nowrap}.seg button[aria-pressed=true]{background:var(--accent);color:#fff}.seg b{font-weight:600;margin-left:6px;opacity:.85}@media(max-width:480px){.seg button{padding:8px 10px;font-size:14px}}
-/* The same menu as on /fleet, /crash/inbox, /feedback/inbox and /feedback/ (feedback-worker): change both. */
-.adm{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 16px;flex-wrap:wrap}.adm a{padding:8px 14px;color:var(--muted);text-decoration:none;font-weight:600;font-size:13.5px;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}.adm a:hover{color:var(--text)}.adm a.on{color:var(--accent);border-bottom-color:var(--accent)}.adm .s{display:none}
-@media(max-width:560px){.adm{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.adm a{padding:8px 7px;font-size:13px}.adm .l{display:none}.adm .s{display:inline}}
+/*HEAD_CSS*/.hd button{min-height:0}
 </style><script>/* before the first paint; ?theme= comes from the page that led here */
 (()=>{let t=new URLSearchParams(location.search).get('theme');try{if(t==='light'||t==='dark')localStorage.setItem('tmTheme',t);else t=localStorage.getItem('tmTheme')}catch(e){}if(t==='light'||t==='dark')document.documentElement.dataset.theme=t})();
-</script></head><body><div class="wrap">
-<p class="tmcrumb"><a href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Community &rsaquo; Resins</p>
-<div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div>
-<nav class="adm" id="adm" aria-label="Administration" hidden><a href="https://tinymakerwifi.com/fleet">Fleet</a><a href="https://tinymakerwifi.com/crash/inbox"><span class="l">Crash telemetry</span><span class="s">Crashes</span></a><a href="https://tinymakerwifi.com/feedback/inbox"><span class="l">Feedback inbox</span><span class="s">Inbox</span></a><a href="https://tinymakerwifi.com/feedback/"><span class="l">Feedback form</span><span class="s">Form</span></a><a class="on" aria-current="page">Community</a></nav>
-<h1>TinyMaker Community - Resins</h1>
-<div class="muted sm">Look at the photos and the numbers. Publish only says that this is not junk: how good a profile is, other owners show with 👍.</div>
-<div id="login" class="bar" hidden><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button id="go">Open</button></div>
+</script></head><body data-signed=""><div class="wrap">
+<!--HEAD-->
 <div id="main" hidden>
+<h1><span id="tm"></span> TinyMaker Community - Resins</h1>
+<div class="muted sm">Look at the photos and the numbers. Publish only says that this is not junk: how good a profile is, other owners show with 👍.</div>
   <div class="bar"><div class="seg" role="group" aria-label="Which profiles"><button data-v="pending">Waiting<b></b></button><button data-v="published">Shared<b></b></button><button data-v="off">Not published<b></b></button></div></div>
   <div id="list"></div>
-  <div class="foot sm"><span id="copied" class="muted"></span><button id="out" title="This browser forgets the admin key">Sign out</button></div>
+  <div class="foot sm"><span id="copied" class="muted"></span></div>
 </div>
 <div id="msg" class="err"></div>
 </div><div id="zoom"><img alt=""></div>
@@ -55,24 +48,20 @@ dialog h2{margin:0 0 8px;font-size:18px;overflow-wrap:anywhere}dialog p{margin:0
 <dialog id="ask" aria-labelledby="askT"><h2 id="askT"></h2><p></p><textarea rows="3" maxlength="200" aria-labelledby="askT"></textarea><div><button class="sec">Cancel</button><button class="bad"></button></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
-{const sw=document.querySelector('.themeSw'),R=document.documentElement,mark=()=>sw.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===(R.dataset.theme||'system')));
-sw.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=b.dataset.m;
-  try{if(m==='system'){delete R.dataset.theme;localStorage.removeItem('tmTheme')}else{R.dataset.theme=m;localStorage.setItem('tmTheme',m)}}catch(x){}mark()});mark();
-// Opened from a printer's dashboard: the way back leads there.
-try{const o=new URL(document.referrer);if(/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$/.test(o.hostname)){const a=document.querySelector('.tmcrumb a');a.textContent='Printer';a.href=o.origin+'/'}}catch(e){}}
 const TM=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' width='18' height='18' style='vertical-align:-4px;'><rect x='8' y='40' width='48' height='9' rx='3' fill='#e8720c'/><rect x='14' y='27' width='36' height='9' rx='3' fill='#e8720c' opacity='.75'/><rect x='20' y='14' width='24' height='9' rx='3' fill='#e8720c' opacity='.5'/><path d='M22 6 A14 14 0 0 1 42 6' fill='none' stroke='#4da3ff' stroke-width='5' stroke-linecap='round'/></svg>`;
-let key=localStorage.getItem('tmcAdmin')||'',view='pending',found=false,reasons=[],blobs=[],lib=[],pub=[];
+$('tm').innerHTML=TM;
+let view='pending',found=false,reasons=[],blobs=[],lib=[],pub=[];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const api=async(path,opt)=>{opt=opt||{};const r=await fetch(path,{...opt,headers:{Authorization:'Bearer '+key,...(opt.body?{'Content-Type':'application/json'}:{})}});
-  if(r.status===404&&path.startsWith('/v1/admin/list')){throw new Error('key')}
+const api=async(path,opt)=>{opt=opt||{};const r=await fetch(path,{...opt,headers:opt.body?{'Content-Type':'application/json'}:{}});
+  if(r.status===404&&path==='/v1/admin/list?status=all')location.reload();   // the sign-in has run out: the page comes back with the key field
   if(!r.ok)throw new Error('HTTP '+r.status);return r};
 const when=t=>t?new Date(t).toISOString().slice(0,16).replace('T',' '):'';
 const blobUrl=async path=>{const r=await api(path);const u=URL.createObjectURL(await r.blob());blobs.push(u);return u};
 async function load(){
   $('msg').textContent='';blobs.forEach(u=>URL.revokeObjectURL(u));blobs=[];
   let d;try{d=await(await api('/v1/admin/list?status=all')).json()}
-  catch(e){if(e.message==='key'){localStorage.removeItem('tmcAdmin');key='';showLogin('Wrong key.');}else $('msg').textContent=e.message;return}
-  $('login').hidden=true;$('main').hidden=$('adm').hidden=false;reasons=d.reasons||[];
+  catch(e){$('msg').textContent=e.message;return}
+  reasons=d.reasons||[];
   await known();
   const old=!d.copied||Date.now()-d.copied>9*864e5;
   $('copied').textContent='Last copy: '+(d.copied?when(d.copied).slice(0,10):'none yet')+(d.copied&&old?', more than a week ago':'');$('copied').className=old?'err':'muted';
@@ -164,13 +153,9 @@ function card(p){
   btn('Delete','sec',async()=>await ask('Delete '+what+'?','The profile'+(p.photos?p.photos>1?' and its '+p.photos+' photos are':' and its photo are':' is')+' deleted for good. The sender is not told why'+(p.status==='published'?': to give a reason, use Take down.':p.status==='pending'?': to give a reason, use Reject.':'.'),'Delete')&&post('delete'));
   return c;
 }
-function showLogin(t){$('main').hidden=$('adm').hidden=true;$('login').hidden=false;$('msg').textContent=t||'';$('key').focus()}
-$('go').addEventListener('click',()=>{key=$('key').value.trim();if(!key)return;localStorage.setItem('tmcAdmin',key);load()});
-$('key').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
 document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;load()}});
-$('out').addEventListener('click',()=>{localStorage.removeItem('tmcAdmin');key='';showLogin()});
-// The other pages open in the theme of this one.
-$('adm').addEventListener('click',e=>{const a=e.target.closest('a[href]'),t=document.documentElement.dataset.theme;if(a)a.href=a.href.split('?')[0]+(t?'?theme='+t:'')});
 $('zoom').addEventListener('click',()=>{$('zoom').style.display='none'});
-if(key)load();else showLogin();
+localStorage.removeItem('tmcAdmin');                     // the key itself is no longer kept in the browser
+if(document.body.dataset.signed){$('main').hidden=false;load()}
+else document.querySelector('.gate [name=next]').value+=location.hash;   // the letter's link survives the sign-in
 </script></body></html>
