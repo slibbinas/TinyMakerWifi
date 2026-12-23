@@ -68,7 +68,7 @@ def test_pradetas_testas_matomas(window):
     assert row(p, 'Resione WW123').locator('[data-a^="gflask:"]').get_attribute('title') == 'Go on with the test'
     p.locator('[data-a="tab:labs"]').click()
     t = p.locator('#rzBody').inner_text()
-    assert 'Started (2)' in t and '2 of 6' in t
+    assert p.locator('.rzPl tbody tr').count() == 2 and '2 of 6' in t
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
 
 
@@ -139,7 +139,7 @@ def test_be_modulio(window):
     p.wait_for_timeout(300)
     assert 'It is a module on the SD card' in p.locator('#rzBody').inner_text()
     p.locator('[data-a="labinst"]').click()
-    p.locator('#rzBody', has_text='Started (2)').wait_for()
+    p.locator('.rzPl tbody tr').nth(1).wait_for()
     assert on_card(window.card) == ['lab-0.2.0.js.gz']
 
 

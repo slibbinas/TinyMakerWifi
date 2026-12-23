@@ -27,8 +27,6 @@
 .rz .pager{justify-content:center;margin:12px 0}.rzEnds{justify-content:space-between}.rzEnds .pager{margin:0}
 .rbIcon.rzUp{width:auto;min-width:40px;min-height:36px;padding:0 8px;font-size:14px;white-space:nowrap}.rbIcon.rzUp:not(.on){filter:grayscale(1)}.rbIcon.rzUp.on{border-color:var(--accent);color:var(--accent)}
 .rzBack{font-size:14px;margin-bottom:8px}.rzNew{margin-top:16px}
-.rzX{border:1px solid var(--line2);border-radius:10px;padding:14px}.rzX.on{border-color:var(--accent)}.rzX b,.rzX small{display:block}.rzX .rzA{margin-top:12px}
-.rzG{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .rzT{width:100%;border-collapse:collapse;margin-bottom:14px}.rzT td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.rzT td:last-child{font-weight:600}
 .rzPh{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.rzPh img{height:150px;max-width:100%;border-radius:8px;object-fit:cover;display:block}
 .rz .rzPh button{width:92px;height:92px;padding:0;border:0;border-radius:8px;background:var(--tile);color:var(--text);font-size:22px;overflow:hidden}.rzPh button img{width:92px;height:92px}
@@ -51,3 +49,14 @@
 #rzModal .modalCard,#commModal .modalCard{max-width:480px;max-height:92vh;overflow-y:auto}.rz .modalBtns{margin-top:14px}
 /* The wizard is open: only the tabs are left of this card. */
 #resinsView:has(>#rzBody.hidden){padding-bottom:6px}#resinsView:has(>#rzBody.hidden) .cfgNav{margin-bottom:0;border:0}
+/* Resin labs: a line per resin, a circle per test; on a phone a card per resin with numbered circles */
+.rzPl{width:100%;border-collapse:collapse}.rzPl td,.rzPl th{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:400}
+.rzPl th[scope]{font-weight:600;font-size:15px;padding-right:10px}.rzPl th small{display:block;font-weight:400}.rzPl tr.on th[scope]{color:var(--accent)}.rzPl tr.po th,.rzPl tr.po .t{opacity:.55}
+.rzPl thead th{font-size:13px;color:var(--muted);vertical-align:bottom}.rzPl .v{height:74px;width:27px;padding:0 0 8px;text-align:center}.rzPl .v span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
+.rzPl td.t{width:27px;text-align:center}.rzPl td.a{width:1px}.rzPl td.a>div{display:grid;grid-template-columns:122px 90px 40px;gap:6px;align-items:center;margin-left:14px}.rzPl td.a>div>*{margin:0}.rz .rzPl td.a .b{width:100%;padding:8px 6px;text-align:center}
+.bb{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--muted);font-style:normal;font-size:12px;line-height:1;vertical-align:middle;box-sizing:border-box}
+.bb.done{border-color:#3fb950;color:#3fb950}.bb.next{background:var(--accent);border-color:var(--accent);color:#fff}.bb.wait{border-color:var(--accent);color:var(--accent)}.bb.off{border-style:dashed;opacity:.45}.bb .n,.bb .g:empty{display:none}
+.rzKey{color:var(--muted);font-size:13px;margin:10px 0}.rzKey .k{white-space:nowrap;margin-right:12px}.rzKey .bb{width:16px;height:16px;font-size:10px;margin-right:4px}
+@media(max-width:760px){.rzPl,.rzPl tbody{display:block}.rzPl thead,.rzPl td.no{display:none}.rzPl tr{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--line2);border-radius:10px;padding:12px;margin-bottom:10px}.rzPl tr.on{border-color:var(--accent)}
+.rzPl td,.rzPl th{border:0;padding:0}.rzPl th[scope],.rzPl td.a{flex:1 1 100%;padding:0 0 4px}.rzPl td.t{width:auto}.rzPl td.a{padding:8px 0 0}.rzPl td.a>div{margin-left:0}
+.rzPl .bb{width:26px;height:26px}.rzPl .bb .n{display:block}.rzPl .bb.done .n,.rzPl .bb.wait .n{display:none}}

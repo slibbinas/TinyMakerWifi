@@ -1560,6 +1560,22 @@ def test_pilkumas_kartu_su_figura(lab):
     assert on('mini')
 
 
+def test_testu_sarasas_dviem_grupemis(lab):
+    """The list says what has to be done and what is a choice, numbered as the circles of Resin labs."""
+    lab.new('Groups', 'tough')
+    rows = lambda: lab.page.locator('#labHost [data-test]').evaluate_all("l=>l.map(e=>[e.dataset.test,e.querySelector('.no').textContent,!!e.querySelector('.sw')])")
+    must = ['strip', 'base', 'time', 'town']
+    r = rows()
+    assert [x[0] for x in r[:4]] == must and [x[1] for x in r] == [str(i + 1) for i in range(len(r))]
+    assert [x[2] for x in r] == [False] * 4 + [True] * (len(r) - 4)
+    assert '0 of 4 done' in lab.text()
+    plan = lambda: {k: v for k, _, v in lab.page.evaluate('labUi.runs()[0].plan')}
+    assert [k for k in plan()] == [x[0] for x in r] and plan()['strip'] == 'next' and plan()['bend'] == 'todo'
+    lab.page.locator('#labHost [data-skip=bend]').click()
+    assert plan()['bend'] == 'off' and lab.page.locator('#labHost [data-unskip=bend]').get_attribute('aria-checked') == 'false'
+    assert len(rows()) == len(r)                                     # a test left out keeps its place
+
+
 def test_vadovas_ir_klaustukai(lab):
     """Every test has its section; the ? opens it, and from there the guide opens at the same place."""
     assert 'First time here?' in lab.text()
@@ -1921,7 +1937,7 @@ def test_visa_eiga_per_resins(tikras, printer):
     page.goto('http://127.0.0.1:%d/' % printer.server_port)
     bar.filter(has_text='Testing Eiga resin.').wait_for(timeout=15000)
     bar.get_by_text('All tests').click()
-    assert 'Testing now' in body.inner_text() and '1 of 9' in body.inner_text()
+    assert '1 of 9' in body.inner_text() and body.locator('.rzPl tr.on .bb.done').count() == 1 and body.locator('.rzPl tr.on .bb.next').count() == 1
     own = printer.card.p['selected']
     page.locator('#homeViewButton').click()
     page.locator('#homeResinButton').click()

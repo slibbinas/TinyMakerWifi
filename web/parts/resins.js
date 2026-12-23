@@ -138,9 +138,9 @@ const rzUps=o=>o&&o.up?'👍 '+o.up:'';
 const rzMore=(n,m)=>n+(m?' more':'')+(n>1?' profiles by other owners':' profile by another owner');
 const rzHow=lh=>rzMm(lh)+(lh<.075?', finer':', faster');
 const rzList=()=>{
-  const q=rz.q.trim(),rank=g=>rzInVat(g)?0:g.on.length?1:g.profs.length?2:3;
+  const q=rz.q.trim();
   const l=rzAll().filter(g=>(!q||rzLike(g.name,q))&&RZ_FILT[rz.f][1](g))
-    .sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
+    .sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
   const n=Math.max(1,Math.ceil(l.length/RZ_PAGE));rz.pg=Math.max(0,Math.min(rz.pg,n-1));
   const load=resinLibState==='load'||commState==='load';
   return `<div class='rzF' role='group' aria-label='Show'>`+Object.entries(RZ_FILT).map(([k,[t]])=>`<button type='button' class='${rz.f===k?'on':''}' aria-pressed='${rz.f===k}' data-a='f:${k}'>${t}</button>`).join('')+`</div>`+rzNet()+
@@ -188,17 +188,24 @@ const rzProfHtml=(g,o)=>{
 };
 
 /* ---- Resin labs ---- */
+const RZ_PLAN=['strip','base','rest','time','town','fine','det','walls','bend','clip','pull','steps','tall','grey','mini'],RZ_SAY={done:'done',next:'next',wait:'waits for your answers',todo:'to do',off:'not included'};
 const rzCnt=r=>r.done+' of '+r.total;
 const rzNoLab=()=>`<p>Resin labs finds the settings of your resin with a few small test prints: the wizard tells what to print, asks what you see and works out the numbers.</p>
   <p class='hint'>It is a module on the SD card, 0.4 MB. Nothing reboots. Without it Resin library works all the same.</p><div class='rzA'>${rzB('labinst','Install Resin labs')}</div>`;
 const rzLabs=()=>{
   if(!labCard)return rzNoLab();
   const l=rzRuns(),a=l.find(r=>r.state==='active'),st=l.filter(r=>r.state==='started'),po=l.filter(r=>r.state==='postponed'),full=(a?1:0)+st.length>=RZ_TESTS;
-  return (a?`<h3>Testing now</h3><div class='rzX on'><b>${rzEsc(a.name)}</b><small>${rzCnt(a)} done, ${rzEsc(a.text)}</small><div class='rzA'>${rzB('cont:'+a.id,'Continue')}${rzB('post:'+a.id,'Postpone',1)}${rzB('dt:'+a.id,'Delete test',1)}</div></div>`
-      :`<p class='hint'>No test is running. Pick one below or start a new one.</p>`)+
-    (st.length?`<h3>Started (${st.length})</h3><div class='rzG'>${st.map(r=>`<div class='rzX'><b>${rzEsc(r.name)}</b><small>${rzCnt(r)}, ${rzEsc(r.text)}</small><div class='rzA'>${rzB('sw:'+r.id,'Switch to this',1)}</div></div>`).join('')}</div>`:'')+
-    (po.length?`<h3><button type='button' class='rzLink' data-a='tpo' aria-expanded='${rz.post}'>${rz.post?'▾':'▸'} Postponed (${po.length})</button></h3>`+
-      (rz.post?po.map(r=>rzRow(rzEsc(r.name),rzEsc(r.why||''),rzB('sw:'+r.id,'Resume',1)+rzB('dt:'+r.id,'Delete test',1))).join(''):''):'')+
+  const show=[...(a?[a]:[]),...st,...(rz.post?po:[])],cols=[];
+  RZ_PLAN.forEach(k=>show.some(r=>(r.plan||[]).some(t=>t[0]===k))&&cols.push(k));
+  const nmOf=k=>{for(const r of show)for(const t of r.plan||[])if(t[0]===k)return t[1];return'';};
+  const row=r=>{const on=r===a,p=r.state==='postponed',pl=r.plan||[];
+    return `<tr class='${on?'on':p?'po':''}'><th scope='row'>${rzEsc(r.name)}<small>${rzCnt(r)}${p?', postponed'+(r.why?': '+rzEsc(r.why):''):', '+rzEsc(r.text)}</small></th>`+
+      cols.map(k=>{const i=pl.findIndex(t=>t[0]===k),t=pl[i];return t?`<td class='t' title='${rzEsc(t[1])}: ${RZ_SAY[t[2]]}'><i class='bb ${t[2]}'><span class='g'>${t[2]==='done'?'✓':t[2]==='wait'?'…':''}</span><span class='n'>${i+1}</span></i></td>`:`<td class='t no'></td>`;}).join('')+
+      `<td class='a'><div>${on?rzB('cont:'+r.id,'Continue'):rzB('sw:'+r.id,p?'Resume':'Switch to this',1)}${p?'<span></span>':rzB('post:'+r.id,'Postpone',1)}${rzIcon('dt:'+r.id,'✕','Delete test','rbDel')}</div></td></tr>`;};
+  return (a?'':`<p class='hint'>No test is running. Pick one below or start a new one.</p>`)+
+    (show.length?`<table class='rzPl'><thead><tr><th>Resin</th>${cols.map(k=>`<th class='v'><span>${rzEsc(nmOf(k))}</span></th>`).join('')}<th></th></tr></thead><tbody>${show.map(row).join('')}</tbody></table>
+      <p class='rzKey'><span class='k'><i class='bb done'>✓</i>done</span> <span class='k'><i class='bb next'></i>next</span> <span class='k'><i class='bb wait'>…</i>waits for your answers</span> <span class='k'><i class='bb todo'></i>to do</span> <span class='k'><i class='bb off'></i>not included</span> </p>`:'')+
+    (po.length?`<p><button type='button' class='rzLink' data-a='tpo' aria-expanded='${rz.post}'>${rz.post?'▾ Hide the postponed':'▸ Show the postponed'} (${po.length})</button></p>`:'')+
     `<div class='rzA rzNew'>${rzB('new','Test a new resin',1,full)}${full?'<small>5 tests at once is the limit. Finish or postpone one.</small>':''}</div>`;
 };
 

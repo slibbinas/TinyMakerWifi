@@ -63,3 +63,7 @@ dialog.gdlg{width:min(640px,calc(100vw - 24px));max-height:86vh;padding:0}.gdlg 
 .gp{max-width:720px}.gp .gs{padding:22px 0;border-top:1px solid var(--line);scroll-margin-top:8px}.gp .st{margin:34px 0 10px}.gp .st h2{font-size:24px;margin:0}.gp .ti{font-size:28px;margin-bottom:10px}
 @media(max-width:999px){.pg{grid-template-columns:minmax(0,1fr);gap:0}.toc{position:static;max-height:none;border:1px solid var(--line);border-radius:10px;padding:8px 14px;margin-bottom:16px}.fig figure{width:calc(50% - 5px)}}@media(min-width:1000px){.toc summary{display:none}}
 .inv{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid var(--accent);border-radius:10px;padding:12px 14px;margin:0 0 14px}.inv p{flex:1 1 300px;margin:0}
+.grp{margin:22px 0 2px}.grp small{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}.grp+p{margin:0 0 6px}
+.ts .no{flex:0 0 26px;height:26px;border-radius:50%;border:1px solid var(--line2,var(--line));display:grid;place-items:center;font-style:normal;font-size:13px;color:var(--muted)}
+.ts .no.ok{border-color:#3fb950;color:#3fb950}.ts.cur .no{background:var(--accent);border-color:var(--accent);color:#fff}
+.ts .sw{width:auto;min-width:92px;background:transparent;border:1px solid var(--line2,var(--line));color:var(--muted);font-weight:400;padding:8px 10px;font-size:13px}.ts .sw[aria-checked=true]{border-color:var(--accent);color:var(--accent)}

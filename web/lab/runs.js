@@ -24,7 +24,10 @@ function sayRun(ph,id){
 const doRun=ph=>ph==='printing'||ph==='answer'&&['run','ended'].includes(S.scr)?'Open':({answer:'Answer',ready:'Continue'})[ph]||'See the result';
 /* While its model is in the slicer the line on the dashboard says what to press there. */
 const sayFlow=()=>{const m=modelOf(flow.key);return cards().includes(m.card)?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer'};
-const runOf=r=>as(r,()=>{const p=sum(r),clash=!!CLASH[r.id],ph=clash?'answer':phase(),id=atStep(),fl=!clash&&!!flow&&flow.id===r.id;return{id:r.id,name:nm(r),from:r.from,slug:r.slug,state:stateOf(r),why:r.why,done:p.n,total:p.k.length,on:p.on,saved:r.saved&&ph==='finished',ph,...(ph==='printing'?{pct:pct(r)}:{}),step:id?T[id].n:'',text:clash?'changed on another device too, choose which answers stay':fl?sayFlow():sayRun(ph,id),action:clash?'Choose':fl?'Back to the test':doRun(ph),last:r.upd}});
+const COL={strip:'Strips',base:'First layers',rest:'Wait',time:'Time',town:'Town',fine:'Fine cube',det:'Detail',walls:'Walls',bend:'Bending',clip:'Clip',pull:'Stretching',steps:'Clarity',tall:'0.10 mm',grey:'Grey edges',mini:'Figure'};
+/* The tests of one resin in the order of its list, for the table of Resin labs: [id, short name, state]. */
+const planOf=()=>{const l=ORD.filter(fits),n=next();return[...l.filter(must),...l.filter(id=>!must(id))].map(id=>[id,COL[id],st(id)==='todo'?(!S.sel[id]?'off':id===n?'next':'todo'):st(id)])};
+const runOf=r=>as(r,()=>{const p=sum(r),clash=!!CLASH[r.id],ph=clash?'answer':phase(),id=atStep(),fl=!clash&&!!flow&&flow.id===r.id;return{id:r.id,name:nm(r),from:r.from,slug:r.slug,state:stateOf(r),why:r.why,done:p.n,total:p.k.length,plan:planOf(),on:p.on,saved:r.saved&&ph==='finished',ph,...(ph==='printing'?{pct:pct(r)}:{}),step:id?T[id].n:'',text:clash?'changed on another device too, choose which answers stay':fl?sayFlow():sayRun(ph,id),action:clash?'Choose':fl?'Back to the test':doRun(ph),last:r.upd}});
 const runs=()=>Object.values(RECS).filter(r=>r!==draft).map(runOf);
 let told='';
 function sayRuns(news){const l=runs(),k=JSON.stringify(l.map(({last,...x})=>x));if(news===1&&k===told)return;
@@ -76,14 +79,19 @@ async function postpone(id,why){const r=RECS[id];if(!r)return;
  setState(r,'postponed',String(why||'').trim().slice(0,80));mark(r);await flush().catch(()=>{})}
 
 /* ---- the tests of one resin ---- */
-const testRow=id=>{const s=st(id),on=S.sel[id],act=live(),cur=act||S.scr==='advice'?S.step:next(),me=id===cur,free=S.found&&st('town')==='done';
- const say=s==='done'?res(id):s==='wait'?'Printed, waits for your answers':!on?'Skipped':T[id].d+(T[id].time===UNKNOWN?'':', '+(T[id].pick||'')+T[id].time)+(T[id].raw?', model not tried yet':'');
+const testRow=(id,no)=>{const s=st(id),on=S.sel[id],act=live(),cur=act||S.scr==='advice'?S.step:next(),me=id===cur,free=S.found&&st('town')==='done',opt=!must(id)&&s==='todo';
+ const say=s==='done'?res(id):s==='wait'?'Printed, waits for your answers':T[id].d+(T[id].time===UNKNOWN?'':', '+(T[id].pick||'')+T[id].time)+(T[id].raw?', model not tried yet':'');
  const btn=(k,t,sec)=>`<button class="${sec?'sec':''}" data-${k}="${id}">${t}</button>`,later=labs()?'':'<span class="lt">later</span>',nx=labs()&&me&&s==='todo'&&on&&!act?'Next: ':'';
- const go=me&&(act||S.scr==='advice')?btn('cont',doRun(phase())):act?(s==='todo'&&on?later:''):s==='done'?btn('open',id==='mini'?'Another figure':'Repeat',1):s==='wait'?btn('eval','Answer'):!on?btn('unskip','Bring back',1):(must(id)?'':btn('skip','Skip',1))+(me?btn('open','Start'):free?btn('open','Start',1):later);
- return`<div class="ts ${on||s!=='todo'?'':'off'} ${me?'cur':''}" data-test="${id}"><div class="tx"><b>${s==='done'?'<span class="ok">✓</span> ':''}${T[id].n}${must(id)?'':' <small>optional</small>'}${weighs(id)&&s==='todo'&&on?' <small class="run">⚖ weigh the vat</small>':''}</b><small>${nx+say}</small></div>${go}</div>`};
-const testList=()=>ORD.filter(fits).map(testRow).join('')
+ const go=me&&(act||S.scr==='advice')?btn('cont',doRun(phase())):act?(s==='todo'&&on?later:''):s==='done'?btn('open',id==='mini'?'Another figure':'Repeat',1):s==='wait'?btn('eval','Answer'):!on?'':me?btn('open','Start'):free?btn('open','Start',1):later;
+ return`<div class="ts ${on||s!=='todo'?'':'off'} ${me?'cur':''}" data-test="${id}"><i class="no ${s==='done'?'ok':''}">${s==='done'?'✓':no}</i><div class="tx"><b>${T[id].n}${weighs(id)&&s==='todo'&&on?' <small class="run">⚖ weigh the vat</small>':''}</b><small>${nx+say}</small></div>${opt?`<button class="sw" role="checkbox" aria-checked="${!!on}" data-${on?'skip':'unskip'}="${id}" ${act?'disabled':''}>${on?'☑':'☐'} Include</button>`:''}${go}</div>`};
+/* Two groups: without the first no result can be given, in the second the user picks. */
+const testGroup=(t,d,l,from)=>{if(!l.length)return'';const n=l.filter(id=>st(id)==='done').length,of=l.filter(id=>st(id)!=='todo'||S.sel[id]).length;
+ return`<h3 class="grp">${t} <small>${n} of ${of} done</small></h3><p class="sm mut">${d}</p>`+l.map((id,i)=>testRow(id,from+i)).join('')};
+const testGroups=()=>{const l=ORD.filter(fits),a=l.filter(must),b=l.filter(id=>!must(id));
+ return testGroup('Needed','The result can be seen after these.',a,1)+testGroup('Extra','They tell more about the resin. Tick the ones you want.',b,a.length+1)};
+const testList=()=>testGroups()
  +(S.later.length?`<h3>Check later</h3><ul class="lat">${S.later.map(l=>`<li>${day(l.d)} - ${T[l.id].laterN}</li>`).join('')}</ul>`:'')
- +(st('town')==='done'?`<div class="row">${b('done',nextUp()?'Finish here, see the result':'See the result',1)}</div>`:labs()?'<p class="sm mut">The result can be seen after the Town test, not all tests are needed.</p>':'')
+ +(st('town')==='done'?`<div class="row">${b('done',nextUp()?'Finish here, see the result':'See the result',1)}</div>`:'')
  +`<details><summary>Manage this test</summary><div class="row">${b('edit','Name and type',1)}${b('copy','Save a copy to a file',1)}${inPage()?'':b('again','Start this resin over',1)+b('remove','Delete',1)}</div></details>`;
 /* What the buttons of the list do. true = the wizard has to show something now. */
 function pickTest(d){

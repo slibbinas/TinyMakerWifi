@@ -119,8 +119,8 @@ def answer(p, label):
 
 # Tests in three states; what the dashboard asked of the wizard is in LOG.
 LAB = """(active)=>{const L=window.LOG=[],R=[
- {id:'t1',name:'Anycubic WW Clear',from:'anycubic-ww-clear',slug:'',done:2,total:12,on:true,ph:'ready',step:'Wait',text:'next: Wait',state:active?'active':'started',last:5},
- {id:'t2',name:'Resione F69',from:'',slug:'resione-f69-black',done:1,total:9,on:true,ph:'ready',step:'Time',text:'next: Time',state:'started',last:4},
+ {id:'t1',name:'Anycubic WW Clear',from:'anycubic-ww-clear',slug:'',done:2,total:12,on:true,ph:'ready',step:'Wait',text:'next: Wait',plan:[['strip','Strips','done'],['base','First layers','done'],['rest','Wait','next'],['town','Town','todo'],['bend','Bending','off']],state:active?'active':'started',last:5},
+ {id:'t2',name:'Resione F69',from:'',slug:'resione-f69-black',done:1,total:9,on:true,ph:'ready',step:'Time',text:'next: Time',plan:[['strip','Strips','done'],['time','Time','next'],['pull','Stretching','todo']],state:'started',last:4},
  {id:'t3',name:'Elegoo Standard 2.0',from:'',slug:'',done:3,total:9,on:true,ph:'ready',step:'Time',text:'next: Time',state:'postponed',why:'waiting for a new film',last:3}];
  window.RUNS=R;const f=id=>R.find(r=>r.id===id);
  labUi={runs:()=>R,show:w=>{L.push(['show',w])},pull:async()=>{},renamed:async()=>{},model:n=>n==='Tooth'?{id:'t1',name:'Anycubic WW Clear',step:'rest'}:null,
@@ -151,19 +151,19 @@ def fits(p, sel='#resinsView'):
 @online
 @pytest.mark.stendas('fixed data')
 def test_sarasas(namai):
-    """„Resins“: viena derva - viena eilutė, savo derva pirma; dervai be profilio - tik kolba; po 10 puslapyje; filtrai; apačioje padėka gamintojams."""
+    """„Resins“: viena derva - viena eilutė, eilė pagal vardą; dervai be profilio - tik kolba; po 10 puslapyje; filtrai; apačioje padėka gamintojams."""
     p = namai
     go(p)
     assert p.visible('#resinsView') and not p.visible('#homeView')
     n = names(p)
-    assert n[0] == 'Anycubic WW Clear' and len(n) == 10 == len(set(n))
+    assert len(n) == 10 == len(set(n))
     assert 'on the printer' in row(p, 'Anycubic WW Clear').inner_text()
     assert p.page.locator('#rzBody .pager .meta').inner_text() == '1 / 2'
     assert p.page.locator('.rzFree img').count() == 2
     p.shot('Sąrašas', ('#resinsView',))
     press(p, 'pg:1')
     n += names(p)
-    assert len(n) == N_ALL and n[-2:] == ['Resione F69', 'Resione G217']
+    assert len(n) == N_ALL and n == sorted(n, key=str.lower)
     assert acts(p, 'Resione G217') == ['gflask'] and acts(p, 'Sunlu Toughness') == ['inst', 'inst']
     press(p, 'f:none')
     assert names(p) == ['Resione F69', 'Resione G217']
@@ -195,7 +195,9 @@ def test_idiegti_ir_isinstaliuoti(namai):
     go(p)
     p.page.fill('#rzQ', 'sunlu')
     p.wait(300)
+    before = names(p)
     press(p, 'inst:lib:sunlu-tough')
+    assert names(p) == before                                  # an install moves nothing
     p.until("!!resinById('sunlu-tough')")
     p.wait(600)
     assert profiles(p)['sunlu-tough']['testedBy'] == 'TinyMakerWiFi' and p.js('resinSel') == 'fast'
@@ -273,6 +275,8 @@ def test_du_sluoksnio_auksciai(namai):
     p.until("!!resinById('sunlu-tough-010')")
     p.wait(600)
     lab(p)
+    p.page.fill('#rzQ', 'sunlu')                              # by name it is on the second page
+    p.wait(300)
     assert acts(p, 'Sunlu Toughness') == ['like', 'flask', 'edit', 'del'] * 2
     t = row(p, 'Sunlu Toughness').inner_text()
     assert t.count('on the printer') == 2 and '0.05 mm, finer' in t and '0.10 mm, faster' in t and 'tested by TinyMakerWiFi' in t and '6 profiles by other owners' in t
@@ -395,10 +399,17 @@ def test_labs(namai):
     assert acts(p, 'Anycubic WW Clear')[1] == 'flask'
     press(p, 'tab:labs')
     t = p.text('rzBody')
-    assert 'Testing now' in t and '2 of 12 done, next: Wait' in t and 'Started (1)' in t and 'Postponed (1)' in t
+    assert '2 of 12, next: Wait' in t and 'Show the postponed (1)' in t
+    assert p.js("[...document.querySelectorAll('.rzPl tbody tr')].map(r=>r.querySelector('th').firstChild.textContent)") == ['Anycubic WW Clear', 'Resione F69']
+    dots = lambda i: p.js("[...document.querySelectorAll('.rzPl tbody tr')[%d].querySelectorAll('.bb')].map(e=>e.className.slice(3))" % i)
+    assert dots(0) == ['done', 'done', 'next', 'todo', 'off'] and dots(1) == ['done', 'next', 'todo']
+    assert p.js("[...document.querySelectorAll('.rzPl .v')].map(e=>e.textContent)") == ['Strips', 'First layers', 'Wait', 'Time', 'Town', 'Bending', 'Stretching']
     assert 'new film' not in t and not p.visible('#testBanner')              # the same is said on this page
     press(p, 'tpo')
     assert 'waiting for a new film' in p.text('rzBody')
+    left = lambda a: p.js("[...new Set([...document.querySelectorAll('.rzPl [data-a^=\"%s\"]')].map(e=>Math.round(e.getBoundingClientRect().left)))]" % a)
+    assert left('cont:') == left('sw:') and len(left('dt:')) == 1            # the buttons stand in columns
+    assert p.page.locator('.rzPl [data-a^="dt:"]').count() == 3
     p.shot('Resin labs', ('#resinsView',))
     fits(p)
     press(p, 'sw:t2')
