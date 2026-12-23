@@ -264,7 +264,7 @@ async function pickResin(){work('Reading the resins...');let l,q,m;
   +group('Tested by TinyMakerWiFi','Test it again yourself, starting from the published time.',lib,useLibrary,e=>[e.display||e.name,mine(r=>r.from===e.name)+(+e.layerHeight).toFixed(2)+' mm']);
  if(!h)return note('There are no resins to pick. Use New resin.');
  dlg(`<h2>Pick a resin</h2><div class="pick">${h}</div><div class="row">${b('close','Cancel',1)}</div>`)}
-const kindOf=r=>({type:r.type==='flex'?'flex':['tough','abs'].includes(r.type)?'tough':'std',clear:/clear|transparent/i.test(r.color||''),ww:r.wash==='water'});
+const kindOf=r=>({type:r.type==='flex'?'flex':['tough','abs'].includes(r.type)?'tough':'std',clear:r.clear===true||/clear|transparent/i.test(r.color||''),ww:r.wash==='water',thick:r.thick===true});
 /* Of two records of one resin the one begun and not finished, like labFind in the dashboard. */
 const begun=k=>{const l=Object.values(RECS).filter(r=>k(r)&&!((inPage()||labs())&&over(r))),r=l.find(x=>sum(x).on)||l[0];if(r){close();resume(r)}return!!r};
 function useProfile(p){if(begun(r=>r.from===p.name))return;close();

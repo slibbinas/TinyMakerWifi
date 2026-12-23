@@ -28,9 +28,9 @@ def pages(tmp_path_factory):
     subprocess.run([sys.executable, str(REPO / 'scripts' / 'build_lab.py'), '--out', str(out)], check=True, capture_output=True)
     (out / 'resin').mkdir()
     (out / 'resin' / 'queue.json').write_text(json.dumps({'v': 1, 'resins': [
-        {'slug': 'resione-ww123', 'name': 'Resione WW123', 'type': 'standard', 'color': 'crystal purple', 'wash': 'water',
+        {'slug': 'resione-ww123', 'name': 'Resione WW123', 'type': 'standard', 'color': 'crystal purple', 'clear': True, 'wash': 'water',
          'buy': 'https://tinymakerwifi.com/r/resione-ww123', 'state': 'queued', 'by': 'admin'},
-        {'slug': 'resione-g217', 'name': '<b>G217</b>', 'type': 'tough', 'color': 'clear', 'wash': 'ipa', 'buy': 'javascript:alert(1)', 'state': 'testing', 'by': 'admin'},
+        {'slug': 'resione-g217', 'name': '<b>G217</b>', 'type': 'tough', 'color': 'clear', 'thick': True, 'wash': 'ipa', 'buy': 'javascript:alert(1)', 'state': 'testing', 'by': 'admin'},
         {'slug': '../x', 'name': 'bad'}]}))
     (out / 'resin' / 'manifest.json').write_text(json.dumps({'profiles': [
         {'name': 'lib-resin', 'display': 'Library Resin', 'file': 'lib-resin.json', 'layerHeight': .05},
@@ -707,11 +707,13 @@ def test_derva_is_eiles_ir_bibliotekos(lab, printer):
     s = lab.page.evaluate('labUi.test.state().S')
     assert (s['name'], s['type'], s['ww'], s['slug'], s['known'], s['buy']) == \
         ('Resione WW123', 'std', True, 'resione-ww123', None, 'https://tinymakerwifi.com/r/resione-ww123')
+    assert s['clear'] and s['sel']['steps'] and s['sel']['tall'] and not s['thick']   # crystal purple is a clear resin
     lab.go('home')
     pick(lab, 'G217')
     s = lab.page.evaluate('labUi.test.state().S')
     assert (s['name'], s['type'], s['clear'], s['buy']) == ('<b>G217</b>', 'tough', True, '')
     assert s['sel']['clip'] and s['sel']['steps']                    # tough and clear: the tests of both
+    assert s['thick'] and lab.page.evaluate("labUi.runs().find(r=>r.id===labUi.test.state().S.id)?.plan.some(t=>t[0]==='rest')??labUi.test.state().S.sel.rest")
     lab.go('home')
     assert lab.page.locator('#labHost [data-resin]').count() == 2
     pick(lab, 'Library Resin')
