@@ -140,20 +140,20 @@ a{color:#84bcf8;text-decoration:none}a:hover{text-decoration:underline}
   // TinyLaser (Hanboost T1 engraver firmware) links this same form with ?device=tinylaser: its own name and
   // links, no TinyMaker test checklist or handled list, and the note is marked as an engraver's.
   var laser=q.get('device')==='tinylaser';
-  // Device switch: locked when the form was opened from a printer or engraver - ?fw= (dashboard
+  // Device switch (signed in as admin: always switchable): locked when the form was opened from a printer or engraver - ?fw= (dashboard
   // header, engraver) or a referrer on the local network or Connect (the dashboard's About link has
   // no ?fw=); else it reloads the form for the other device.
   (function(){var rh='';try{rh=document.referrer?new URL(document.referrer).hostname:'';}catch(_){}
-    var lock=!!fw||/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(rh)||/\.local$/.test(rh)||rh==='connect.tinymakerwifi.com',dv=laser?'l':'p',box=document.getElementById('devsel'),
+    var adm=!!document.querySelector('nav.adm'),from=!!fw||/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(rh)||/\.local$/.test(rh)||rh==='connect.tinymakerwifi.com',lock=from&&!adm,dv=laser?'l':'p',box=document.getElementById('devsel'),
     ic={p:'<svg class="m" viewBox="0 0 64 64"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg>',
         l:'<svg class="m" viewBox="0 0 32 32"><rect x="10.8" y="10.3" width="10.4" height="4" rx="1" fill="#a3561c"/><rect x="14.9" y="14" width="2.2" height="2" fill="#a3561c"/><path d="M16 16v8" stroke="#3c78ff" stroke-width="2.4" stroke-linecap="round"/><path d="M7 24.3h18" stroke="#e8720c" stroke-width="1.9" stroke-linecap="round"/></svg>'},
     lk='<svg class="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     nm={p:'TinyMaker printer',l:'TinyLaser engraver'};
     box.className='devsel'+(lock?' lock':'');
     box.innerHTML='<div role="radiogroup" aria-label="Device">'+['p','l'].map(function(d){return '<button type="button" role="radio" data-dev="'+d+'" aria-checked="'+(d===dv)+'"'+(d===dv?' class="on"':'')+(lock?' disabled':'')+'>'+ic[d]+nm[d]+(lock&&d===dv?lk:'')+'</button>';}).join('')+'</div>';
-    if(lock){var h=document.getElementById('devHint');h.textContent='Set by the '+(laser?'engraver':'printer')+' you opened this form from.';h.hidden=false;}
-    else box.addEventListener('click',function(e){var b=e.target.closest('button[data-dev]');if(!b||b.dataset.dev===dv)return;
-      var u=new URL(location.href);if(b.dataset.dev==='l')u.searchParams.set('device','tinylaser');else u.searchParams.delete('device');location.replace(u);});})();
+    if(from){var h=document.getElementById('devHint');h.textContent=lock?'Set by the '+(laser?'engraver':'printer')+' you opened this form from.':'Opened from the '+(laser?'engraver':'printer')+'.';h.hidden=false;}
+    if(!lock)box.addEventListener('click',function(e){var b=e.target.closest('button[data-dev]');if(!b||b.dataset.dev===dv)return;
+      var u=new URL(location.href);u.searchParams.delete('fw');u.searchParams.delete('build');if(b.dataset.dev==='l')u.searchParams.set('device','tinylaser');else u.searchParams.delete('device');location.replace(u);});})();
   if(laser){
     document.title='TinyLaser - feedback';
     document.getElementById('brandName').textContent='TinyLaser';
