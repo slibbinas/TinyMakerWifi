@@ -172,7 +172,7 @@ def test_sarasas(namai):
     assert p.visible('#resinsView') and not p.visible('#homeView')
     n = names(p)
     assert len(n) == 20 == len(set(n))
-    assert 'tested by TinyMakerWiFi, 2026-' in row(p, 'Anycubic WW Clear').inner_text() and 'on the printer' not in p.text('rzBody')
+    assert 'tested by TinyMakerWiFi, 2026-' in row(p, 'Anycubic WW Clear').inner_text() and p.text('rzBody').count('on the printer') == 1      # said once, beside the name
     assert p.page.locator('#rzBody .pager .meta').inner_text() == '1 / 2'
     assert p.page.locator('.rzFt img').evaluate_all('l=>l.map(i=>i.alt)') == ['Resione', 'SUNLU']
     assert 'with the help of Resione and SUNLU. They' in p.page.locator('.rzFt').inner_text()
@@ -227,6 +227,7 @@ def test_suskleistas(namai):
     p.wait(300)
     assert folds('true') == 1 and acts(p, 'Sunlu Toughness') == ['inst', 'inst'] and '👍 21' not in r.inner_text()
     press(p, 'exall')
+    assert 'on the printer' in row(p, 'Anycubic WW Clear').locator('.rzHd').inner_text() and 'on the printer' not in r.inner_text()   # unfolded too
     assert folds('false') == 0 and p.page.locator('[data-a="exall"]').inner_text() == 'Collapse all'
     press(p, 'exall')
     assert folds('true') == 0
@@ -299,6 +300,9 @@ def test_idiegti_ir_isinstaliuoti(namai):
     p.wait(600)
     assert profiles(p)['sunlu-tough']['testedBy'] == 'TinyMakerWiFi' and p.js('resinSel') == 'fast'
     assert acts(p, 'Sunlu Toughness') == ['like', 'use', 'flask', 'edit', 'del', 'inst'] and not p.visible('#confirmModal')
+    press(p, 'open:sunlu toughness')
+    assert 'both layer heights · 0.05 mm is on the printer' in p.page.locator('#rzBody .rzAh').first.inner_text()
+    press(p, 'back')
     p.click('#homeViewButton')
     p.click('#homeResinButton')
     assert 'Sunlu Toughness' in p.text('resinModalList') and 'Resione G217' not in p.text('resinModalList')
@@ -353,6 +357,8 @@ def test_kito_savininko_profilis(namai):
     p.until("resinRows.some(r=>r.regularExposure===16)")
     p.wait(600)
     assert p.page.locator('#rzBody [data-a="like:p0000000005"]').count() == 1
+    a = p.page.locator('#rzBody .rzAu', has=p.page.locator('[data-a="like:p0000000005"]'))
+    assert 'on the printer' in a.locator('.rzAh').inner_text() and 'on the printer' not in heads.first.inner_text()
     press(p, 'inst:p0000000003')
     answer(p, 'Replace mine')
     p.wait(900)

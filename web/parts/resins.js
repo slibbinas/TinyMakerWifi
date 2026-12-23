@@ -182,7 +182,7 @@ const rzList=()=>{
       const mine=g.on.filter(p=>!g.profs.some(o=>of(o)===p)),show=[...us,...ot.filter(fits).sort((a,b)=>a.lh-b.lh)],more=ot.filter(o=>!show.includes(o)).length;
       const run=g.run&&!g.on.some(p=>(rzOpenRun(p.name)||{}).id===g.run.id),twin=p=>g.on.some(x=>x!==p&&x.display===p.display&&rzMm(x.layerHeight)===rzMm(p.layerHeight));
       const op=rzOpenG(g),has=g.on.length||g.profs.length,up=rzLikes(g);
-      const sub=run?rzTesting(g.run):!has?'no profile yet':op?'':rzSum(g)+' mm'+(g.on.length?' · <em>on the printer</em>':'')+(g.run?' · '+rzTesting(g.run):'');
+      const sub=run?rzTesting(g.run):!has?'no profile yet':[op?'':rzSum(g)+' mm',g.on.length?'<em>on the printer</em>':'',op?'':rzTesting(g.run)].filter(Boolean).join(' · ');
       const line=(p,o)=>`<div class='rzR rzS'><span class='n${p&&p.name===resinSel?' on':''}'>${rzTop(p,o)}<small>${rzSub(p,o,p&&!o?(twin(p)?p.display+' ('+p.name+')':p.display!==g.name?p.display:''):'')}</small></span><span class='rzA'>${rzActs(p,o)}</span></div>`;
       return `<div class='rzGr' data-go='open:${rzEsc(g.id)}'>`+`<div class='rzR rzHd'>${has?`<button type='button' class='rzTg' aria-expanded='${op}' aria-label='${op?'Hide':'Show'} the profiles of ${rzEsc(g.name)}' data-a='tg:${rzEsc(g.id)}'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 3l5 5-5 5'/></svg></button>`:`<span class='rzTg'></span>`}<span class='rzNm'><button type='button' class='n${v?' on':''}' data-a='open:${rzEsc(g.id)}'>${rzEsc(g.name)} ›</button>${buyLink(rzBuy(g))}<small>${sub}</small></span>${(f=>f&&`<span class='rzA'>${f}</span>`)((up&&!op?`<span class='rzUpN'>👍 ${up}</span>`:'')+(run||!has?rzGFlask(g):''))}</div>`+(op?mine.map(p=>line(p)).join('')+show.map(o=>line(of(o),o)).join(''):'')+(op&&more?`<div class='rzR rzS'><button type='button' class='n rzMo' data-a='open:${rzEsc(g.id)}'>+ ${rzMore(more,show.some(o=>!rzUs(o)))} ›</button></div>`:'')+`</div>`;
     }).join('')||`<p class='hint'>${load?'Loading…':'Nothing found.'}</p>`)+
@@ -222,6 +222,8 @@ const rzOne=g=>{
   l.push(...[...by.values()].sort((a,b)=>b.up-a.up));
   l.forEach(x=>x.l.sort((a,b)=>rzLh(a)-rzLh(b)));
   const vat=x=>x.l.some(y=>y.p&&y.p.name===resinSel);
+  // Of an author: whether it is on the printer, and which layer height when only one is.
+  const onIt=x=>{const p=x.l.filter(y=>y.p);return p.length?` · <em>${p.length<x.l.length&&x.l.length<3?rzMm(rzLh(p[0]))+' is ':''}on the printer</em>`:'';};
   // Open at first: the author of what is in the vat, or the first one. Decided once the lists are here.
   const first=rz.first||(l.find(vat)||l[0]||{}).k;if(resinLib&&commList)rz.first=first;
   us.forEach(o=>rzPhotoLoad(o.e));
@@ -233,7 +235,7 @@ const rzOne=g=>{
       return (o.e.notes&&(!same||!i)?`<p class='rzNote'>${same?'':`<b>${h}</b>`}${rzEsc(o.e.notes)}</p>`:'')+
         (lab?`<details class='rzNote'><summary>${h?h+'test results':'Test results'}</summary>${lab.tests.map(t=>`<div>${rzEsc(t.name)}: ${rzEsc(t.done?t.result||'done':'not done')}</div>`).join('')}</details>`:'');}).join('');};
   const block=x=>{const op=rz.op[x.k]==null?x.k===first:rz.op[x.k],h=[...new Set(x.l.map(y=>rzMm(rzLh(y))))];
-    return `<section class='rzAu'><button type='button' class='rzAh' data-a='au:${rzEsc(x.k)}' aria-expanded='${op}'><i>${op?'▾':'▸'}</i><b>${rzEsc(x.t)}</b><span>${h.length>1?'both layer heights':h[0]+' only'}${!op&&x.up?' · 👍 '+x.up:''}${!op&&vat(x)?` · <em>in the vat</em>`:''}</span></button>`+
+    return `<section class='rzAu'><button type='button' class='rzAh' data-a='au:${rzEsc(x.k)}' aria-expanded='${op}'><i>${op?'▾':'▸'}</i><b>${rzEsc(x.t)}</b><span>${h.length>1?'both layer heights':h[0]+' only'}${!op&&x.up?' · 👍 '+x.up:''}${!op&&vat(x)?` · <em>in the vat</em>`:onIt(x)}</span></button>`+
       (op?`<div class='rzAb'>${x.l.map(line).join('')}<div class='rzPs'>${pics(x)}</div>${rzTable(x.l)}${more(x)}</div>`:'')+`</section>`;};
   return `<div class='rzBack'>${rzLink('back','‹ Resin library')}</div><h2>${rzEsc(g.name)}<span class='rzBuy'>${buyLink(rzBuy(g))}</span></h2>`+
     (rz.op.all?l:l.slice(0,RZ_AU)).map(block).join('')+(l.length>RZ_AU&&!rz.op.all?rzLink('au:all','Show all '+l.length):'')+
