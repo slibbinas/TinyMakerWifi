@@ -22,7 +22,8 @@ const RZ_FLASK=['',`<path d='M5.8 16.2L4.6 18.2A1.9 1.9 0 0 0 6.3 21h11.4a1.9 1.
   `<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>${fill}<path d='M9 3h6M10 3v6L4.6 18.2A1.9 1.9 0 0 0 6.3 21h11.4a1.9 1.9 0 0 0 1.7-2.8L14 9V3' stroke='var(--fl)'/>${i===2?`<path d='M9 16l2.2 2.1 3.9-4.2' stroke='#1b1b1e' stroke-width='2.2'/>`:''}</svg>`);
 // A drop over the vat: put this resin in; full and orange when it is there.
 const RZ_VAT=['none','currentColor'].map(f=>`<svg viewBox='0 0 24 24' width='20' height='20' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 1.5c2.4 3 4 5 4 7.3a4 4 0 0 1-8 0c0-2.3 1.6-4.3 4-7.3z' fill='${f}'/><path d='M2.5 14v5.5a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2V14M6.5 17.5h11'/></svg>`);
-const RZ_SHARE=`<svg viewBox='0 0 16 16' width='15' height='15' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='3.6' r='1.9'/><circle cx='4' cy='8' r='1.9'/><circle cx='12' cy='12.4' r='1.9'/><path d='M5.7 7.1 10.3 4.5M5.7 8.9l4.6 2.6'/></svg>`;
+// The dots fill when others can have it.
+const RZ_SHARE=['none','currentColor'].map(f=>`<svg viewBox='0 0 16 16' width='15' height='15' fill='${f}' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='3.6' r='1.9'/><circle cx='4' cy='8' r='1.9'/><circle cx='12' cy='12.4' r='1.9'/><path d='M5.7 7.1 10.3 4.5M5.7 8.9l4.6 2.6'/></svg>`);
 const rzIcon=(a,h,t,c)=>`<button type='button' class='rbIcon rzI${c?' '+c:''}' data-a='${rzEsc(a)}' title='${t}' aria-label='${t}'>${h}</button>`;
 
 const RZ_DL=`<svg viewBox='0 0 24 24' width='20' height='20' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 4v11M7 10.5l5 5 5-5M5 20h14'/></svg>`;
@@ -40,7 +41,10 @@ const rzTested=name=>rzRuns().filter(r=>(r.from===name||r.also===name)&&r.state=
 const rzTesting=r=>r?(r.state==='postponed'?'test postponed':'in testing')+', '+r.done+' of '+r.total:'';
 const rzFlask=name=>{if(!labCard)return'';const s=rzOpenRun(name)?1:rzTested(name)?2:0;
   return rzIcon('flask:'+name,RZ_FLASK[s],['Test it in Resin labs','Go on with the test','Test result'][s]);};
-const rzShareIcon=name=>rzTested(name)?rzIcon('share:'+name,RZ_SHARE,'Share it'):'';
+// Orange once it is sent; grey again when it may be shared (anew): not published, or tested again since.
+const rzShareIcon=name=>{const t=rzTested(name),s=commShareOf(name);if(!t)return'';
+  const st=!commDone(s,t)?0:s.status==='published'?2:1;
+  return rzIcon('share:'+name,RZ_SHARE[st===2?1:0],['Share it','In review','Shared'][st],st?'rzSent':'');};
 
 /* ---- numbers of the library profiles: the list has none, each file has them ---- */
 const rzLib={};let rzLibBusy=false;

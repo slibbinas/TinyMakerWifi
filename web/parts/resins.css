@@ -47,6 +47,7 @@
 .rbIcon.rzDl,.rbIcon.rzDl:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:#fff}.rbIcon.rzDl:hover:not(:disabled){filter:brightness(1.1)}
 .rbIcon.rzDl.wait{opacity:1;background:var(--accent)}.rzDl.wait svg{display:none}.rzDl.wait::before{content:'';width:16px;height:16px;border:2.5px solid #fff;border-right-color:transparent;border-radius:50%;animation:rzSpin .8s linear infinite}@keyframes rzSpin{to{transform:rotate(1turn)}}
 .rbIcon.rzVat.on,.rbIcon.rzVat.on:hover{border-color:var(--accent);color:var(--accent);background:none;cursor:default}
+.rbIcon.rzSent{color:var(--accent)}
 .rzPh{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.rzPh img{height:150px;max-width:100%;border-radius:8px;object-fit:cover;display:block}
 .rz .rzPh button{width:92px;height:92px;padding:0;border:0;border-radius:8px;background:var(--tile);color:var(--text);font-size:22px;overflow:hidden}.rzPh button img{width:92px;height:92px}
 .rzNote{white-space:pre-wrap;font-size:14px;margin:0 0 14px}.rzNote summary{cursor:pointer;color:var(--link)}

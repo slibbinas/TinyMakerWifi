@@ -133,6 +133,32 @@ def test_dalijimasis(namai):
 
 @pytest.mark.tinklas(COMM, comm_route)
 @pytest.mark.stendas('fixed data')
+def test_dalijimosi_zenklas(namai):
+    """Ženklas: pilkas - galima dalintis, oranžinis - peržiūrima, oranžinis pilnas - paviešinta; atmetus ar ištestavus iš naujo vėl pilkas."""
+    p = namai
+    p.page.evaluate(TESTED)
+    p.click('#resinsViewButton')
+    p.until("commList&&commState===''")                 # its own first read is over
+
+    def icon(where='#rzBody'):
+        b = p.page.locator(where + ' [data-a^="share:"]').first
+        return b.get_attribute('title'), 'rzSent' in b.get_attribute('class'), b.locator('svg').get_attribute('fill')
+    for status, created, want in (('pending', 1, ('In review', True, 'none')), ('published', 9e15, ('Shared', True, 'currentColor')),
+                                  ('published', 1, ('Share it', False, 'none')), ('rejected', 9e15, ('Share it', False, 'none'))):
+        shares(status)
+        MINE[0]['created'] = created
+        p.js('commLoad(true)')
+        p.wait(500)
+        assert icon() == want, status
+    shares('pending')
+    p.js("openView('home');commLoad(true)")
+    p.click('#homeResinButton')
+    p.wait(500)
+    assert icon('#resinModalList') == ('In review', True, 'none')
+
+
+@pytest.mark.tinklas(COMM, comm_route)
+@pytest.mark.stendas('fixed data')
 def test_dalijimasis_abiem_auksciais(namai):
     """Ištestuoti abu aukščiai - abu pažymėti ir išsiunčiami kartu; nepavykus antram, pakartojama tik jis."""
     p = namai
