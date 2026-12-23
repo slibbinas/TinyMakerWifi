@@ -78,12 +78,37 @@ async function postpone(id,why){const r=RECS[id];if(!r)return;
  if(r.run&&!r.run.ended&&(B.status()||{}).busy)throw new Error('This test is printing now. Wait for the print to end.');
  setState(r,'postponed',String(why||'').trim().slice(0,80));mark(r);await flush().catch(()=>{})}
 
+/* ---- what was done in a test ----
+   Every print of it, the first one first: {p: the record, h: heading, t: what was answered}.
+   The timed tests and the figures keep all of them, the others the last one. */
+let unfold='';                     // the test unfolded in a list: resin/test
+const foldKey=id=>S.id+'/'+id;
+function pastOf(id){const r=S.res[id];if(!r||r.st!=='done')return[];
+ const m=T[id].model,l=id==='base'?S.bases:id==='rest'?S.rests:id==='time'||id==='town'?S.prints.filter(p=>p.model===m):id==='mini'?S.figs:id==='steps'?S.clr:[r],
+  h=p=>id==='strip'?'Strip no. '+esc(p.a.bar):id==='base'?p.base+' s':id==='rest'?esc(p.a.s)+' s wait':id==='mini'&&FIG[p.a.fig]?FIG[p.a.fig].n+', '+f1(p.t)+' s':f1(p.t)+' s',
+  t=p=>id==='strip'?'':id==='base'?saidBase(p.a):id==='rest'?(p.a.w?p.a.w==='same'?'sides smooth':'waves on the sides':''):id==='time'||id==='town'?said(p.a):out(id,p.a),
+  mine=p=>id==='base'?p.base===r.base:id==='rest'?p.a.s===r.a.s:(id==='time'||id==='town')&&f1(p.t)===f1(r.t),
+  a=l.length?l:[r],last=a.length>1?a.findLastIndex(mine):-1;
+ return a.map((p,i)=>({p,h:h(p),t:t(p),on:i===last}))}
+const pastTx=id=>pastOf(id).map(({p,h,t,on})=>{const w=p.w&&nf(p.w.a)?p.w:null,d=p.at?new Date(p.at).toLocaleDateString():'';
+ return`<div class="tr"><p class="hd"><b>${h}</b>${on?'<span class="ok sm">✓ chosen</span>':''}<small>${d}</small></p>${t?`<p>${t[0].toUpperCase()+t.slice(1)}.</p>`:''}${w?`<p class="sm mut">Vat ${esc(w.b)} g before, ${esc(w.a)} g after</p>`:''}${p.note?`<p class="sm mut nt">${esc(p.note)}</p>`:''}${p.ph.length?`<div class="ph">${p.ph.map(x=>`<button data-big="${x.n}" data-cap="${T[id].n}, ${h}${d?', '+d:''}" aria-label="Show the photo larger">${photo(x)}</button>`).join('')}</div>`:''}</div>`}).join('');
+/* Clicks that only show what is there. at: the shadow root of the list. */
+function lookAt(d,at,redraw){
+ if(d.past){const k=foldKey(d.past);unfold=unfold===k?'':k;redraw();const n=at.querySelector(`[data-past="${d.past}"]`);if(n)n.focus({preventScroll:true});return true}
+ if(!d.big)return false;if(!urls[d.big])return true;
+ const g=document.createElement('dialog');g.className='bigp';g.innerHTML=`<img alt=""><div class="row"><span class="sm mut"></span><button class="sec">Close</button></div>`;
+ g.querySelector('img').src=urls[d.big];g.querySelector('span').textContent=d.cap;
+ g.onclick=e=>{e.stopPropagation();if(e.target===g||e.target.closest('button'))g.close()};g.onclose=()=>g.remove();at.append(g);g.showModal();return true}
+
 /* ---- the tests of one resin ---- */
 const testRow=(id,no)=>{const s=st(id),on=S.sel[id],act=live(),cur=act||S.scr==='advice'?S.step:next(),me=id===cur,free=S.found&&st('town')==='done',opt=!must(id)&&s==='todo';
  const say=s==='done'?res(id):s==='wait'?'Printed, waits for your answers':T[id].d+(T[id].time===UNKNOWN?'':', '+(T[id].pick||'')+T[id].time)+(T[id].raw?', model not tried yet':'');
  const btn=(k,t,sec)=>`<button class="${sec?'sec':''}" data-${k}="${id}">${t}</button>`,later=labs()?'':'<span class="lt">later</span>',nx=labs()&&me&&s==='todo'&&on&&!act?'Next: ':'';
- const go=me&&(act||S.scr==='advice')?btn('cont',doRun(phase())):act?(s==='todo'&&on?later:''):s==='done'?btn('open',id==='mini'?'Another figure':'Repeat',1):s==='wait'?btn('eval','Answer'):!on?'':me?btn('open','Start'):free?btn('open','Start',1):later;
- return`<div class="ts ${on||s!=='todo'?'':'off'} ${me?'cur':''}" data-test="${id}"><i class="no ${s==='done'?'ok':''}">${s==='done'?'✓':no}</i><div class="tx"><b>${T[id].n}${weighs(id)&&s==='todo'&&on?' <small class="run">⚖ weigh the vat</small>':''}</b><small>${nx+say}</small></div>${opt?`<button class="sw" role="checkbox" aria-checked="${!!on}" data-${on?'skip':'unskip'}="${id}" ${act?'disabled':''}>${on?'☑':'☐'} Include</button>`:''}${go}</div>`};
+ const go=me&&(act||S.scr==='advice')?btn('cont',doRun(phase())):act?(s==='todo'&&on?later:''):s==='done'?'':s==='wait'?btn('eval','Answer'):!on?'':me?btn('open','Start'):free?btn('open','Start',1):later;
+ if(s==='done'){const o=unfold===foldKey(id);
+  return`<div class="ts ${me?'cur':''}" data-test="${id}"><button class="th" data-past="${id}" aria-expanded="${o}"><i class="no ok">✓</i><span class="tx"><b>${T[id].n}</b><small>${say}</small></span><svg class="ar" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button>${go}</div>`
+   +(o?`<div class="dt" data-of="${id}">${pastTx(id)}${act?'':`<div class="row">${btn('open',id==='mini'?'Another figure':'Repeat',1)}</div>`}</div>`:'')}
+ return`<div class="ts ${on||s!=='todo'?'':'off'} ${me?'cur':''}" data-test="${id}"><i class="no">${no}</i><div class="tx"><b>${T[id].n}${weighs(id)&&s==='todo'&&on?' <small class="run">⚖ weigh the vat</small>':''}</b><small>${nx+say}</small></div>${opt?`<button class="sw" role="checkbox" aria-checked="${!!on}" data-${on?'skip':'unskip'}="${id}" ${act?'disabled':''}>${on?'☑':'☐'} Include</button>`:''}${go}</div>`};
 /* Two groups: without the first no result can be given, in the second the user picks. */
 const testGroup=(t,d,l,from)=>{if(!l.length)return'';const n=l.filter(id=>st(id)==='done').length,of=l.filter(id=>st(id)!=='todo'||S.sel[id]).length;
  return`<h3 class="grp">${t} <small>${n} of ${of} done</small></h3><p class="sm mut">${d}</p>`+l.map((id,i)=>testRow(id,from+i)).join('')};
@@ -106,12 +131,13 @@ function list(host,id){
  if(!host.shadowRoot){const s=host.attachShadow({mode:'open'});s.innerHTML='<style>'+CSS_TEXT+'</style><div class="wrap"></div>';
   s.addEventListener('click',e=>{const x=e.target.closest('button'),r=RECS[lists.get(host)];if(!x||!r)return;const d=x.dataset;
    if(d.go==='copy')return as(r,()=>{exportRec()});
+   if(d.past||d.big)return as(r,()=>{lookAt(d,s,drawLists)});
    if(d.skip||d.unskip)return as(r,()=>{pickTest(d)});
    S=r;if(d.go)GO[d.go]();else pickTest(d);B.openLab()})}
  lists.set(host,id);drawLists()}
 function drawLists(){for(const[h,id]of lists){if(!h.isConnected){lists.delete(h);continue}
  const r=RECS[id],w=h.shadowRoot.querySelector('.wrap'),t=r?as(r,testList):'';h.dataset.theme=themeNow();
- if(h.said!==t){h.said=t;const open=w.querySelector('details[open]');w.innerHTML=t;if(open&&w.querySelector('details'))w.querySelector('details').open=true}}}
+ if(h.said!==t){h.said=t;const open=w.querySelector('details[open]');w.innerHTML=t;if(open&&w.querySelector('details'))w.querySelector('details').open=true;fillPhotos(w)}}}
 /* The dashboard has given a profile another name: its tests go with it. */
 async function renamed(was,now){
  if(!cardRead)await pull();
