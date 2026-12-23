@@ -115,6 +115,7 @@ const commShareForm=async p=>{
   const B=(id,t,sec)=>`<button type='button' id='${id}'${sec?" class='button secondary'":''}>${t}</button>`;
   const head=`<h2>Share ${rzEsc(p.display)}</h2>`;
   const other=((rzAll().find(g=>g.on.includes(p))||{}).on||[]).filter(q=>rzMm(q.layerHeight)!==rzMm(p.layerHeight)&&rzTested(q.name));
+  const both=((rzAll().find(g=>g.on.includes(p))||{}).on||[]).some(q=>rzMm(q.layerHeight)!==rzMm(p.layerHeight));
   const q=other.find(q=>!commDone(commShareOf(q.name),rzTested(q.name))),was2=q?null:other[0];   // was2: the other height, shared before
   card.innerHTML=head+`<p class='hint'>Loading…</p>`;show('commModal',true);
   let l=[],models={};
@@ -131,7 +132,7 @@ const commShareForm=async p=>{
   const before=was2?`<div class='csH'>${sent(was2,commShareOf(was2.name).status==='published'?'shared already':'in review already')}</div>`:'';
   card.innerHTML=head+(was2&&was2.layerHeight<p.layerHeight?before:'')+l.map((x,i)=>{const t=line(x.p);
     return `<div class='csH' id='csH${i}'>${two?`<label class='rzCk'><input type='checkbox' id='csOn${i}' checked><span>${t}</span></label>`:`<div>${t}</div>`}<div class='rzPh' id='csPh${i}'></div><input type='file' id='csFile${i}' accept='image/jpeg,image/png' multiple hidden></div>`;}).join('')+(was2&&was2.layerHeight>p.layerHeight?before:'')+
-    (other.length?'':`<p class='csH csM'><b>${miss}</b> is not tested yet. You can share ${mm(l[0])} now and add ${miss} later to make it complete.</p>`)+
+    (other.length?'':`<p class='csH csM'><b>${miss}</b> is not ${both?'tested yet':'on the printer'}. You can share ${mm(l[0])} now and add ${miss} later to make it complete.</p>`)+
     `<small>1 to 3 photos of the print${two?' for each layer height':''}. Only the print: no people, text or anything else.</small>
     <label>Notes<textarea id='csNotes' rows='3' maxlength='600' placeholder='e.g. washed 3 min, cured 5 min'>${rzEsc(was)}</textarea></label>
     <label>Your name (optional)<input type='text' id='csNick' maxlength='30' value='${rzEsc(commLs('tmCommunityNick')||'')}'></label>

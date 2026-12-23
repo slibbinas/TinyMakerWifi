@@ -1781,6 +1781,9 @@ def test_labs_sverimas_ir_rezultatas(labs, printer):
     if not lab.has('.now'):
         lab.go('done')
     page.locator('#labHost .now', has_text='14.0 s').wait_for()
+    for t, res, on in (('9.9', "{st:'done',t:9.9,a:{v:'ok'}}", True), ('null', 'undefined', False)):
+        page.evaluate("()=>{const{S}=labUi.test.state();S.tall=%s;S.res.tall=%s;labUi.test.draw()}" % (t, res))
+        assert page.locator('#labHost #t10').is_checked() is on       # 0.10 mm that printed well is saved too, a calculated one only if asked for
     lab.go('save')                                                   # as new: the old one stays
     assert page.locator('#labHost #pn').input_value() == 'Alpha (mine)'
     lab.go('close')

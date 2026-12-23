@@ -152,9 +152,11 @@ const rzMore=(n,m)=>n+(m?' more':'')+(n>1?' profiles by other owners':' profile 
    layer height and times, who tested or shared it and when. */
 const rzSrc=p=>{const id=p.builtin?'':rzFrom(p),lib=id.startsWith('lib:'),e=id&&(lib?resinLib:commList||[]).find(x=>lib?'lib:'+x.name===id:x.id===id);
   return e?{id,by:lib?RZ_US:e.nick||'another owner',vals:lib?rzLib[e.name]||null:e.vals,up:(lib?commLibUp[e.name]:e.up)|0,e}:null;};
+// The server writes the time in milliseconds; shown as the day here, 2026-12-23.
+const rzDay=t=>{const d=new Date(+t||NaN),n=x=>String(x).padStart(2,'0');return isNaN(d)?'':d.getFullYear()+'-'+n(d.getMonth()+1)+'-'+n(d.getDate());};
 const rzWho=(p,o,date)=>{                // date: the author is said above the line already
   const own=p&&p.testedBy&&(!o||p.testedBy!==RZ_US&&rzChanged(p));   // tested again here: that is what its numbers come from
-  const [who,on]=own?['tested by '+p.testedBy,p.testedOn]:!o?['','']:rzUs(o)?['tested by '+RZ_US,(o.vals||{}).tested_on||(p||{}).testedOn]:['by '+o.by,String(o.e.published||'').slice(0,10)];
+  const [who,on]=own?['tested by '+p.testedBy,p.testedOn]:!o?['','']:rzUs(o)?['tested by '+RZ_US,(o.vals||{}).tested_on||(p||{}).testedOn]:['by '+o.by,rzDay(o.e.published)];
   return date&&o&&!own?on||'':who+(who&&on?', '+on:'');};
 const rzTop=(p,o)=>{const v=o&&o.vals||{};return rzEsc(resinSub(p||{layerHeight:o.lh,baseExposure:v.base_exposure,regularExposure:v.regular_exposure}));};
 const rzSub=(p,o,own,date)=>{const t=p&&rzTested(p.name),w=rzWho(p,o,date);

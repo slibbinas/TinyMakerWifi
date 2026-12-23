@@ -4,6 +4,7 @@ wait or are postponed), the test block above the page and what a test asks befor
 print. The wizard is replaced by a small one that only keeps states (LAB).
 The library, the queue and the community server answer with fixed data (marker `tinklas`)."""
 import re
+from datetime import datetime
 
 import pytest
 from test_spausdinimas import start
@@ -34,7 +35,7 @@ def vals(lh, t):
 
 
 def share(n, display, lh, t, nick='', up=0, day=10):
-    d = '2026-12-%02d' % day
+    d = int(datetime(2026, 12, day, 12).timestamp() * 1000)      # milliseconds, as the server sends it
     return dict(id='p%010d' % n, nick=nick, display=display, vals=vals(lh, t), notes='', model=None, photos=1,
                 created=d, published=d, installs=0, up=up)
 

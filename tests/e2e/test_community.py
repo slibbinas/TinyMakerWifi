@@ -3,6 +3,7 @@ resin, the like and the answer to a share. The lists are the Resins page. The
 community server answers with fixed data (marker `tinklas`) and remembers
 what it was sent (SENT), so the tests see exactly what left the browser."""
 import json
+from datetime import datetime
 
 import pytest
 
@@ -22,7 +23,7 @@ def vals(lh, t):
 
 
 def share(n, display, lh, t, nick='', up=0, day=10):
-    d = '2026-12-%02d' % day
+    d = int(datetime(2026, 12, day, 12).timestamp() * 1000)      # milliseconds, as the server sends it
     return dict(id='p%010d' % n, nick=nick, display=display, vals=vals(lh, t), notes='', model=None, photos=1,
                 created=d, published=d, installs=0, up=up)
 
@@ -108,7 +109,7 @@ def test_dalijimasis(namai):
     p.page.wait_for_selector('#csNotes')
     t = modal(p)
     assert 'tested 9 of 12' in t and 'free to use (CC0)' in t and p.js('csNotes.value') == 'Washed 3 min'
-    assert p.page.locator('#csPh0 img').count() == 1 and '0.05 mm is not tested yet' in t and p.text('csGo') == 'Share 0.10 mm'
+    assert p.page.locator('#csPh0 img').count() == 1 and '0.05 mm is not on the printer' in t and p.text('csGo') == 'Share 0.10 mm'
     p.shot('Dalijimosi forma', ('#commModal .modalCard',))
     p.click('#csPh0 button >> nth=0')                       # the only photo taken out: nothing to send
     assert p.page.locator('#csGo').is_disabled()
