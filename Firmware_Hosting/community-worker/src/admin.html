@@ -32,11 +32,15 @@ dialog{width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:20px;bo
 dialog h2{margin:0 0 8px;font-size:18px;overflow-wrap:anywhere}dialog p{margin:0;color:var(--muted)}dialog textarea{width:100%;box-sizing:border-box;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;resize:vertical}dialog div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
 #done{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:12px 18px;border:2px solid var(--ok);border-radius:12px;background:var(--card);box-shadow:0 6px 24px rgba(0,0,0,.4);z-index:8}#done:empty{display:none}
 .seg{display:inline-flex;max-width:100%;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card)}.seg button{background:none;color:var(--muted);border-radius:999px;padding:8px 14px;min-height:36px;white-space:nowrap}.seg button[aria-pressed=true]{background:var(--accent);color:#fff}.seg b{font-weight:600;margin-left:6px;opacity:.85}@media(max-width:480px){.seg button{padding:8px 10px;font-size:14px}}
+/* The same menu as on /fleet, /crash/inbox, /feedback/inbox and /feedback/ (feedback-worker): change both. */
+.adm{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 16px;flex-wrap:wrap}.adm a{padding:8px 14px;color:var(--muted);text-decoration:none;font-weight:600;font-size:13.5px;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}.adm a:hover{color:var(--text)}.adm a.on{color:var(--accent);border-bottom-color:var(--accent)}.adm .s{display:none}
+@media(max-width:560px){.adm{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.adm a{padding:8px 7px;font-size:13px}.adm .l{display:none}.adm .s{display:inline}}
 </style><script>/* before the first paint; ?theme= comes from the page that led here */
 (()=>{let t=new URLSearchParams(location.search).get('theme');try{if(t==='light'||t==='dark')localStorage.setItem('tmTheme',t);else t=localStorage.getItem('tmTheme')}catch(e){}if(t==='light'||t==='dark')document.documentElement.dataset.theme=t})();
 </script></head><body><div class="wrap">
 <p class="tmcrumb"><a href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Community &rsaquo; Resins</p>
 <div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div>
+<nav class="adm" id="adm" aria-label="Administration" hidden><a href="https://tinymakerwifi.com/fleet">Fleet</a><a href="https://tinymakerwifi.com/crash/inbox"><span class="l">Crash telemetry</span><span class="s">Crashes</span></a><a href="https://tinymakerwifi.com/feedback/inbox"><span class="l">Feedback inbox</span><span class="s">Inbox</span></a><a href="https://tinymakerwifi.com/feedback/"><span class="l">Feedback form</span><span class="s">Form</span></a><a class="on" aria-current="page">Community</a></nav>
 <h1>TinyMaker Community - Resins</h1>
 <div class="muted sm">Look at the photos and the numbers. Publish only says that this is not junk: how good a profile is, other owners show with 👍.</div>
 <div id="login" class="bar" hidden><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button id="go">Open</button></div>
@@ -68,7 +72,7 @@ async function load(){
   $('msg').textContent='';blobs.forEach(u=>URL.revokeObjectURL(u));blobs=[];
   let d;try{d=await(await api('/v1/admin/list?status=all')).json()}
   catch(e){if(e.message==='key'){localStorage.removeItem('tmcAdmin');key='';showLogin('Wrong key.');}else $('msg').textContent=e.message;return}
-  $('login').hidden=true;$('main').hidden=false;reasons=d.reasons||[];
+  $('login').hidden=true;$('main').hidden=$('adm').hidden=false;reasons=d.reasons||[];
   await known();
   const old=!d.copied||Date.now()-d.copied>9*864e5;
   $('copied').textContent='Last copy: '+(d.copied?when(d.copied).slice(0,10):'none yet')+(d.copied&&old?', more than a week ago':'');$('copied').className=old?'err':'muted';
@@ -160,11 +164,13 @@ function card(p){
   btn('Delete','sec',async()=>await ask('Delete '+what+'?','The profile'+(p.photos?p.photos>1?' and its '+p.photos+' photos are':' and its photo are':' is')+' deleted for good. The sender is not told why'+(p.status==='published'?': to give a reason, use Take down.':p.status==='pending'?': to give a reason, use Reject.':'.'),'Delete')&&post('delete'));
   return c;
 }
-function showLogin(t){$('main').hidden=true;$('login').hidden=false;$('msg').textContent=t||'';$('key').focus()}
+function showLogin(t){$('main').hidden=$('adm').hidden=true;$('login').hidden=false;$('msg').textContent=t||'';$('key').focus()}
 $('go').addEventListener('click',()=>{key=$('key').value.trim();if(!key)return;localStorage.setItem('tmcAdmin',key);load()});
 $('key').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
 document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;load()}});
 $('out').addEventListener('click',()=>{localStorage.removeItem('tmcAdmin');key='';showLogin()});
+// The other pages open in the theme of this one.
+$('adm').addEventListener('click',e=>{const a=e.target.closest('a[href]'),t=document.documentElement.dataset.theme;if(a)a.href=a.href.split('?')[0]+(t?'?theme='+t:'')});
 $('zoom').addEventListener('click',()=>{$('zoom').style.display='none'});
 if(key)load();else showLogin();
 </script></body></html>
