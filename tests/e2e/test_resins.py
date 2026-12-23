@@ -246,7 +246,7 @@ def test_kito_savininko_profilis(namai):
     press(p, 'open:sunlu toughness')
     t = p.text('rzBody')
     assert 'by printnerd, 2026-12-' in t and 'tested by TinyMakerWiFi, 2026-' in t and '0.05 mm · ' in t and '0.10 mm · ' in t
-    assert p.page.locator('#rzBody .rzR .b').evaluate_all("l=>new Set(l.map(b=>b.textContent+getComputedStyle(b).backgroundColor)).size") == 1   # every Install looks the same
+    assert p.page.locator('#rzBody .rzR .rzDl').evaluate_all("l=>new Set(l.map(b=>b.title+getComputedStyle(b).backgroundColor)).size") == 1   # every Install looks the same
     press(p, 'prof:p0000000005')
     t = p.text('rzBody')
     assert 'Sunlu Toughness by printnerd' in t and '16.0 s' in t and p.page.locator('.rzPh img').count() == 1
