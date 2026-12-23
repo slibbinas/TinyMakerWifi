@@ -61,7 +61,7 @@ const api=async(path,opt)=>{opt=opt||{};const r=await fetch(path,{...opt,headers
   if(r.status===404&&path==='/v1/admin/list?status=all')location.reload();   // the sign-in has run out: the page comes back with the key field
   if(!r.ok)throw new Error('HTTP '+r.status);return r};
 const WORD={pending:'waiting',published:'published'},mmOf=p=>Number(p.vals.layer_height).toFixed(2)+' mm';
-const when=t=>t?new Date(t).toISOString().slice(0,16).replace('T',' '):'';
+const when=t=>{if(!t)return '';const d=new Date(t);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16).replace('T',' ');};   // local time
 const blobUrl=async path=>{const r=await api(path);const u=URL.createObjectURL(await r.blob());blobs.push(u);return u};
 const part=p=>WORD[p.status]?p.status:'off';
 const tabs=l=>document.querySelectorAll('.seg button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===view);b.lastChild.textContent=l.filter(p=>part(p)===b.dataset.v).length});

@@ -25,9 +25,10 @@ profile through the printer's own `/api/resin-profile/save`. Firmware is unchang
 
 ## Identity and privacy
 
-No accounts. The dashboard makes a random 32-hex key per printer address and keeps
-it in `localStorage` (`tmCommunityKey`); the Worker stores only its SHA-256 as
-`owner`. The key ties shares, installs and votes to one printer, nothing else:
+No accounts. The dashboard makes a random 32-hex key per printer and keeps it on the
+printer's card (`/tmlab/community.json`, beside what was installed from whom), so every
+phone and computer shows the same; the browser has a copy (`tmCommunityKey`). The Worker
+stores only its SHA-256 as `owner`. The key ties shares, installs and votes to one printer, nothing else:
 no printer IP, serial or hardware hash is sent. Photos go through a canvas in the
 browser (max 1200 px, JPEG, no EXIF); the Worker strips JPEG APP1-APP15/COM and
 PNG text/EXIF/time chunks again before storing.
