@@ -211,7 +211,7 @@ bool resinProfileReadJson(const String &name, String &json) {
 
 // Everything the callers need about one profile, from ONE read of the file:
 // its values, its display name and whether a built-in has been edited. Reading
-// the same file three times (values / name / exists) turned a 16-profile list
+// the same file three times (values / name / exists) turned a 40-profile list
 // into ~50 SD opens per request.
 //
 // The built-in defaults come first where there are any, then every key the file

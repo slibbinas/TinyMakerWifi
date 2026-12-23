@@ -5289,7 +5289,13 @@ void handleApiResinProfileList() {
   for (int i = 0; i < n; i++) {
     ResinProfileInfo info;
     if (!resinProfileInfo(names[i], info)) continue;
-    if (out.length() > 1400) { server.sendContent(out); out = ""; }
+    if (out.length() > 1400) {
+      uint32_t t = millis();
+      server.sendContent(out);
+      out = "";
+      // A phone gone from the WiFi: each further chunk would hold the loop for up to 30 s.
+      if (millis() - t > 3000) { server.client().stop(); return; }
+    }
     if (!first) out += ",";
     first = false;
     const ResinProfileValues &v = info.v;
