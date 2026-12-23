@@ -171,7 +171,7 @@ def test_sarasas(namai):
     assert len(n) == 10 == len(set(n))
     assert 'tested by TinyMakerWiFi, 2026-' in row(p, 'Anycubic WW Clear').inner_text() and 'on the printer' not in p.text('rzBody')
     assert p.page.locator('#rzBody .pager .meta').inner_text() == '1 / 2'
-    assert p.page.locator('.rzFt img').count() == 2
+    assert p.page.locator('.rzFt img').evaluate_all('l=>l.map(i=>i.alt)') == ['Resione', 'SUNLU']
     p.shot('Sąrašas', ('#resinsView',))
     press(p, 'pg:1')
     n += names(p)

@@ -135,7 +135,7 @@ const rzMine=p=>rzFlask(p.name)+rzShareIcon(p.name)+rzIcon('edit:'+p.name,'✎',
 const rzGFlask=g=>labCard?rzIcon('gflask:'+g.id,RZ_FLASK[g.run?1:0],g.run?'Go on with the test':'Test it in Resin labs'):'';
 const rzNet=()=>resinLibState==='fail'?`<div class='hint rzNet'>This phone or computer could not reach the internet: only the resins on the printer are shown. ${rzLink('retry','Try again')}</div>`
   :commState==='fail'?`<div class='hint rzNet'>The profiles of other owners could not be reached. ${rzLink('retry','Try again')}</div>`:'';
-let rzThanks=[['SUNLU','logos/sunlu.png','https://www.sunlu.com'],['Resione','logos/resione.png','https://www.resione.com']];
+let rzThanks=[['Resione','logos/resione.png','https://www.resione.com'],['SUNLU','logos/sunlu.png','https://www.sunlu.com']];
 const rzThanksHtml=()=>rzThanks.length&&resinLibState!=='fail'?`<b>Created with the help of</b><div>${rzThanks.map(([n,l,u])=>
   `<a href='${rzEsc(u)}' target='_blank' rel='noopener noreferrer'>${l?`<img src='${RESIN_LIB_URL+rzEsc(l)}' alt='${rzEsc(n)}'>`:rzEsc(n)}</a>`).join('')}</div><p>They provided resins for creating and testing Resin labs, free of charge and with no say in the results.</p>`:'';
 // Who is thanked can change without a firmware release: resin/thanks.json, [[name, logo or '', address]].
