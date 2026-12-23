@@ -2,7 +2,9 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>TinyMaker Community - Resins</title>
 <style>
-:root{--bg:#141416;--card:#1f1f23;--tile:#2a2a2e;--line:#3a3a40;--text:#ececef;--muted:#9a9aa3;--accent:#e8720c;--ok:#3fb950;--bad:#f0605a;--btnsec:#3c3c42}
+:root{color-scheme:dark;--bg:#141416;--card:#1f1f23;--tile:#2a2a2e;--line:#3a3a40;--text:#ececef;--muted:#9a9aa3;--accent:#e8720c;--link:#84bcf8;--ok:#3fb950;--bad:#f0605a;--btnsec:#3c3c42;--odd:#ffb35c;--wb:#4a3410;--wt:#ffb35c;--gb:#173d22;--gt:#7ee09a;--rb:#4a1c1c;--rt:#ff9a95}
+[data-theme=light]{color-scheme:light;--bg:#f2f2f4;--card:#fff;--tile:#eceef1;--line:#d9dbe0;--text:#1f2124;--muted:#5f6570;--link:#155fb0;--ok:#1d8a38;--bad:#c62828;--btnsec:#e2e4e8;--odd:#a85500;--wb:#fdebd3;--wt:#8a4b00;--gb:#dcf2e1;--gt:#1d6b32;--rb:#fbe0e0;--rt:#a32020}
+@media(prefers-color-scheme:light){:root:not([data-theme]){color-scheme:light;--bg:#f2f2f4;--card:#fff;--tile:#eceef1;--line:#d9dbe0;--text:#1f2124;--muted:#5f6570;--link:#155fb0;--ok:#1d8a38;--bad:#c62828;--btnsec:#e2e4e8;--odd:#a85500;--wb:#fdebd3;--wt:#8a4b00;--gb:#dcf2e1;--gt:#1d6b32;--rb:#fbe0e0;--rt:#a32020}}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .wrap{max-width:960px;margin:0 auto;padding:18px 14px 60px}
 h1{color:var(--accent);font-size:22px;margin:0 0 4px}.muted{color:var(--muted)}.sm{font-size:13px}
@@ -15,28 +17,40 @@ input,select{font:inherit;background:var(--tile);color:var(--text);border:1px so
 .head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
 .name{font-size:18px;font-weight:600}
 .badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;background:var(--tile);color:var(--muted)}
-.badge.pending{background:#4a3410;color:#ffb35c}.badge.published{background:#173d22;color:#7ee09a}.badge.rejected,.badge.hidden{background:#4a1c1c;color:#ff9a95}
+.badge.pending{background:var(--wb);color:var(--wt)}.badge.published{background:var(--gb);color:var(--gt)}.badge.rejected,.badge.hidden{background:var(--rb);color:var(--rt)}
 .photos{display:flex;gap:8px;overflow-x:auto;margin:12px 0}.photos img{height:260px;max-width:100%;border-radius:8px;background:var(--tile);object-fit:contain;cursor:zoom-in}
 .notes{white-space:pre-wrap;background:var(--tile);border-radius:8px;padding:8px 10px;margin:10px 0;font-size:14px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
-.err{color:var(--bad)}a{color:var(--accent)}
+.err{color:var(--bad)}a{color:var(--link)}
 [hidden]{display:none!important}
-.vals{width:100%;max-width:560px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin:10px 0}.vals td,.vals th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}.vals th{color:var(--muted)}.vals td:nth-child(2){font-weight:600}.vals .odd{color:#ffb35c}
+.vals{width:100%;max-width:560px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin:10px 0}.vals td,.vals th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}.vals th{color:var(--muted)}.vals td:nth-child(2){font-weight:600}.vals .odd{color:var(--odd)}
 #zoom{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:9}#zoom img{max-width:96vw;max-height:96vh}
-</style></head><body><div class="wrap">
+.wrap{position:relative}.tmcrumb{margin:0 0 14px;font-size:12px;opacity:.8}.tmcrumb a{text-decoration:none}.tmcrumb a:hover{text-decoration:underline}
+.themeSw{position:absolute;top:10px;right:10px;display:inline-flex;gap:1px}.themeSw button{background:none;padding:5px;min-height:0;color:var(--muted);line-height:0;border-radius:7px}.themeSw svg{width:18px;height:18px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.themeSw button:hover{color:var(--text)}.themeSw button[aria-pressed=true]{color:var(--accent)}
+.foot{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between}.foot button{background:none;color:var(--link);padding:0;min-height:0}
+</style><script>/* before the first paint; ?theme= comes from the page that led here */
+(()=>{let t=new URLSearchParams(location.search).get('theme');try{if(t==='light'||t==='dark')localStorage.setItem('tmTheme',t);else t=localStorage.getItem('tmTheme')}catch(e){}if(t==='light'||t==='dark')document.documentElement.dataset.theme=t})();
+</script></head><body><div class="wrap">
+<p class="tmcrumb"><a href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Community &rsaquo; Resins</p>
+<div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div>
 <h1>TinyMaker Community - Resins</h1>
 <div class="muted sm">Look at the photos and the numbers. Publish only says that this is not junk: how good a profile is, other owners show with 👍.</div>
 <div id="login" class="bar" hidden><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button id="go">Open</button></div>
 <div id="main" hidden>
   <div class="bar"><button id="tPending" class="sec">Waiting</button><button id="tAll" class="sec">All</button>
-    <span id="count" class="muted sm"></span><span style="flex:1"></span><button id="out" class="sec">Forget key</button></div>
-  <div id="copied" class="muted sm"></div>
+    <span id="count" class="muted sm"></span></div>
   <div id="list"></div>
+  <div class="foot sm"><span id="copied" class="muted"></span><button id="out" title="This browser forgets the admin key">Sign out</button></div>
 </div>
 <div id="msg" class="err"></div>
 </div><div id="zoom"><img alt=""></div>
 <script>
 const $=id=>document.getElementById(id);
+{const sw=document.querySelector('.themeSw'),R=document.documentElement,mark=()=>sw.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===(R.dataset.theme||'system')));
+sw.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=b.dataset.m;
+  try{if(m==='system'){delete R.dataset.theme;localStorage.removeItem('tmTheme')}else{R.dataset.theme=m;localStorage.setItem('tmTheme',m)}}catch(x){}mark()});mark();
+// Opened from a printer's dashboard: the way back leads there.
+try{const o=new URL(document.referrer);if(/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$/.test(o.hostname)){const a=document.querySelector('.tmcrumb a');a.textContent='Printer';a.href=o.origin+'/'}}catch(e){}}
 const TM=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' width='18' height='18' style='vertical-align:-4px;'><rect x='8' y='40' width='48' height='9' rx='3' fill='#e8720c'/><rect x='14' y='27' width='36' height='9' rx='3' fill='#e8720c' opacity='.75'/><rect x='20' y='14' width='24' height='9' rx='3' fill='#e8720c' opacity='.5'/><path d='M22 6 A14 14 0 0 1 42 6' fill='none' stroke='#4da3ff' stroke-width='5' stroke-linecap='round'/></svg>`;
 let key=localStorage.getItem('tmcAdmin')||'',view='pending',reasons=[],blobs=[],lib=[],pub=[];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -53,7 +67,7 @@ async function load(){
   $('login').hidden=true;$('main').hidden=false;reasons=d.reasons||[];
   await known();
   const old=!d.copied||Date.now()-d.copied>9*864e5;
-  $('copied').textContent='Last copy: '+(d.copied?when(d.copied).slice(0,10):'none yet')+(d.copied&&old?', more than a week ago':'');$('copied').className=old?'err sm':'muted sm';
+  $('copied').textContent='Last copy: '+(d.copied?when(d.copied).slice(0,10):'none yet')+(d.copied&&old?', more than a week ago':'');$('copied').className=old?'err':'muted';
   $('count').textContent=d.profiles.length+(view==='pending'?' waiting':' shown');
   const L=$('list');L.innerHTML=d.profiles.length?'':'<div class="muted">Nothing waiting.</div>';
   for(const p of d.profiles)L.appendChild(card(p));
