@@ -1976,9 +1976,10 @@ void applyConfigRequest() {
   // "base_exposure=9&form_full=1" ir tuo isjungiau visus jungiklius - zyma buvo
   // teisinga, o forma - ne. Dabar toks siuntinys skaitomas kaip dalinis.
   formFullPost = server.hasArg("form_full") &&
-                 server.hasArg("layer_height") &&
-                 server.hasArg("regular_exposure") &&
-                 server.hasArg("slow_lift_feedrate");
+                 server.hasArg("vat_ml") &&
+                 server.hasArg("pause_lift") &&
+                 server.hasArg("ui_timeout");
+  // What is not sent stays as it is.
   long oldBase = Base_Exposure;
   Base_Exposure = formLong("base_exposure", Base_Exposure, 5, 60);   // 0.17 0-3: base min 5 s
   rememberPrevBaseExposure(oldBase);   // no-op unless it actually changed
@@ -5278,20 +5279,23 @@ void handleApiResinProfileList() {
   String names[RESIN_MAX_PROFILES];
   int n = listResinProfiles(names, RESIN_MAX_PROFILES);
   String out = "{\"ok\":true,\"selected\":\"" + jsonEscape(resinProfileName) + "\",\"profiles\":[";
-  /* Rezervas turi buti VIRS savo paties ribos, kaip /api/files kelyje (zemiau
-     reserve(15360) prie 14000 ribos). Buvo 4096 prie 9500 ribos, o vienas
-     profilis uzima ~430 B: nuo ~10 profiliu (leidziama 16) String pradetu augti
-     po 16 B ir vienam atsakymui tektu keli simtai realloc'u su pakeltu WiFi
-     steku - tyliai fragmentuota kruva vietoj vieno kartinio rezervo.
-     Rado abu auditai, 08-17. */
-  out.reserve(9728);
+  // Sent in chunks: 40 profiles of ~480 B would need a 19 KB block, and a failed
+  // String append is silent. The reserve is above the flush limit plus one profile.
+  out.reserve(2560);
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "application/json", "");
   bool first = true;   // NOT the loop index: a skipped unreadable file would
                        // otherwise leave a stray comma and break the whole list
   for (int i = 0; i < n; i++) {
     ResinProfileInfo info;
     if (!resinProfileInfo(names[i], info)) continue;
-    if (out.length() > 9500) break;   // before the comma: a break after one
-                                      // would leave invalid JSON
+    if (out.length() > 1400) {
+      uint32_t t = millis();
+      server.sendContent(out);
+      out = "";
+      // A phone gone from the WiFi: each further chunk would hold the loop for up to 30 s.
+      if (millis() - t > 3000) { server.client().stop(); return; }
+    }
     if (!first) out += ",";
     first = false;
     const ResinProfileValues &v = info.v;
@@ -5328,7 +5332,8 @@ void handleApiResinProfileList() {
     out += "}";
   }
   out += "]}";
-  server.send(200, "application/json", out);
+  server.sendContent(out);
+  server.sendContent("");   // end of the chunked body
 }
 
 // POST /api/resin-profile/select  body: name=<slug>
@@ -5347,10 +5352,11 @@ void handleApiResinProfileSelect() {
 }
 
 // POST /api/resin-profile/save  body: name=<slug>&display=<label>[&mode=new]
-// Writes the CURRENT settings into that profile. For a built-in this is the
-// overlay that shadows the flash values; for anything else it is a plain save.
+// Writes the CURRENT settings into that profile.
 // mode=new is "Save current as...": it refuses to land on a name that already
 // exists, so a new profile can never silently overwrite Fast or somebody's own.
+// mode=edit changes the numbers that were sent in an existing profile and keeps
+// the rest of it: who tested it, the Buy link, its weighed prints.
 void handleApiResinProfileSave() {
   if (rejectIfWebControlOff()) return;
   if (rejectIfBusy()) return;
@@ -5366,14 +5372,23 @@ void handleApiResinProfileSave() {
     sendApiError(409, "a profile with that name already exists");
     return;
   }
+  bool edit = server.arg("mode") == "edit";
+  ResinProfileInfo old;
+  if (edit) {
+    if (!server.hasArg("base_exposure")) { sendApiError(400, "values required"); return; }
+    if (resinBuiltinIndex(name) < 0 && !resinProfileFileExists(name)) { sendApiError(404, "profile not found"); return; }
+    if (!resinProfileInfo(name, old)) { sendApiError(500, "could not read the profile"); return; }
+  }
   String display = formString("display", "", 40);
+  if (edit && display.length() == 0) display = old.display;
   bool ok;
   if (server.hasArg("base_exposure")) {
     // Values came with the request - this is the dashboard installing a library
     // profile it fetched itself. Clamped exactly like a hand-typed config, and
     // NOT applied: installing a profile should not change what is set right now.
     ResinProfileValues v;
-    resinProfileFromCurrent(v);      // anything not sent keeps a sane value
+    if (edit) v = old.v;
+    else resinProfileFromCurrent(v);      // anything not sent keeps a sane value
     v.baseExposure = formLong("base_exposure", v.baseExposure, 5, 60);
     if (server.hasArg("regular_exposure")) {
       float rs = server.arg("regular_exposure").toFloat();
@@ -5388,8 +5403,8 @@ void handleApiResinProfileSave() {
     v.dropBackFeed = formLong("drop_back_feedrate", v.dropBackFeed, 20, 50);
     // A library file that predates these keys gets the defaults, not whatever
     // the active resin happens to use - they belong to the resin being installed.
-    v.greyThreshold = formLong("grey_threshold", RESIN_GREY_DEFAULT, 0, 255);
-    v.waitDs = preExposureWaitFromForm(RESIN_WAIT_DEFAULT);
+    v.greyThreshold = formLong("grey_threshold", edit ? old.v.greyThreshold : RESIN_GREY_DEFAULT, 0, 255);
+    v.waitDs = preExposureWaitFromForm(edit ? old.v.waitDs : RESIN_WAIT_DEFAULT);
     if (server.hasArg("density")) {
       float d = server.arg("density").toFloat();
       if (d >= 0.8f && d <= 2.0f) v.density = d;
@@ -5404,7 +5419,7 @@ void handleApiResinProfileSave() {
     }
     // A library profile brings no weighing of its own - and inheriting ours
     // would tie somebody else's numbers to our samples.
-    v.calRawA = v.calGramsA = v.calRawB = v.calGramsB = -1;
+    if (!edit) v.calRawA = v.calGramsA = v.calRawB = v.calGramsB = -1;
     if (server.hasArg("layer_height")) {
       float lh = server.arg("layer_height").toFloat();
       if (lh > 0) v.layerHeight = lh < 0.075f ? 0.05f : 0.10f;
@@ -5418,7 +5433,18 @@ void handleApiResinProfileSave() {
     // keliai nebegaletu issiskirti (saugumo auditas 08-17).
     String buy = formString("buy_url", "", 120);
     if (resinBuyUrlAllowed(buy)) meta.buyUrl = buy;
-    ok = writeResinProfileValues(name, display, v, meta);
+    // Through a temporary file: the writer deletes the file it is about to write,
+    // and that may be the only copy. The temporary name carries the real one, so if
+    // the power goes between the remove and the rename, the next listing puts it back
+    // (listResinProfileFiles).
+    const String tmp = RESIN_EDIT_TMP + name;
+    String check;
+    ok = writeResinProfileValues(tmp, display, v, edit ? old.meta : meta) &&
+         resinProfileReadJson(tmp, check) && check.endsWith("}\n");   // a full card cuts it short
+    if (ok) {
+      SD.remove(resinProfilePath(name).c_str());
+      ok = SD.rename(resinProfilePath(tmp).c_str(), resinProfilePath(name).c_str());
+    } else SD.remove(resinProfilePath(tmp).c_str());
   } else {
     ok = writeResinProfile(name, display);
     if (ok) { resinProfileName = name; saveDeviceConfig(); }
