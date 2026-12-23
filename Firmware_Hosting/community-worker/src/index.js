@@ -47,7 +47,7 @@ export default {
     if (m === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
       if (p === '/admin' && m === 'GET') {
-        return new Response(adminPage(await isAdmin(request, env)), { headers: {
+        return new Response(adminPage(await isAdmin(request, env), url.searchParams.has('bad')), { headers: {
           'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
           'X-Robots-Tag': 'noindex', // strict-origin: with no-referrer or same-origin the sign-in form would carry "Origin: null"
           'Referrer-Policy': 'strict-origin',
@@ -370,10 +370,10 @@ async function isAdmin(request, env) {
     && (request.method === 'GET' || originOk(request, [env.PUBLIC_URL]));
 }
 
-const adminPage = (signedIn) => ADMIN_HTML
+const adminPage = (signedIn, bad) => ADMIN_HTML
   .replace('/*HEAD_CSS*/', () => HEAD_CSS)
   .replace('<!--HEAD-->', () => adminHead({ here: COMMUNITY_ADMIN, crumb: 'Community &rsaquo; Resins', signedIn, base: SITE })
-    + (signedIn ? '' : gateHtml({ next: COMMUNITY_ADMIN, base: SITE })))
+    + (signedIn ? '' : gateHtml({ next: COMMUNITY_ADMIN, bad, base: SITE })))
   .replace('data-signed=""', () => `data-signed="${signedIn ? 1 : ''}"`);
 
 async function hasKey(request, key) {
