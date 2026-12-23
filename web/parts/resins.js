@@ -20,6 +20,8 @@ const rzPager=(a,pg,n)=>n<2?'':`<div class='pager'>${pg?rzLink(a+':-1','« Prev'
 const RZ_FLASK=['',`<path d='M5.8 16.2L4.6 18.2A1.9 1.9 0 0 0 6.3 21h11.4a1.9 1.9 0 0 0 1.7-2.8L18.2 16.2z' fill='#ff9740' stroke='none'/>`,
   `<path d='M10 6V9L4.6 18.2A1.9 1.9 0 0 0 6.3 21h11.4a1.9 1.9 0 0 0 1.7-2.8L14 9V6z' fill='#ff9740' stroke='none'/>`].map((fill,i)=>
   `<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>${fill}<path d='M9 3h6M10 3v6L4.6 18.2A1.9 1.9 0 0 0 6.3 21h11.4a1.9 1.9 0 0 0 1.7-2.8L14 9V3' stroke='var(--fl)'/>${i===2?`<path d='M9 16l2.2 2.1 3.9-4.2' stroke='#1b1b1e' stroke-width='2.2'/>`:''}</svg>`);
+// A drop over the vat: put this resin in; full and orange when it is there.
+const RZ_VAT=['none','currentColor'].map(f=>`<svg viewBox='0 0 24 24' width='20' height='20' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 1.5c2.4 3 4 5 4 7.3a4 4 0 0 1-8 0c0-2.3 1.6-4.3 4-7.3z' fill='${f}'/><path d='M2.5 14v5.5a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2V14M6.5 17.5h11'/></svg>`);
 const RZ_SHARE=`<svg viewBox='0 0 16 16' width='15' height='15' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='3.6' r='1.9'/><circle cx='4' cy='8' r='1.9'/><circle cx='12' cy='12.4' r='1.9'/><path d='M5.7 7.1 10.3 4.5M5.7 8.9l4.6 2.6'/></svg>`;
 const rzIcon=(a,h,t,c)=>`<button type='button' class='rbIcon rzI${c?' '+c:''}' data-a='${rzEsc(a)}' title='${t}' aria-label='${t}'>${h}</button>`;
 
@@ -167,7 +169,7 @@ const rzOne=g=>{
   const row=(p,o)=>{const t=p&&rzTested(p.name),v=p&&p.name===resinSel,s=p&&commShareOf(p.name),lh=p?p.layerHeight:o.lh,ex=p?p.regularExposure:o.vals&&o.vals.regular_exposure,us=!o||rzUs(o);
     const sub=[!o&&p.display!==g.name?rzEsc(p.display):'',us?'':rzMm(lh),ex?rzF1(ex)+' s':'',p?'on the printer'+(v?', in the vat':''):'',t?'tested by you, '+t.done+' of '+t.total:p&&rzChanged(p)?'changed by you':'',p?'':rzUps(o)].filter(Boolean).join(' · ')+(p?rzShared(p.name):'')+
       (s&&s.status==='rejected'&&s.reason?`<br><span class='rzNo'>Reason: ${rzEsc(s.reason)}</span>`:'');
-    return rzRow((us?rzHow(lh):'by '+rzEsc(o.by))+(v?' ✓':'')+(o?' ›':''),sub,p?(o?rzUp(o):'')+(v?'':rzB('use:'+p.name,'Use',1))+rzMine(p):rzB('inst:'+o.id,'Install'),o?'prof:'+o.id:'',v);};
+    return rzRow((us?rzHow(lh):'by '+rzEsc(o.by))+(o?' ›':''),sub,p?(o?rzUp(o):'')+(v?`<span class='rbIcon rzI rzVat on' role='img' title='In the vat now' aria-label='In the vat now'>${RZ_VAT[1]}</span>`:rzIcon('use:'+p.name,RZ_VAT[0],'Put it in the vat','rzVat'))+rzMine(p):rzB('inst:'+o.id,'Install'),o?'prof:'+o.id:'',v);};
   const mine=g.on.filter(p=>!g.profs.some(o=>of(o)===p)),us=g.profs.filter(rzUs),ot=g.profs.filter(o=>!rzUs(o)),sec=(t,l)=>l.length?`<h3 class='rzBy'>${t}</h3>`+l.join(''):'';
   return `<div class='rzBack'>${rzLink('back','‹ Resin library')}</div><h2>${rzEsc(g.name)}</h2>`+
     sec('Yours',mine.map(p=>row(p,null)))+sec('Tested by '+RZ_US,us.map(o=>row(of(o),o)))+sec('By other owners',ot.map(o=>row(of(o),o)))+

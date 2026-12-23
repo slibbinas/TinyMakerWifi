@@ -292,7 +292,7 @@ def test_du_sluoksnio_auksciai(namai):
     press(p, 'use:sunlu-tough-010')
     p.until("resinSel==='sunlu-tough-010'")
     p.wait(400)
-    assert 'in the vat' in row(p, '0.10 mm, faster').inner_text() and p.page.locator('#rzBody [data-a^="use:"]').count() == 1
+    assert 'in the vat' in row(p, '0.10 mm, faster').inner_text() and row(p, '0.10 mm, faster').locator('.rzVat.on').count() == 1 and p.page.locator('#rzBody [data-a^="use:"]').count() == 1
     fits(p)
     press(p, 'back')
     press(p, 'del:sunlu-tough')
