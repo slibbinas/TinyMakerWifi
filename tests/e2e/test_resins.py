@@ -51,7 +51,7 @@ def lib_route(r):
     key = name[:-5]
     if key in LIB_TIMES:
         lh = next(e['layerHeight'] for e in MANIFEST['profiles'] if e['name'] == key)
-        return r.fulfill(json=dict(vals(lh, LIB_TIMES[key]), name=key, tested_by='TinyMakerWiFi'), headers=CORS)
+        return r.fulfill(json=dict(vals(lh, LIB_TIMES[key]), name=key, tested_by='TinyMakerWiFi', tested_on='2026-11-03'), headers=CORS)
     r.continue_()
 
 
@@ -101,7 +101,7 @@ def go(p):
 
 
 def names(p, root='#rzBody'):
-    return p.js("[...document.querySelectorAll('%s .rzR button.n')].map(e=>e.firstChild.textContent.replace(/[›✓]/g,'').trim())" % root)
+    return p.js("[...document.querySelectorAll('%s .rzR button.n:not(.rzMo)')].map(e=>e.firstChild.textContent.replace(/[›✓]/g,'').trim())" % root)
 
 
 def row(p, name):
@@ -157,7 +157,7 @@ def test_sarasas(namai):
     assert p.visible('#resinsView') and not p.visible('#homeView')
     n = names(p)
     assert len(n) == 10 == len(set(n))
-    assert 'on the printer' in row(p, 'Anycubic WW Clear').inner_text()
+    assert 'tested by TinyMakerWiFi, 2026-' in row(p, 'Anycubic WW Clear').inner_text() and 'on the printer' not in p.text('rzBody')
     assert p.page.locator('#rzBody .pager .meta').inner_text() == '1 / 2'
     assert p.page.locator('.rzFree img').count() == 2
     p.shot('Sąrašas', ('#resinsView',))
@@ -204,11 +204,20 @@ def test_idiegti_ir_isinstaliuoti(namai):
     p.until("!!resinById('sunlu-tough')")
     p.wait(600)
     assert profiles(p)['sunlu-tough']['testedBy'] == 'TinyMakerWiFi' and p.js('resinSel') == 'fast'
-    assert acts(p, 'Sunlu Toughness') == ['like', 'flask', 'edit', 'del', 'inst'] and not p.visible('#confirmModal')
+    assert acts(p, 'Sunlu Toughness') == ['like', 'use', 'flask', 'edit', 'del', 'inst'] and not p.visible('#confirmModal')
     p.click('#homeViewButton')
     p.click('#homeResinButton')
     assert 'Sunlu Toughness' in p.text('resinModalList') and 'Resione G217' not in p.text('resinModalList')
     p.shot('Pulto dervų langas', ('#resinModal .modalCard',))
+    found = lambda: p.js("[...document.querySelectorAll('#resinModalList .rbRow')].filter(r=>r.offsetParent).map(r=>r.querySelector('.rbName').textContent)")
+    everything = found()
+    for q, there in (('tough', True), ('SUNLU', True), ('tested by', True), ('zzz', False)):       # any word of a row, or a part of it
+        p.page.fill('#resinQ', q)
+        assert ('Sunlu Toughness' in found()) == there and len(found()) < len(everything), q
+    assert p.visible('#resinQNone') and found() == []
+    p.click('#resinModalClose')
+    p.click('#homeResinButton')
+    assert found() == everything and p.js('resinQ.value') == ''     # opened again: nothing is hidden
     fits(p, '#resinModal')
     assert p.js("innerWidth<900||document.querySelector('#resinModal .modalCard').offsetWidth===760")
     p.click('#resinModalLib')                                # straight to the page, not another list in the window
@@ -236,7 +245,7 @@ def test_kito_savininko_profilis(namai):
     p.wait(300)
     press(p, 'open:sunlu toughness')
     t = p.text('rzBody')
-    assert 'By other owners' in t and 'by printnerd' in t and 'Tested by TinyMakerWiFi' in t and '0.05 mm, finer' in t and '0.10 mm, faster' in t
+    assert 'by printnerd, 2026-12-' in t and 'tested by TinyMakerWiFi, 2026-' in t and '0.05 mm · ' in t and '0.10 mm · ' in t
     assert p.page.locator('#rzBody .rzR .b').evaluate_all("l=>new Set(l.map(b=>b.textContent+getComputedStyle(b).backgroundColor)).size") == 1   # every Install looks the same
     press(p, 'prof:p0000000005')
     t = p.text('rzBody')
@@ -262,10 +271,10 @@ def test_kito_savininko_profilis(namai):
     assert p.page.locator('#rzBody .rzR').count() == 8                      # and no profile is there twice
     press(p, 'back')
     t = row(p, 'Sunlu Toughness').inner_text()               # the same layer height twice: told by the owner
-    assert '12.0 s · by printnerd · on the printer' in t and '14.0 s · by' in t
+    assert re.search(r'12\.0s\s+by printnerd, 2026-12-\d\d', t) and re.search(r'14\.0s\s+by', t)
     p.js("resinRows.filter(r=>/^sunlu/.test(r.name)).forEach(r=>{r.display='Sunlu Toughness'});localStorage.removeItem('tmResinFrom');resinsDraw()")
     t = row(p, 'Sunlu Toughness').inner_text()               # nothing but the file tells them apart
-    assert '(sunlu-toughness)' in t and t.count('on the printer') == 2
+    assert '(sunlu-toughness)' in t
 
 
 @online
@@ -280,9 +289,9 @@ def test_du_sluoksnio_auksciai(namai):
     lab(p)
     p.page.fill('#rzQ', 'sunlu')                              # by name it is on the second page
     p.wait(300)
-    assert acts(p, 'Sunlu Toughness') == ['like', 'flask', 'edit', 'del'] * 2
+    assert acts(p, 'Sunlu Toughness') == ['like', 'use', 'flask', 'edit', 'del'] * 2
     t = row(p, 'Sunlu Toughness').inner_text()
-    assert t.count('on the printer') == 2 and '0.05 mm, finer' in t and '0.10 mm, faster' in t and 'tested by TinyMakerWiFi' in t and '6 profiles by other owners' in t
+    assert '0.05 mm · ' in t and '0.10 mm · ' in t and t.count('tested by TinyMakerWiFi, 2026-11-03') == 2 and '+ 6 profiles by other owners' in t
     p.js("RUNS.push({id:'t9',name:'Sunlu Toughness',from:'sunlu-tough',slug:'',done:0,total:7,on:true,ph:'ready',step:'Time',text:'',state:'started',last:1});resinsDraw()")
     flask = lambda: row(p, 'Sunlu Toughness').locator('[data-a="flask:sunlu-tough"] path').count()
     empty = flask()
@@ -290,12 +299,12 @@ def test_du_sluoksnio_auksciai(namai):
     assert flask() == empty + 1
     p.shot('Abu aukščiai', ('#resinsView',))
     press(p, 'open:sunlu toughness')
-    assert p.page.locator('#rzBody .rzR').count() == 8 and p.page.locator('#rzBody .rzR', has_text='on the printer').count() == 2
+    assert p.page.locator('#rzBody .rzR').count() == 8 and p.page.locator('#rzBody .rzR', has=p.page.locator('.rzVat')).count() == 2
     p.js("RUNS.length=0")
     press(p, 'use:sunlu-tough-010')
     p.until("resinSel==='sunlu-tough-010'")
     p.wait(400)
-    assert 'in the vat' in row(p, '0.10 mm, faster').inner_text() and row(p, '0.10 mm, faster').locator('.rzVat.on').count() == 1 and p.page.locator('#rzBody [data-a^="use:"]').count() == 1
+    assert row(p, '0.10 mm').locator('.rzVat.on').count() == 1 and p.page.locator('#rzBody [data-a^="use:"]').count() == 1
     fits(p)
     press(p, 'back')
     press(p, 'del:sunlu-tough')
@@ -316,7 +325,7 @@ def test_pakeista_ir_grazinta(namai):
         answer(p, 'Bring back')
         p.until("resinById('%s').regularExposure===9.5" % n)
         p.wait(500)
-    assert acts(p, 'Anycubic WW Clear') == ['like', 'flask', 'edit', 'del']
+    assert acts(p, 'Anycubic WW Clear') == ['like', 'use', 'flask', 'edit', 'del']
     press(p, 'edit:' + n)
     p.until("resinSel==='%s'" % n)
     p.wait(600)
@@ -386,7 +395,7 @@ def test_spausdinant(namai):
     assert {'like', 'flask', 'edit', 'del', 'inst'} <= {a for a, _ in off} and all(d for _, d in off)      # none is left behind
     p.js('RUNS.length=0')
     press(p, 'pg:1')
-    row(p, 'Sunlu Toughness').locator('button.n').click()
+    row(p, 'Sunlu Toughness').locator('.rzMo').click()         # the other owners' profiles are on the page of the resin
     p.wait(400)
     b = p.page.locator('#rzBody [data-a^="inst:"]')
     assert b.count() == 8 and b.evaluate_all('l=>l.every(x=>x.disabled)')
@@ -399,7 +408,7 @@ def test_labs(namai):
     p = namai
     go(p)
     lab(p)
-    assert acts(p, 'Anycubic WW Clear')[1] == 'flask'
+    assert 'flask' in acts(p, 'Anycubic WW Clear')
     press(p, 'tab:labs')
     t = p.text('rzBody')
     assert '2 of 12, next: Wait' in t and 'Show the postponed (1)' in t

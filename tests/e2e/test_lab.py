@@ -520,7 +520,7 @@ def test_derva_is_printerio(lab, printer):
     lab.page.locator('#labHost dialog', has_text='Saved: 0.05 mm and 0.10 mm.').wait_for()
     lab.page.locator('#labHost dialog [data-ans="1"]').click()       # not in the vat yet
     now, ten = (printer.card.p['profiles']['resione-m70-high-precision' + x] for x in ('', '-010'))
-    assert now.pop('testedBy') == 'Resin lab' and re.fullmatch(r'\d{4}-\d\d', now.pop('testedOn'))
+    assert now.pop('testedBy') == 'Resin lab' and re.fullmatch(r'\d{4}-\d\d-\d\d', now.pop('testedOn'))
     old.pop('calSamples')                                            # the firmware drops them with every numbers-in-the-request save
     assert now == dict(old, regularExposure=7.1)
     assert ten == dict(old, regularExposure=9.6, layerHeight=.1, baseLayers=2, calFactor=1.07)    # calculated: not "tested by" anybody

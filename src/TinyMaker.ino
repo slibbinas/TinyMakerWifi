@@ -137,7 +137,7 @@ struct ResinProfileValues {
 // user saved themselves.
 struct ResinProfileMeta {
   String testedBy;     // who printed with it - "" for a self-made profile
-  String testedOn;     // when, free text ("2026-08")
+  String testedOn;     // when, free text ("2026-08-19")
   String buyUrl;       // affiliate/redirect link, shown only when present
 };
 // One read of the profile file answers everything the list needs.

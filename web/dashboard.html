@@ -560,7 +560,9 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
       <div id='resinMissingText' style='color:var(--warncol);font-size:.88rem;margin-bottom:8px'></div>
       <button id='resinMissingSave' class='button secondary' type='button' style='width:auto;padding:8px 14px;font-size:13px'>Write the current settings into it</button>
     </div>
+    <input id='resinQ' type='search' autocomplete='off' placeholder='Search resins' aria-label='Search resins'>
     <div id='resinModalList'></div>
+    <p id='resinQNone' class='hint' hidden>Nothing found.</p>
     <div id='resinModalNote' class='hint' style='margin-top:6px;font-size:11.5px'></div>
     <div class='modalBtns' style='margin-top:14px'>
       <button id='resinModalClose' class='button secondary' type='button'>Close</button>
@@ -2167,7 +2169,18 @@ const loadResinQueue=async()=>{
 // the dashboard, and would need its own keyboard, focus and touch handling.
 let resinModalOpen=false;
 const closeResinModal=()=>{resinModalOpen=false;show('resinModal',false);};
-const openResinModal=()=>{resinModalOpen=true;renderResinModal();show('resinModal',true);readLabCard();rzLibLoad();};
+const openResinModal=()=>{
+  resinModalOpen=true;$('resinQ').value='';$('resinModalList').style.minHeight='';
+  renderResinModal();show('resinModal',true);readLabCard();rzLibLoad();
+  // Whose profile it is: only the list of the other owners knows.
+  if(Object.values(commFrom()).some(f=>!f.id.startsWith('lib:')))commLoad();
+};
+// Any word that can be read in a row, or a part of it.
+const resinModalFind=()=>{
+  const q=$('resinQ').value.trim();let n=0;
+  $('resinModalList').querySelectorAll('.rbRow').forEach(r=>{const ok=!q||rzLike(r.querySelector('.rbMain').textContent,q);r.style.display=ok?'':'none';n+=ok;});
+  $('resinQNone').hidden=n>0;
+};
 const BUY_NOTE='Buy links are affiliate links: the shop pays this project a small share, at no extra cost to you.';
 const buyLink=u=>/^https:\/\//.test(u||'')?`<span class='buy'> - <a href='${rzEsc(u)}' target='_blank' rel='noopener noreferrer' title='Where to buy this resin (affiliate link - no extra cost to you)'>Buy</a></span>`:'';
 const renderResinModal=()=>{
@@ -2188,7 +2201,7 @@ const renderResinModal=()=>{
   }
   const wrap=$('resinModalList');
   wrap.innerHTML='';
-  wrap.style.cssText='display:flex;flex-direction:column;gap:2px;max-height:52vh;overflow-y:auto';
+  wrap.style.cssText='display:flex;flex-direction:column;gap:2px;max-height:52vh;overflow-y:auto;min-height:'+wrap.style.minHeight;
   resinRows.forEach(function(p){
     const row=document.createElement('div');
     row.className='rbRow';
@@ -2201,7 +2214,8 @@ const renderResinModal=()=>{
     main.addEventListener('click',e=>{if(e.target.closest('a'))return;closeResinModal();applyResinProfile(p.name);});
     const sub=document.createElement('span');
     sub.className='rbSub';
-    sub.textContent=resinSub(p)+(p.testedBy?'  ·  tested by '+p.testedBy+(p.testedOn?', '+p.testedOn:''):'');
+    const who=rzWho(p,rzSrc(p));
+    sub.innerHTML=rzEsc(resinSub(p))+(who?` · <span class='rzNb'>${rzEsc(who)}</span>`:'');
     main.appendChild(name);main.insertAdjacentHTML('beforeend',buyLink(p.buyUrl));main.appendChild(sub);
     row.appendChild(main);
     row.insertAdjacentHTML('beforeend',rzVatIcon(p.name)+(p.builtin?'':rzFlask(p.name)+rzShareIcon(p.name)));
@@ -2235,6 +2249,7 @@ const renderResinModal=()=>{
   // K5: a Buy link earns the project a share, so say so in the same window -
   // a hover title alone is not a disclosure. Only when a Buy link is shown.
   $('resinModalNote').textContent=resinRows.some(p=>p.buyUrl)?BUY_NOTE:'';
+  resinModalFind();
 };
 // ---- text prompt ----------------------------------------------------------
 // Our own dialog instead of window.prompt(), which showed "localhost:8899 says"
@@ -2394,6 +2409,9 @@ const resinSlug=s=>(s||'').toLowerCase().replace(/[^a-z0-9-_]+/g,'-').replace(/^
 $('homeResinButton').addEventListener('click',openResinModal);
 $('cfgResinButton').addEventListener('click',openResinModal);
 $('resinModalClose').addEventListener('click',closeResinModal);
+$('resinQ').addEventListener('input',resinModalFind);
+// While searching the window keeps its height, so that it does not jump.
+$('resinQ').addEventListener('focus',()=>{const l=$('resinModalList');l.style.minHeight=l.offsetHeight+'px';});
 $('resinModal').addEventListener('click',e=>{if(e.target===$('resinModal'))closeResinModal();});
 $('promptCancel').addEventListener('click',()=>closePrompt(null));
 $('promptOk').addEventListener('click',()=>closePrompt($('promptInput').value));

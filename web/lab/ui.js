@@ -284,7 +284,7 @@ async function enter(w){
  catch(e){S=null;draw();note(e.message)}}
 /* One profile; false = the user did not want to replace the one that is there. */
 async function saveOne(id,name,o,same,sure){
- const about={...(o.ok?{tested_by:'Resin lab',tested_on:new Date().toLocaleDateString('sv').slice(0,7)}:{}),...(o.buy?{buy_url:o.buy}:{})};
+ const about={...(o.ok?{tested_by:'Resin lab',tested_on:new Date().toLocaleDateString('sv')}:{}),...(o.buy?{buy_url:o.buy}:{})};
  const post=m=>B.api('/api/resin-profile/save',{method:'POST',body:form({...profileForm(id,name,o),...about,...m})},15000),what='<b>'+esc(name)+'</b>, '+o.lh.toFixed(2)+' mm: ';work('Saving...');
  const was=same&&(await onPrinter()).find(x=>x.name===id),wipes=was&&was.calSamples>0&&measured().cal_factor===undefined;
  try{await post({mode:'new'})}catch(e){if(!/exists/.test(e.message))throw e;done();
