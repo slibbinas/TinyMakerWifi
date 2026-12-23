@@ -22,6 +22,8 @@
 .rz .rzS .n{position:relative;font-size:14px;font-weight:400;padding:0 0 0 44px}
 .rz .rzS .n:not(.rzMo)::before{content:'';position:absolute;left:24px;top:.45em;width:7px;height:7px;border-radius:50%;background:var(--muted)}.rz .rzS .n.on::before{background:var(--accent)}
 .rz .rzR .n.on{color:var(--accent)}.rz .rzR button.n:hover{text-decoration:underline}.rz .rzR small{display:block;font-weight:400;font-variant-numeric:tabular-nums}
+/* The pointer underlines the profile, not who tested it: an underline does not enter an inline-block. */
+.rz .rzR button.n small{display:inline-block;width:100%}
 .rzNb{white-space:nowrap}.rz .rzR button.rzMo{color:var(--muted);font-size:13px}@media(min-width:700px){.rz .rzNm small{display:inline;margin-left:10px}.rz .rzNm small:not(:empty)::before{content:'- '}}
 @media(max-width:480px){.rz .rzS .n{padding-left:34px}.rz .rzS .n:not(.rzMo)::before{left:16px}}
 .rz .rzR:has(.rzA>:nth-child(6)){flex-wrap:wrap}.rz .rzR:has(.rzA>:nth-child(6)) .n{flex-basis:100%}.rz .rzR:has(.rzA>:nth-child(6)) .rzA{margin-left:auto}
