@@ -33,7 +33,8 @@ const rzRuns=()=>labCard?(labUi&&labUi.runs?labUi.runs():labRuns()).map(r=>({...
 const rzActive=()=>rzRuns().find(r=>r.state==='active')||null;
 const rzOpenRun=name=>rzRuns().find(r=>r.from===name&&r.state!=='finished')||null;
 // The finished test the numbers of this profile come from; an install over it is newer than the test.
-const rzTested=name=>rzRuns().filter(r=>r.from===name&&r.state==='finished'&&r.done&&r.saved!==false&&r.last>((commFrom()[name]||{}).at||0))
+// also: the 0.10 mm profile the same test has printed and saved.
+const rzTested=name=>rzRuns().filter(r=>(r.from===name||r.also===name)&&r.state==='finished'&&r.done&&r.saved!==false&&r.last>((commFrom()[name]||{}).at||0))
   .sort((a,b)=>b.last-a.last)[0]||null;
 // A resin put in Resin labs is in testing, however little of it is done.
 const rzTesting=r=>r?(r.state==='postponed'?'test postponed':'in testing')+', '+r.done+' of '+r.total:'';
@@ -176,8 +177,8 @@ const rzList=()=>{
 };
 
 /* ---- one resin, one profile of it ---- */
-// The page of a resin: what belongs to the resin on top, then a block per author with the lines of
-// their profiles and one table, a column per layer height. What came from nobody is the user's own.
+// The page of a resin: a block per author with the lines of their profiles, the photos and one
+// table, a column per layer height. What came from nobody is the user's own.
 const rzFrom=p=>(commFrom()[p.name]||{}).id||((resinLib||[]).some(e=>e.name===p.name)?'lib:'+p.name:'');
 const RZ_ROWS=[['Exposure',v=>rzF1(v.regular_exposure)+' s'],['First layers',v=>v.base_exposure+' s × '+v.base_layers],
   ['Transition layers',v=>v.transition_layers],['Lift, slow',v=>v.slow_lift_distance+' mm at '+v.slow_lift_feedrate],['Lift, fast',v=>v.fast_lift_distance+' mm at '+v.fast_lift_feedrate],
@@ -206,19 +207,18 @@ const rzOne=g=>{
   // Open at first: the author of what is in the vat, or the first one. Decided once the lists are here.
   const first=rz.first||(l.find(vat)||l[0]||{}).k;if(resinLib&&commList)rz.first=first;
   us.forEach(o=>rzPhotoLoad(o.e));
-  const own=o=>Array.from({length:o.e.photos|0},(_,i)=>commPhoto(o.id,i)),lead=us.length?null:l.find(x=>x.l.some(y=>y.o&&y.o.e.photos));
-  const head=(us.length?us.map(o=>rzPics(rzPhotos[o.e.name]||[],rzMm(o.lh)+', by '+RZ_US)):lead?lead.l.map(y=>rzPics(own(y.o),rzMm(y.o.lh)+', '+lead.t)):[]).join('');
+  const pics=x=>x.l.filter(y=>y.o).map(({o})=>rzPics(rzUs(o)?rzPhotos[o.e.name]||[]:Array.from({length:o.e.photos|0},(_,i)=>commPhoto(o.id,i)),rzMm(o.lh))).join('');
   const line=({p,o})=>{const s=p&&commShareOf(p.name);
     return `<div class='rzR rzS'><span class='n${p&&p.name===resinSel?' on':''}'>${rzTop(p,o)}<small>${rzSub(p,o,!o&&p.display!==g.name?p.display:'',true)}${s&&s.status==='rejected'&&s.reason?`<br><span class='rzNo'>Reason: ${rzEsc(s.reason)}</span>`:''}</small></span><span class='rzA'>${rzActs(p,o)}</span></div>`;};
   const more=x=>{const c=x.l.filter(y=>y.o&&!rzUs(y.o)).map(y=>y.o),same=c.every(o=>o.e.notes===c[0].e.notes);
     return c.map((o,i)=>{const h=c.length>1?rzMm(o.lh)+' ':'',lab=o.e.lab;
-      return (x===lead?'':rzPics(own(o),rzMm(o.lh)))+(o.e.notes&&(!same||!i)?`<p class='rzNote'>${same?'':`<b>${h}</b>`}${rzEsc(o.e.notes)}</p>`:'')+
+      return (o.e.notes&&(!same||!i)?`<p class='rzNote'>${same?'':`<b>${h}</b>`}${rzEsc(o.e.notes)}</p>`:'')+
         (lab?`<details class='rzNote'><summary>${h?h+'test results':'Test results'}</summary>${lab.tests.map(t=>`<div>${rzEsc(t.name)}: ${rzEsc(t.done?t.result||'done':'not done')}</div>`).join('')}</details>`:'');}).join('');};
   const block=x=>{const op=rz.op[x.k]==null?x.k===first:rz.op[x.k],h=[...new Set(x.l.map(y=>rzMm(rzLh(y))))];
     return `<section class='rzAu'><button type='button' class='rzAh' data-a='au:${rzEsc(x.k)}' aria-expanded='${op}'><i>${op?'▾':'▸'}</i><b>${rzEsc(x.t)}</b><span>${h.length>1?'both layer heights':h[0]+' only'}${!op&&x.up?' · 👍 '+x.up:''}${!op&&vat(x)?` · <em>in the vat</em>`:''}</span></button>`+
-      (op?`<div class='rzAb'>${x.l.map(line).join('')}${rzTable(x.l)}${more(x)}</div>`:'')+`</section>`;};
+      (op?`<div class='rzAb'>${x.l.map(line).join('')}<div class='rzPs'>${pics(x)}</div>${rzTable(x.l)}${more(x)}</div>`:'')+`</section>`;};
   return `<div class='rzBack'>${rzLink('back','‹ Resin library')}</div><h2>${rzEsc(g.name)}<span class='rzBuy'>${buyLink(rzBuy(g))}</span></h2>`+
-    (head?`<div class='rzPs'>${head}</div>`:'')+(rz.op.all?l:l.slice(0,RZ_AU)).map(block).join('')+(l.length>RZ_AU&&!rz.op.all?rzLink('au:all','Show all '+l.length):'')+
+    (rz.op.all?l:l.slice(0,RZ_AU)).map(block).join('')+(l.length>RZ_AU&&!rz.op.all?rzLink('au:all','Show all '+l.length):'')+
     (l.length?'':`<p>Nobody has shared a profile of this resin yet. You can test it yourself.</p><div class='rzA'>${rzB('gflask:'+g.id,g.run?'Go on with the test':'Test it')}</div>`)+(rzBuy(g)?`<div class='hint rzNet'>${BUY_NOTE}</div>`:'');};
 
 /* ---- Resin labs ---- */

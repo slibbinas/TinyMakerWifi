@@ -305,7 +305,7 @@ async function saveProfile(name,both,how){
  /* Two names in use for a pair: x + x-010, and x-005 + x. */
  const o=tall(),id10=/.-005$/.test(id)?id.slice(0,-4):id.slice(0,36)+'-010';
  try{const one=await saveOne(id,name,{t:r.found,base:r.base,bl:r.bl,lh:r.lh,own:props(),buy:r.buy,ok:st('town')==='done'},mine,how==='u'),two=both&&await saveOne(id10,name,{...o,buy:r.buy},mine);
-  if(one){r.saved=true;if(labs())setState(r,'finished');if(!r.from||!mine&&labs())r.from=id;mark(r);schedule()}done();await refresh();draw();
+  if(one){r.saved=true;if(labs())setState(r,'finished');if(!r.from||!mine&&labs())r.from=id;r.also=two?id10:mine?r.also||'':'';mark(r);schedule()}done();await refresh();draw();
   if(!one&&!two||labs()&&!one)return;const kept='Saved: '+[one&&r.lh.toFixed(2)+' mm',two&&'0.10 mm'].filter(Boolean).join(' and ')+'.',use=one?id:id10;
   if(how==='u'&&vat){work('Selecting the resin...');await selectProfile(id);done()}
   else if(how!=='u'&&await ask(esc(name)+' is on the printer',kept+' It is in the resin list on the dashboard.<br>Is this resin in the vat now?',[['Yes, print with it',1],['Not yet',0]])===1){

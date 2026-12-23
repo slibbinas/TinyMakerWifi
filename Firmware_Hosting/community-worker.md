@@ -121,3 +121,13 @@ npx wrangler dev --local --port 8799
 Dashboard against it: `python scripts/dev/mock_printer.py --card <folder> --port 8950`,
 then in that page's console `localStorage.tmCommunityUrl='http://127.0.0.1:8799'`.
 Locally the mail is only printed to the wrangler log.
+
+## Weekly copy
+
+The private repository `slibbinas/TinyMakerCommunityBackup` copies everything each Monday with
+GitHub Actions (`copy.py` there): `db.json` holds the tables, `files/` the photos and test models. A file
+deleted on the server stays in the copy. `GET /v1/backup` lists it all, `GET /v1/backup/file?k=` gives one
+file, `POST /v1/backup/done` notes the time, which the review page shows as "Last copy" (red after 9 days).
+All three take the secret `BACKUP_KEY`, which can change nothing else. GitHub mails the owner when a copy
+fails. `backup-key.ps1` makes a new key and puts it in both places. Cloudflare itself restores the database
+(D1 Time Travel) up to 7 days back, not the files.

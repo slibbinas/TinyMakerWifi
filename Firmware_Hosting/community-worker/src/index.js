@@ -18,6 +18,7 @@
 // Maintainer (Authorization: Bearer ADMIN_KEY; wrong or missing -> 404):
 //   GET  /admin                          the review page (holds no data itself)
 //   GET  /v1/admin/list?status=pending|all
+//   (GET /v1/backup, /v1/backup/file?k=, POST /v1/backup/done: BACKUP_KEY)
 //   POST /v1/admin/:id/publish | reject {reason} | takedown {reason} | hide | delete
 import { whoNumbers,
   cleanValues, cleanText, isOurName, cleanNotes, cleanLab, LICENSES, REJECT_REASONS, TM_MODELS, LIMITS,
@@ -65,8 +66,17 @@ export default {
       if ((r = p.match(/^\/v1\/library\/([a-z0-9-]{2,40})\/vote$/)) && m === 'POST') return likeLibrary(request, env, r[1]);
       if ((r = p.match(/^\/v1\/photo\/(p[a-z0-9]{10})\/([0-2])$/)) && m === 'GET') return file(request, env, r[1], +r[2]);
       if ((r = p.match(/^\/v1\/model\/(p[a-z0-9]{10})$/)) && m === 'GET') return file(request, env, r[1], -1);
+      if (p.startsWith('/v1/backup')) {
+        if (!await hasKey(request, env.BACKUP_KEY)) return notFound();
+        if (p === '/v1/backup' && m === 'GET') return backup(env);
+        if (p === '/v1/backup/file' && m === 'GET') return backupFile(env, url.searchParams.get('k') || '');
+        if (p === '/v1/backup/done' && m === 'POST') {
+          await env.DB.prepare(`INSERT OR REPLACE INTO daily (k, n) VALUES ('copied', ?)`).bind(Date.now()).run();
+          return json({ ok: true });
+        }
+      }
       if (p.startsWith('/v1/admin/')) {
-        if (!await isAdmin(request, env)) return notFound();
+        if (!await hasKey(request, env.ADMIN_KEY)) return notFound();
         if (p === '/v1/admin/list' && m === 'GET') return adminList(env, url.searchParams.get('status'));
         if ((r = p.match(/^\/v1\/admin\/(p[a-z0-9]{10})\/(publish|reject|takedown|hide|delete)$/)) && m === 'POST')
           return adminAct(request, env, r[1], r[2]);
@@ -122,7 +132,7 @@ async function file(request, env, id, n) {
     `SELECT 1 FROM profiles WHERE model_kind = 'community' AND model_ref = ? AND status = 'published' LIMIT 1`)
     .bind(id).first();
   const open = row.status === 'published' || !!inUse;
-  if (!open && !await isAdmin(request, env)) return notFound();
+  if (!open && !await hasKey(request, env.ADMIN_KEY)) return notFound();
   let key, type;
   if (n < 0) {
     if (row.model_kind !== 'own') return notFound();
@@ -350,20 +360,40 @@ async function dropFiles(env, id) {
 
 // ---- maintainer ------------------------------------------------------------------------
 
-async function isAdmin(request, env) {
+async function hasKey(request, key) {
   const h = request.headers.get('Authorization') || '';
   const got = h.startsWith('Bearer ') ? h.slice(7) : '';
-  if (!env.ADMIN_KEY || !got) return false;
-  const [a, b] = await Promise.all([got, env.ADMIN_KEY].map(s =>
+  if (!key || !got) return false;
+  const [a, b] = await Promise.all([got, key].map(s =>
     crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))));
   return crypto.subtle.timingSafeEqual(a, b);
 }
 
+// The weekly copy (private repository TinyMakerCommunityBackup): every row and the names of all
+// files. Its key can only read, and note the time of the copy, which the review page shows.
+async function backup(env) {
+  const all = async (t) => (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results;
+  const files = [];
+  let cursor;
+  do {
+    const l = await env.FILES.list({ cursor });
+    files.push(...l.objects.map(o => ({ k: o.key, bytes: o.size })));
+    cursor = l.truncated ? l.cursor : undefined;
+  } while (cursor);
+  return json({ ok: true, profiles: await all('profiles'), acts: await all('acts'), daily: await all('daily'), files });
+}
+
+async function backupFile(env, k) {
+  const o = await env.FILES.get(k);
+  return o ? new Response(o.body, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : notFound();
+}
+
 async function adminList(env, status) {
+  const copied = await env.DB.prepare(`SELECT n FROM daily WHERE k = 'copied'`).first();
   const where = status === 'all' ? `status != 'withdrawn'` : `status = 'pending'`;
   const { results } = await env.DB.prepare(
     `SELECT ${PUBLIC_COLS}, status, reason, photo_types FROM profiles WHERE ${where} ORDER BY created DESC LIMIT 300`).all();
-  return json({ ok: true, reasons: REJECT_REASONS,
+  return json({ ok: true, reasons: REJECT_REASONS, copied: copied ? copied.n : 0,
     profiles: results.map(r => ({ ...publicRow(r), status: r.status, reason: r.reason })) });
 }
 

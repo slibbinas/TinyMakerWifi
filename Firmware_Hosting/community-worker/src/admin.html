@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>TinyMaker Community - review</title>
+<meta name="robots" content="noindex"><title>TinyMaker Community - Resins</title>
 <style>
 :root{--bg:#141416;--card:#1f1f23;--tile:#2a2a2e;--line:#3a3a40;--text:#ececef;--muted:#9a9aa3;--accent:#e8720c;--ok:#3fb950;--bad:#f0605a;--btnsec:#3c3c42}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -24,12 +24,13 @@ input,select{font:inherit;background:var(--tile);color:var(--text);border:1px so
 .vals{width:100%;max-width:560px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin:10px 0}.vals td,.vals th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}.vals th{color:var(--muted)}.vals td:nth-child(2){font-weight:600}.vals .odd{color:#ffb35c}
 #zoom{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:9}#zoom img{max-width:96vw;max-height:96vh}
 </style></head><body><div class="wrap">
-<h1>TinyMaker Community</h1>
+<h1>TinyMaker Community - Resins</h1>
 <div class="muted sm">Look at the photos and the numbers. Publish only says that this is not junk: how good a profile is, other owners show with 👍.</div>
 <div id="login" class="bar" hidden><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button id="go">Open</button></div>
 <div id="main" hidden>
   <div class="bar"><button id="tPending" class="sec">Waiting</button><button id="tAll" class="sec">All</button>
     <span id="count" class="muted sm"></span><span style="flex:1"></span><button id="out" class="sec">Forget key</button></div>
+  <div id="copied" class="muted sm"></div>
   <div id="list"></div>
 </div>
 <div id="msg" class="err"></div>
@@ -51,6 +52,8 @@ async function load(){
   catch(e){if(e.message==='key'){localStorage.removeItem('tmcAdmin');key='';showLogin('Wrong key.');}else $('msg').textContent=e.message;return}
   $('login').hidden=true;$('main').hidden=false;reasons=d.reasons||[];
   await known();
+  const old=!d.copied||Date.now()-d.copied>9*864e5;
+  $('copied').textContent='Last copy: '+(d.copied?when(d.copied).slice(0,10):'none yet')+(d.copied&&old?', more than a week ago':'');$('copied').className=old?'err sm':'muted sm';
   $('count').textContent=d.profiles.length+(view==='pending'?' waiting':' shown');
   const L=$('list');L.innerHTML=d.profiles.length?'':'<div class="muted">Nothing waiting.</div>';
   for(const p of d.profiles)L.appendChild(card(p));

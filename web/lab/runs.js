@@ -27,7 +27,7 @@ const sayFlow=()=>{const m=modelOf(flow.key);return cards().includes(m.card)?m.c
 const COL={strip:'Strips',base:'First layers',rest:'Wait',time:'Time',town:'Town',fine:'Fine cube',det:'Detail',walls:'Walls',bend:'Bending',clip:'Clip',pull:'Stretching',steps:'Clarity',tall:'0.10 mm',grey:'Grey edges',mini:'Figure'};
 /* The tests of one resin in the order of its list, for the table of Resin labs: [id, short name, state]. */
 const planOf=()=>{const l=ORD.filter(fits),n=next();return[...l.filter(must),...l.filter(id=>!must(id))].map(id=>[id,COL[id],st(id)==='todo'?(!S.sel[id]?'off':id===n?'next':'todo'):st(id)])};
-const runOf=r=>as(r,()=>{const p=sum(r),clash=!!CLASH[r.id],ph=clash?'answer':phase(),id=atStep(),fl=!clash&&!!flow&&flow.id===r.id;return{id:r.id,name:nm(r),from:r.from,slug:r.slug,state:stateOf(r),why:r.why,done:p.n,total:p.k.length,plan:planOf(),on:p.on,saved:r.saved&&ph==='finished',ph,...(ph==='printing'?{pct:pct(r)}:{}),step:id?T[id].n:'',text:clash?'changed on another device too, choose which answers stay':fl?sayFlow():sayRun(ph,id),action:clash?'Choose':fl?'Back to the test':doRun(ph),last:r.upd}});
+const runOf=r=>as(r,()=>{const p=sum(r),clash=!!CLASH[r.id],ph=clash?'answer':phase(),id=atStep(),fl=!clash&&!!flow&&flow.id===r.id;return{id:r.id,name:nm(r),from:r.from,also:r.also&&r.found&&tall().ok?r.also:'',slug:r.slug,state:stateOf(r),why:r.why,done:p.n,total:p.k.length,plan:planOf(),on:p.on,saved:r.saved&&ph==='finished',ph,...(ph==='printing'?{pct:pct(r)}:{}),step:id?T[id].n:'',text:clash?'changed on another device too, choose which answers stay':fl?sayFlow():sayRun(ph,id),action:clash?'Choose':fl?'Back to the test':doRun(ph),last:r.upd}});
 const runs=()=>Object.values(RECS).filter(r=>r!==draft).map(runOf);
 let told='';
 function sayRuns(news){const l=runs(),k=JSON.stringify(l.map(({last,...x})=>x));if(news===1&&k===told)return;
@@ -117,6 +117,7 @@ async function renamed(was,now){
  if(!cardRead)await pull();
  const p=(await onPrinter().catch(()=>[])).find(x=>x.name===now);
  Object.values(RECS).filter(r=>r.from===was).forEach(r=>{r.from=now;if(p&&p.display)r.name=p.display.slice(0,40);mark(r)});
+ Object.values(RECS).filter(r=>r.also===was).forEach(r=>{r.also=now;mark(r)});
  if(SET.prev===was||SET.vat&&SET.vat.sel===was){if(SET.prev===was)SET.prev=now;if(SET.vat&&SET.vat.sel===was)SET.vat.sel=now;mark(SET)}
  sayRuns();if(S&&seen())draw();await flush().catch(()=>{})}
 /* The dashboard has asked already. */

@@ -138,7 +138,7 @@ def test_dalijimasis_abiem_auksciais(namai):
     p = namai
     p.page.evaluate(TESTED)
     p.js("(()=>{const a=resinById('anycubic-ww-clear'),r=labUi.runs()[0];resinRows.push({...a,name:'anycubic-ww-clear-005',layerHeight:.05,regularExposure:7.7});"
-         "labUi.runs=()=>[r,{...r,id:'t2',from:'anycubic-ww-clear-005'}];commShareForm(a)})()")
+         "labUi.runs=()=>[{...r,from:'anycubic-ww-clear-005',also:a.name}];commShareForm(a)})()")
     p.page.wait_for_selector('#csGo')
     assert p.text('csGo') == 'Share both' and p.page.locator('#commModal .csH img').count() == 2 and 'not tested yet' not in modal(p)
     p.shot('Abu aukščiai', ('#commModal .modalCard',))

@@ -119,7 +119,7 @@ const commShareForm=async p=>{
   card.innerHTML=head+`<p class='hint'>Loading…</p>`;show('commModal',true);
   let l=[],models={};
   try{await labEnsure();}catch(e){}
-  for(const x of [p,q])if(x&&labUi)try{const t=await labUi.share(rzTested(x.name).id);if(t)l.push({p:x,t,on:true,pics:(t.photos||[]).slice(0,3)});}catch(e){}
+  for(const x of [p,q])if(x&&labUi)try{const t=await labUi.share(rzTested(x.name).id,x.name);if(t)l.push({p:x,t,on:true,pics:(t.photos||[]).slice(0,3)});}catch(e){}
   try{models=(await commFetch('/v1/meta')).tm;}catch(e){}
   if(gone())return;                             // closed, or opened for another resin meanwhile
   if(!l.some(x=>x.p===p)){card.innerHTML=head+`<p>The numbers of this resin were changed after the test, or the test could not be read from the card. Test it again, then share it.</p><div class='modalBtns'>${B('csNo','Close',1)}</div>`;$('csNo').onclick=commClose;return;}

@@ -266,6 +266,8 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     assert (p['regularExposure'], p['baseExposure'], p['baseLayers'], p['layerHeight']) == (7.7, 35, 4, .05)
     p = printer.card.p['profiles']['test-resin-010']
     assert (p['regularExposure'], p['baseExposure'], p['baseLayers'], p['layerHeight']) == (11.8, 35, 2, .1)
+    both = lab.page.evaluate("""async()=>{const r=labUi.runs().find(r=>r.from==='test-resin');return[r.also,!!await labUi.share(r.id),!!await labUi.share(r.id,r.also)]}""")
+    assert both == ['test-resin-010', True, True]                    # one test, two profiles to share
     assert printer.card.p['selected'] == 'fast'                      # the user's own resin is back
     with lab.page.expect_download() as d:
         lab.go('zip')
