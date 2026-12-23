@@ -109,6 +109,11 @@ def names(p, root='#rzBody'):
     return p.js("[...document.querySelectorAll('%s .rzR button.n:not(.rzMo)')].map(e=>e.firstChild.textContent.replace(/[›✓]/g,'').trim())" % root)
 
 
+def signs(at):
+    """Printerio ženkliukai: aukštis arba tuščia, ir ar profilis printeryje (oranžinis)."""
+    return at.locator('.rzOnI').evaluate_all("l=>l.map(e=>[e.closest('.rzH')?e.closest('.rzH').textContent:'',e.classList.contains('on')])")
+
+
 def row(p, name):
     return p.page.locator('#rzBody .rzGr, #rzBody .rzR', has=p.page.locator('.n').filter(has_text=re.compile('^' + re.escape(name)))).first
 
@@ -172,7 +177,8 @@ def test_sarasas(namai):
     assert p.visible('#resinsView') and not p.visible('#homeView')
     n = names(p)
     assert len(n) == 20 == len(set(n))
-    assert 'tested by TinyMakerWiFi, 2026-' in row(p, 'Anycubic WW Clear').inner_text() and p.text('rzBody').count('on the printer') == 1      # said once, beside the name
+    assert 'tested by TinyMakerWiFi, 2026-' in row(p, 'Anycubic WW Clear').inner_text()
+    assert [y for _, y in signs(row(p, 'Anycubic WW Clear'))].count(True) == 1
     assert p.page.locator('#rzBody .pager .meta').inner_text() == '1 / 2'
     assert p.page.locator('.rzFt img').evaluate_all('l=>l.map(i=>i.alt)') == ['Resione', 'SUNLU']
     assert 'with the help of Resione and SUNLU. They' in p.page.locator('.rzFt').inner_text()
@@ -219,15 +225,18 @@ def test_suskleistas(namai):
     r = row(p, 'Sunlu Toughness')
     press(p, 'srt')
     assert names(p)[:3] == ['Sunlu Toughness', 'Elegoo Standard 2.0', 'Anycubic WW Clear']      # 21 likes, 3, none: then by name
-    assert '0.05 and 0.10 mm' in r.inner_text() and '👍 21' in r.inner_text()
-    assert 'on the printer' in row(p, 'Anycubic WW Clear').inner_text()
+    assert signs(r) == [['0.05 mm', False], ['0.10 mm', False]] and '👍 21' in r.inner_text()
+    assert signs(row(p, 'Anycubic WW Clear')) == [['0.10 mm', True]]
+    r.locator('.rzH').first.click()                         # what the sign means, and nothing is opened
+    assert p.text('statusMsg') == '0.05 mm: not on the printer yet. Install puts it there.' and r.count() == 1
     p.shot('Suskleistas', ('#resinsView',))
     fits(p)
     r.locator('.rzTg').click()                                # the sign unfolds, the rest of the block opens the page
     p.wait(300)
     assert folds('true') == 1 and acts(p, 'Sunlu Toughness') == ['inst', 'inst'] and '👍 21' not in r.inner_text()
     press(p, 'exall')
-    assert 'on the printer' in row(p, 'Anycubic WW Clear').locator('.rzHd').inner_text() and 'on the printer' not in r.inner_text()   # unfolded too
+    assert p.page.locator('#rzBody .rzH').count() == 0       # unfolded, the sign is on each profile
+    assert ['', True] in signs(row(p, 'Anycubic WW Clear')) and signs(r) == [['', False]] * 2
     assert folds('false') == 0 and p.page.locator('[data-a="exall"]').inner_text() == 'Collapse all'
     press(p, 'exall')
     assert folds('true') == 0
@@ -301,7 +310,10 @@ def test_idiegti_ir_isinstaliuoti(namai):
     assert profiles(p)['sunlu-tough']['testedBy'] == 'TinyMakerWiFi' and p.js('resinSel') == 'fast'
     assert acts(p, 'Sunlu Toughness') == ['like', 'use', 'flask', 'edit', 'del', 'inst'] and not p.visible('#confirmModal')
     press(p, 'open:sunlu toughness')
-    assert 'both layer heights · 0.05 mm is on the printer' in p.page.locator('#rzBody .rzAh').first.inner_text()
+    au = p.page.locator('#rzBody .rzAu').first
+    assert signs(au) == [['', True], ['', False]]
+    au.locator('.rzAh').click()
+    assert signs(au) == [['0.05 mm', True], ['0.10 mm', False]]
     press(p, 'back')
     p.click('#homeViewButton')
     p.click('#homeResinButton')
@@ -343,7 +355,7 @@ def test_kito_savininko_profilis(namai):
     p.wait(300)
     press(p, 'open:sunlu toughness')
     t = p.text('rzBody')
-    assert 'both layer heights' in t and '2026-11-03' in t and '0.05 mm · ' in t and '0.10 mm · ' in t
+    assert '2026-11-03' in t and '0.05 mm · ' in t and '0.10 mm · ' in t
     heads = p.page.locator('#rzBody .rzAh')
     assert heads.first.inner_text().split('\n')[1] == 'by TinyMakerWiFi' and heads.first.get_attribute('aria-expanded') == 'true'
     assert p.page.locator('#rzBody .rzT').count() == 1 and p.page.locator('#rzBody .rzT th').all_inner_texts() == ['Layer height', '0.05 mm', '0.10 mm']
@@ -358,7 +370,7 @@ def test_kito_savininko_profilis(namai):
     p.wait(600)
     assert p.page.locator('#rzBody [data-a="like:p0000000005"]').count() == 1
     a = p.page.locator('#rzBody .rzAu', has=p.page.locator('[data-a="like:p0000000005"]'))
-    assert 'on the printer' in a.locator('.rzAh').inner_text() and 'on the printer' not in heads.first.inner_text()
+    assert [y for _, y in signs(a)].count(True) == 1 and True not in [y for _, y in signs(p.page.locator('#rzBody .rzAu').first)]
     press(p, 'inst:p0000000003')
     answer(p, 'Replace mine')
     p.wait(900)
