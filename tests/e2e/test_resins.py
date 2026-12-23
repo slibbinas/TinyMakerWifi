@@ -406,7 +406,7 @@ def test_labs(namai):
     assert p.js("[...document.querySelectorAll('.rzPl tbody tr')].map(r=>r.querySelector('th').firstChild.textContent)") == ['Anycubic WW Clear', 'Resione F69']
     dots = lambda i: p.js("[...document.querySelectorAll('.rzPl tbody tr')[%d].querySelectorAll('.bb')].map(e=>e.className.slice(3))" % i)
     assert dots(0) == ['done', 'done', 'next', 'todo', 'off'] and dots(1) == ['done', 'next', 'todo']
-    assert p.js("[...document.querySelectorAll('.rzPl .v')].map(e=>e.textContent)") == ['Strips', 'First layers', 'Wait', 'Time', 'Town', 'Bending', 'Stretching']
+    assert p.page.locator('.rzPl .v').count() == 15 and p.page.locator('.rzPl tbody tr').first.locator('td.no').all_inner_texts() == ['-'] * 10
     assert 'new film' not in t and not p.visible('#testBanner')              # the same is said on this page
     press(p, 'tpo')
     assert 'waiting for a new film' in p.text('rzBody')
