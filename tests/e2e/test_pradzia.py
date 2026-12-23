@@ -47,6 +47,19 @@ def test_derva_pasirenkama(namai):
     p.until("document.getElementById('homeResinName').textContent.includes(%r)" % name)
     assert not p.visible('#resinModal')
     p.shot('Pasirinkta: ' + name)
+    p.click('#homeResinButton')                              # the drop says which one is in the vat, and picks another
+    p.wait(400)
+    drop = lambda: p.js("[...document.querySelectorAll('#resinModalList .rbRow')].map(r=>!!r.querySelector('.rzVat.on'))")
+    on = lambda: p.js("[...document.querySelectorAll('#resinModalList .rbMain')].map(b=>b.className.includes('on'))")
+    assert drop() == on() and sum(drop()) == 1 and '✓' not in p.js("document.querySelector('#resinModalList .rbMain.on').firstChild.textContent")
+    p.js("resinRows[0].buyUrl='https://shop.test/x';renderResinModal();document.querySelector('.rbMain .buy a').addEventListener('click',e=>e.preventDefault())")
+    was = p.js('resinSel')
+    p.click('.rbMain .buy a')                                # the shop link does not pick the resin
+    assert p.js('resinSel') == was and p.visible('#resinModal') and p.visible('#resinModalNote')
+    other = p.js("document.querySelector('#resinModalList [data-a^=\"use:\"]').dataset.a.slice(4)")
+    p.click('#resinModalList [data-a^="use:"]')
+    p.until("resinSel===%r" % other)
+    assert not p.visible('#resinModal')
 
 
 @pytest.mark.stendas(WRITES)

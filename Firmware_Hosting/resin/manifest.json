@@ -20,7 +20,7 @@
       "file": "sunlu-tough.json",
       "layerHeight": 0.05,
       "testedBy": "TinyMakerWiFi",
-      "testedOn": "2026-10",
+      "testedOn": "2026-11-03",
       "buyUrl": "https://tinymakerwifi.com/r/sunlu-tough"
     },
     {
@@ -29,7 +29,7 @@
       "file": "sunlu-tough-010.json",
       "layerHeight": 0.1,
       "testedBy": "TinyMakerWiFi",
-      "testedOn": "2026-11",
+      "testedOn": "2026-11-03",
       "buyUrl": "https://tinymakerwifi.com/r/sunlu-tough-010"
     },
     {
@@ -38,7 +38,7 @@
       "file": "sunlu-tough-white.json",
       "layerHeight": 0.05,
       "testedBy": "TinyMakerWiFi",
-      "testedOn": "2026-11",
+      "testedOn": "2026-11-12",
       "buyUrl": "https://tinymakerwifi.com/r/sunlu-tough-white"
     },
     {
@@ -47,7 +47,7 @@
       "file": "sunlu-tough-white-010.json",
       "layerHeight": 0.1,
       "testedBy": "TinyMakerWiFi",
-      "testedOn": "2026-11",
+      "testedOn": "2026-11-12",
       "buyUrl": "https://tinymakerwifi.com/r/sunlu-tough-white-010"
     },
     {
@@ -70,7 +70,7 @@
       "file": "resione-tough74-v2.json",
       "layerHeight": 0.05,
       "testedBy": "TinyMakerWiFi",
-      "testedOn": "2026-10",
+      "testedOn": "2026-10-24",
       "buyUrl": "https://tinymakerwifi.com/r/resione-tough74-v2"
     },
     {
@@ -79,7 +79,7 @@
       "file": "resione-tough74-v2-010.json",
       "layerHeight": 0.1,
       "testedBy": "TinyMakerWiFi",
-      "testedOn": "2026-10",
+      "testedOn": "2026-10-25",
       "buyUrl": "https://tinymakerwifi.com/r/resione-tough74-v2-010"
     },
     {
@@ -88,7 +88,7 @@
       "file": "resione-m70-high-precision.json",
       "layerHeight": 0.05,
       "testedBy": "TinyMakerWiFi",
-      "testedOn": "2026-10",
+      "testedOn": "2026-10-31",
       "buyUrl": "https://tinymakerwifi.com/r/resione-m70"
     },
     {
@@ -97,7 +97,7 @@
       "file": "resione-m70-high-precision-010.json",
       "layerHeight": 0.1,
       "testedBy": "TinyMakerWiFi",
-      "testedOn": "2026-11",
+      "testedOn": "2026-11-02",
       "buyUrl": "https://tinymakerwifi.com/r/resione-m70"
     }
   ],

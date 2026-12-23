@@ -14,28 +14,49 @@ const labLoad=async()=>{
   let ver=labCard;
   if(!labCardKnown)try{ver=localStorage.getItem('tmLabRan')||ver;}catch(e){}
   const m=/^\d+\.\d+\.\d+$/.test(ver)?await labImport('/lib/lab-'+ver+'.js'):null;
-  if(!m){say(labCardKnown&&!labCard?'Resin lab is not on the printer. Install it in Settings > Update.':
+  if(!m){say(labCardKnown&&!labCard?'Resin labs is not on the printer. Install it in Resins, Resin labs.':
     'Resin lab could not be read from the printer. If it is printing, open this again when the print ends: nothing is lost.');return null;}
   try{localStorage.setItem('tmLabRan',ver);}catch(e){}
   say('');
   return m.mount($('labHost'),{GHP,api,status:()=>statusData,files:()=>filesItems,loadFiles,refreshStatus,
-    loadConfig,loadResinProfiles,openView,openLab:()=>openView('lab'),scrollTop:()=>window.scrollTo(0,0),
+    loadConfig,loadResinProfiles,openView,openLab:()=>openView('lab'),
+    strip:true,openLabs:()=>resinsGo('labs'),openResins:()=>resinsGo('labs'),saved:resinsSaved,resin:()=>({name:resinSel,display:resinTitle(resinSel)}),resinsChanged:()=>resinsDraw(),dryRunOff:()=>dryRunSet(false),scrollTop:()=>window.scrollTo(0,0),
     slicerOpen,slicerLoadMod:async()=>{await slicerLoadMod();return !!slicerMod;}});
 };
 let labWant=null;
-/* Open the wizard for one resin: {profile:'<name on the printer>'}, {slug:'<resin/queue.json>'}
-   or {fresh:true}. A resin whose test has begun opens where it stopped. */
-const labGo=want=>{labWant=want||null;if(!$('resinModal').classList.contains('hidden'))$('resinModalClose').click();openView('lab');};
+/* Open the wizard: {id:'<a test>',step:'<one of its tests>'}, {profile:'<name on the printer>'}, {slug:'<resin/queue.json>'}
+   or {fresh:true,name}. A resin whose test has begun opens where it stopped. */
+const labGo=want=>{labWant=want||null;closeResinModal();openView('lab');};
 /* The tests begun in this browser, written by the wizard: {id,name,from,slug,done,total,on};
    from = the profile on the printer, on = begun and not finished. */
 const labRuns=()=>{try{const l=JSON.parse(localStorage.getItem('tmLabRuns')||'[]');return Array.isArray(l)?l.filter(r=>r&&typeof r==='object'):[];}catch(e){return[];}};
-const labOpen=async()=>{
+const labEnsure=async()=>{
   if(!labUi){
     labLoading=labLoading||labLoad().finally(()=>{labLoading=null;});
-    labUi=await labLoading;
+    labUi=await labLoading||labUi;
+    if(labUi)resinsDraw();
   }
-  const want=labWant;labWant=null;
+  return labUi;
+};
+const labOpen=async()=>{
+  await labEnsure();
+  let want=labWant;labWant=null;
   if(labUi)labUi.show(want);
 };
-document.querySelectorAll('[data-lab]').forEach(b=>b.addEventListener('click',e=>{
-  e.preventDefault();labGo();}));
+/* A begun test, or a test print under way (the printer uses the wizard's profile), on a page
+   that has not opened the wizard: load it quietly, so the strip on the dashboard shows it.
+   A test may be begun on another phone: the card is asked for it once, when the Resins page
+   is opened (labAsk) - not by every dashboard, each record is a request to the printer.
+   And the wizard's profile still selected after the print: only the wizard can put the
+   user's own resin back, whichever device or test left it so. */
+let labAsk=false,labNext=0;
+const labQuiet=async()=>{
+  if(labUi||labLoading||!statusData||Date.now()<labNext)return;
+  const busy=!!statusData.busy;
+  if(busy?resinSel!==RZ_LAB:!labCard)return;
+  if(!busy&&resinSel!==RZ_LAB&&!labRuns().some(r=>r.on)){if(!labAsk)return;labAsk=false;}
+  labNext=Date.now()+60000;                     // could not be read: not again for a minute
+  const u=await labEnsure();
+  if(u&&u.pull&&!statusData.busy)try{await u.pull();resinsDraw();}catch(e){}
+};
+setInterval(labQuiet,3000);

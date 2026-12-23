@@ -90,7 +90,7 @@ extern double resinEstimateMl;
 #define PX_AREA_MM2 0.01626
 // Resin profiles (ResinProfile.ino) - declared here because Interface.ino and
 // Network.ino come before it in the .ino concatenation order.
-#define RESIN_MAX_PROFILES 16
+#define RESIN_MAX_PROFILES 40   // the dashboard's RZ_MAX (web/parts/resins.js) says the same
 // A profile is the whole print recipe: everything that decides how the print
 // comes out. What stays outside describes the MACHINE and changes nothing about
 // the result - VAT size and empty weight, the low-resin warning levels, "ask
@@ -137,7 +137,7 @@ struct ResinProfileValues {
 // user saved themselves.
 struct ResinProfileMeta {
   String testedBy;     // who printed with it - "" for a self-made profile
-  String testedOn;     // when, free text ("2026-08")
+  String testedOn;     // when, free text ("2026-08-19")
   String buyUrl;       // affiliate/redirect link, shown only when present
 };
 // One read of the profile file answers everything the list needs.
@@ -152,6 +152,7 @@ struct ResinProfileInfo {
 void resinProfileFromCurrent(ResinProfileValues &v);
 bool resinProfileValues(const String &name, ResinProfileValues &v);
 bool resinProfileInfo(const String &name, ResinProfileInfo &info);
+#define RESIN_EDIT_TMP "__ed_"          // + the profile's name: a save under way (ResinProfile.ino)
 String resinProfilePath(const String &name);
 int listResinProfiles(String out[], int maxN);
 bool resinProfileExists(const String &name);

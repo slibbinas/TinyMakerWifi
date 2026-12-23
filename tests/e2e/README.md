@@ -9,6 +9,7 @@ Pultas testuojamas automatiškai stende: tikras pultas, demo netikras printeris 
 | `test_pradzia` | Būsenos laukeliai, dervos langas, Set VAT full, Dry run, „Getting started“, pagalbos langai |
 | `test_sd` | SD sąrašas, modelio peržiūra, eilutės veiksmai, suskleidimas, trynimas, įkėlimas |
 | `test_lab` | TinyMakerLab: visa eiga iki ZIP, kitas įrenginys, uždarytas langas, atsisakymai paleisti, laiko taisyklės, parašo patikra. Savas netikras printeris (`scripts/dev/mock_printer.py`); pjaustymo testams reikia modelių failų, CI jie praleidžiami |
+| `test_community` | TinyMaker Community (`parts/community.js`): būsenos tekstai, detalių langas, įdiegimas (naujas ir ant esamo), balsas, dalijimosi langas, serveris neatsako. Sąrašas - „Resins“ testuose. Serveris atsako paruoštais duomenimis (`tinklas`) |
 | `test_spausdinimas` | Start, Pause, Resume, Stop, sausas spaudinys, užraktai spausdinant, tęsimas po elektros dingimo |
 | `test_nustatymai` | Print reikšmės ir ribos, dervos profiliai (Save, Save as, Rename, Discard), vonelės svoris, Reset, Network ir Notifications jungikliai, įkrovos animacija, atsarginė kopija ir atkūrimas, Update |
 | `test_telefonas` | Telefono dydžio langas: slicerio langas ir visų vaizdų plotis |
@@ -41,6 +42,7 @@ GitHub: darbas `e2e` ([.github/workflows/e2e.yml](../../.github/workflows/e2e.ym
 - Bet kuri puslapio klaida ar klaida konsolėje = atvejis nepraėjo.
 - Atvejis, kuris rašo į printerį (spausdina, įkelia, trina, keičia nustatymus), žymimas `@pytest.mark.stendas(kodėl)`: gyvame printeryje ir telefone jis praleidžiamas.
 - Būsena, kurios paspaudimu nepasieksi (pvz. printeris po elektros dingimo klausia, ar tęsti), užduodama `@pytest.mark.scenarijus('resume')`: demo printeris ją įsijungia prieš puslapiui užsikraunant (`SCENARIO` faile `demo_shim.js`).
+- Interneto paslauga, kurios pultas klausia pats (dervų biblioteka, TinyMaker Community), atsakinėja paruoštais duomenimis per `@pytest.mark.tinklas(adresas, funkcija)`: maršrutas nustatomas prieš puslapiui užsikraunant.
 - Žinomas, bet dar netaisytas radinys žymimas `@pytest.mark.xfail(reason='radinys N: ...')`: ataskaitoje jis rodomas „! žinomas radinys“, o pataisius - „praėjo“ su priminimu nuimti žymą.
 - Testo `docstring` - lietuviškai: jis yra ataskaitos eilutė.
 - Detalės generuojamos kode ([modeliai.py](modeliai.py)), jų matmenys žinomi tiksliai.

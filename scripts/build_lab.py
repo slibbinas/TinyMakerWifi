@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "web" / "lab"
-PARTS = ["base", "rules", "tests", "store", "printer", "ui", "guide", "zip", "main"]
+PARTS = ["base", "rules", "tests", "store", "printer", "runs", "ui", "guide", "zip", "share", "main"]
 DASHES = "\u2013\u2014\u2212"
 
 

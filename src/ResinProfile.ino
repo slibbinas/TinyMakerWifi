@@ -145,8 +145,11 @@ bool resinProfileFileExists(const String &name) {
 
 // Fill out[] with the .json basenames in /resin, built-in slugs skipped (they
 // are listed from flash instead, with the overlay merged in). Returns count.
+// A profile whose save was cut between removing the old file and renaming the new
+// one is still on the card under its temporary name: it is put back here.
 int listResinProfileFiles(String out[], int maxN) {
   int count = 0;
+  String cut;
   File dir = SD.open(RESIN_DIR);
   if (!dir) return 0;
   File e;
@@ -163,11 +166,21 @@ int listResinProfileFiles(String out[], int maxN) {
     // Our own scratch files (rename writes through __rn_tmp) are not profiles:
     // one left behind by a card failure used to show up in the picker and on the
     // printer's own screen as if someone had made it (sixth audit, 08-17).
+    if (slug.startsWith(RESIN_EDIT_TMP)) cut = slug;
     if (slug.startsWith("__")) continue;
     if (resinBuiltinIndex(slug) >= 0) continue;   // overlay, not a separate entry
     out[count++] = slug;
   }
   dir.close();
+  String name = cut.substring(strlen(RESIN_EDIT_TMP));
+  if (name.length()) {
+    String check;
+    if (resinProfileFileExists(name) ||                                       // cut earlier: the old one is whole
+        !resinProfileReadJson(cut, check) || !check.endsWith("}\n"))          // a new one, cut while it was written
+      SD.remove(resinProfilePath(cut).c_str());
+    else if (SD.rename(resinProfilePath(cut).c_str(), resinProfilePath(name).c_str()) &&
+             count < maxN && resinBuiltinIndex(name) < 0) out[count++] = name;   // a built-in is listed from flash
+  }
   return count;
 }
 
@@ -198,7 +211,7 @@ bool resinProfileReadJson(const String &name, String &json) {
 
 // Everything the callers need about one profile, from ONE read of the file:
 // its values, its display name and whether a built-in has been edited. Reading
-// the same file three times (values / name / exists) turned a 16-profile list
+// the same file three times (values / name / exists) turned a 40-profile list
 // into ~50 SD opens per request.
 //
 // The built-in defaults come first where there are any, then every key the file

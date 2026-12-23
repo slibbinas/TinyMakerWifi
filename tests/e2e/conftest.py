@@ -153,6 +153,10 @@ def _window(browser, url, lib, request, mobile, slicer=True, home=False):
         page = ctx.new_page()
     net = Net()
     page.route('**/lib/**', _router(lib, net))
+    for m in request.node.iter_markers('tinklas'):
+        # Internet services the page asks itself (resin library, TinyMaker
+        # Community) answered with fixed data, set before the page loads.
+        page.route(m.args[0], m.args[1])
     p = Pultas(page, mobile=mobile, remote=lv == 'telefonas')
     p.net = net
     if scen:
@@ -257,6 +261,8 @@ def pytest_configure(config):
     global REPORT
     config.addinivalue_line('markers', 'stendas(why): runs only on the stand (would write to the printer, or '
                                        'relies on the demo printer)')
+    config.addinivalue_line('markers', 'tinklas(pattern, handler): a page.route set before the page loads '
+                                       '(fixed answers from an internet service)')
     config.addinivalue_line('markers', 'scenarijus(name): demo printer state set before the page loads '
                                        '(scripts/dev/demo_shim.js SCENARIO)')
     REPORT = Report(level(config))
