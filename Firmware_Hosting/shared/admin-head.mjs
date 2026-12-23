@@ -118,7 +118,16 @@ const HEAD_JS = "(function(){try{localStorage.removeItem('tmKey');}catch(_){}"
   + "if(m==='system'){document.documentElement.removeAttribute('data-theme');try{localStorage.removeItem('tmTheme');}catch(_){}}"
   + "else{document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('tmTheme',m);}catch(_){}}mark();});mark();}"
   + "var th='';try{th=localStorage.getItem('tmTheme')||'';}catch(_){}if(th==='light'||th==='dark')"
-  + "document.querySelectorAll('.adm a[href]').forEach(function(a){var u=new URL(a.href,location.href);if(u.origin!==location.origin){u.searchParams.set('theme',th);a.href=u.href;}});})();";
+  + "document.querySelectorAll('.adm a[href]').forEach(function(a){var u=new URL(a.href,location.href);if(u.origin!==location.origin){u.searchParams.set('theme',th);a.href=u.href;}});"
+  // Device (V 2026-12-23): the printer or engraver the visit started from stays picked across the
+  // menu. ?dev= (admin pages) or ?device=tinylaser / ?fw= (the form) set it and are remembered as
+  // tmDev; without them the remembered one is used. Menu links on this host carry it.
+  + "var q=new URLSearchParams(location.search),fm=/^\\/feedback\\/?$/.test(location.pathname),d=q.get('dev'),dv='';"
+  + "if(fm)dv=q.get('device')==='tinylaser'?'l':'p';else if(d==='l'||d==='p')dv=d;"
+  + "if(dv&&(!fm||q.has('fw')||q.has('device'))){try{localStorage.setItem('tmDev',dv);}catch(_){}}"
+  + "if(!dv){try{dv=(localStorage.getItem('tmDev')||'p').charAt(0);}catch(_){}if(dv!=='l')dv='p';}"
+  + "document.querySelectorAll('.adm a[href]').forEach(function(a){var u=new URL(a.href,location.href);if(u.origin!==location.origin)return;"
+  + "if(/^\\/feedback\\/?$/.test(u.pathname)){if(dv==='l')u.searchParams.set('device','tinylaser');}else u.searchParams.set('dev',dv);a.href=u.href;});})();";
 
 // here: the page's own entry in PAGES (path or Community URL); crumb: HTML after "TinyOwl ›";
 // signedIn: show Sign out and the menu; base: '' for links on this host, SITE from Community.
