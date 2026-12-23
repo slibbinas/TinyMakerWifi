@@ -25,6 +25,8 @@ const RZ_VAT=['none','currentColor'].map(f=>`<svg viewBox='0 0 24 24' width='20'
 const RZ_SHARE=`<svg viewBox='0 0 16 16' width='15' height='15' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='3.6' r='1.9'/><circle cx='4' cy='8' r='1.9'/><circle cx='12' cy='12.4' r='1.9'/><path d='M5.7 7.1 10.3 4.5M5.7 8.9l4.6 2.6'/></svg>`;
 const rzIcon=(a,h,t,c)=>`<button type='button' class='rbIcon rzI${c?' '+c:''}' data-a='${rzEsc(a)}' title='${t}' aria-label='${t}'>${h}</button>`;
 
+const rzVatIcon=name=>name===resinSel?`<span class='rbIcon rzI rzVat on' role='img' title='In the vat now' aria-label='In the vat now'>${RZ_VAT[1]}</span>`:rzIcon('use:'+name,RZ_VAT[0],'Put it in the vat','rzVat');
+
 /* ---- the tests, from the wizard when it is loaded, from its note in this browser before ---- */
 const rzRuns=()=>labCard?(labUi&&labUi.runs?labUi.runs():labRuns()).map(r=>({...r,state:r.state||(r.on?'started':'finished')})):[];
 const rzActive=()=>rzRuns().find(r=>r.state==='active')||null;
@@ -169,7 +171,7 @@ const rzOne=g=>{
   const row=(p,o)=>{const t=p&&rzTested(p.name),v=p&&p.name===resinSel,s=p&&commShareOf(p.name),lh=p?p.layerHeight:o.lh,ex=p?p.regularExposure:o.vals&&o.vals.regular_exposure,us=!o||rzUs(o);
     const sub=[!o&&p.display!==g.name?rzEsc(p.display):'',us?'':rzMm(lh),ex?rzF1(ex)+' s':'',p?'on the printer'+(v?', in the vat':''):'',t?'tested by you, '+t.done+' of '+t.total:p&&rzChanged(p)?'changed by you':'',p?'':rzUps(o)].filter(Boolean).join(' · ')+(p?rzShared(p.name):'')+
       (s&&s.status==='rejected'&&s.reason?`<br><span class='rzNo'>Reason: ${rzEsc(s.reason)}</span>`:'');
-    return rzRow((us?rzHow(lh):'by '+rzEsc(o.by))+(o?' ›':''),sub,p?(o?rzUp(o):'')+(v?`<span class='rbIcon rzI rzVat on' role='img' title='In the vat now' aria-label='In the vat now'>${RZ_VAT[1]}</span>`:rzIcon('use:'+p.name,RZ_VAT[0],'Put it in the vat','rzVat'))+rzMine(p):rzB('inst:'+o.id,'Install'),o?'prof:'+o.id:'',v);};
+    return rzRow((us?rzHow(lh):'by '+rzEsc(o.by))+(o?' ›':''),sub,p?(o?rzUp(o):'')+rzVatIcon(p.name)+rzMine(p):rzB('inst:'+o.id,'Install'),o?'prof:'+o.id:'',v);};
   const mine=g.on.filter(p=>!g.profs.some(o=>of(o)===p)),us=g.profs.filter(rzUs),ot=g.profs.filter(o=>!rzUs(o)),sec=(t,l)=>l.length?`<h3 class='rzBy'>${t}</h3>`+l.join(''):'';
   return `<div class='rzBack'>${rzLink('back','‹ Resin library')}</div><h2>${rzEsc(g.name)}</h2>`+
     sec('Yours',mine.map(p=>row(p,null)))+sec('Tested by '+RZ_US,us.map(o=>row(of(o),o)))+sec('By other owners',ot.map(o=>row(of(o),o)))+
@@ -402,7 +404,7 @@ const RZ={
   open:id=>{rz.page=id;rz.prof='';window.scrollTo(0,0);},prof:id=>{rz.prof=id;window.scrollTo(0,0);},
   back:()=>{if(rz.prof)rz.prof='';else rz.page='';},
   retry:()=>{loadResinLib(true).then(rzLibLoad);commLoad(true);loadResinQueue();},
-  use:n=>applyResinProfile(n),
+  use:n=>{closeResinModal();return applyResinProfile(n);},
   inst:(id,b)=>rzInstall(id,b),
   edit:async n=>{closeResinModal();if(n!==resinSel)await applyResinProfile(n);if(n!==resinSel)return;
     openView('config');setCfgPane('print');$('cfgResinButton').scrollIntoView({block:'center'});},

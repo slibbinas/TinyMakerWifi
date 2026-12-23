@@ -47,6 +47,15 @@ def test_derva_pasirenkama(namai):
     p.until("document.getElementById('homeResinName').textContent.includes(%r)" % name)
     assert not p.visible('#resinModal')
     p.shot('Pasirinkta: ' + name)
+    p.click('#homeResinButton')                              # the drop says which one is in the vat, and picks another
+    p.wait(400)
+    drop = lambda: p.js("[...document.querySelectorAll('#resinModalList .rbRow')].map(r=>!!r.querySelector('.rzVat.on'))")
+    on = lambda: p.js("[...document.querySelectorAll('#resinModalList .rbMain')].map(b=>b.className.includes('on'))")
+    assert drop() == on() and sum(drop()) == 1 and '✓' not in p.js("document.querySelector('#resinModalList .rbMain.on').firstChild.textContent")
+    other = p.js("document.querySelector('#resinModalList [data-a^=\"use:\"]').dataset.a.slice(4)")
+    p.click('#resinModalList [data-a^="use:"]')
+    p.until("resinSel===%r" % other)
+    assert not p.visible('#resinModal')
 
 
 @pytest.mark.stendas(WRITES)

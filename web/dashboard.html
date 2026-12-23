@@ -2191,7 +2191,7 @@ const renderResinModal=()=>{
     main.type='button';
     main.className='rbMain'+(p.name===resinSel?' on':'');
     const name=document.createElement('span');
-    name.textContent=p.display+(p.name===resinSel?'  ✓':'');
+    name.textContent=p.display;
     const sub=document.createElement('span');
     sub.className='rbSub';
     sub.textContent=resinSub(p)+(p.testedBy?'  ·  ✓ tested by '+p.testedBy+(p.testedOn?', '+p.testedOn:''):'');
@@ -2205,7 +2205,7 @@ const renderResinModal=()=>{
       buy.style.cssText='flex:0 0 auto;color:var(--link);font-size:12.5px;white-space:nowrap;padding:0 4px';
       row.appendChild(buy);
     }
-    if(!p.builtin)row.insertAdjacentHTML('beforeend',rzFlask(p.name)+rzShareIcon(p.name));
+    row.insertAdjacentHTML('beforeend',rzVatIcon(p.name)+(p.builtin?'':rzFlask(p.name)+rzShareIcon(p.name)));
     const edit=document.createElement('button');
     edit.type='button';edit.className='rbIcon';edit.title='Open its settings';edit.textContent='✎';
     edit.addEventListener('click',async()=>{
