@@ -1,4 +1,6 @@
 # Makes the key of the weekly copy and puts it on the server and into the backup repository.
+cmd /c "gh auth status >nul 2>&1"
+if ($LASTEXITCODE) { Write-Host 'GitHub CLI is not signed in here: run gh auth login first. Nothing was changed.'; exit 1 }
 $ErrorActionPreference = 'Stop'
 $file = Join-Path $env:USERPROFILE 'Documents\TinyOwl\keystore\tinymaker-community-backup-key.txt'
 $bytes = New-Object byte[] 24
