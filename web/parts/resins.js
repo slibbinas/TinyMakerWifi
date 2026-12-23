@@ -164,13 +164,15 @@ const rzSub=(p,o,own,date)=>{const t=p&&rzTested(p.name),w=rzWho(p,o,date);
   return [t&&w.startsWith('tested by Resin lab')?'':rzEsc(w),rzEsc(own),p?rzTesting(rzOpenRun(p.name)):'',t?'tested by you, '+t.done+' of '+t.total:p&&rzChanged(p)?'changed by you':'',p?'':rzUps(o)]
     .filter(Boolean).map(x=>`<span class='rzNb'>${x}</span>`).join(' · ')+(p?rzShared(p.name):'');};
 const rzActs=(p,o)=>p?(o?rzUp(o):'')+rzVatIcon(p.name)+rzMine(p):rzIcon('inst:'+o.id,RZ_DL,'Install','rzDl');
+const rzFound=()=>{const q=rz.q.trim();return rzAll().filter(g=>(!q||rzLike(g.name,q))&&RZ_FILT[rz.f][1](g));};
+// Whether everything the list has now is unfolded: that is what "Expand all" / "Collapse all" turns over.
+const rzAllOpen=l=>{const f=l.filter(g=>g.on.length||g.profs.length);return f.length>0&&f.every(rzOpenG);};
 const rzList=()=>{
-  const q=rz.q.trim();
-  const l=rzAll().filter(g=>(!q||rzLike(g.name,q))&&RZ_FILT[rz.f][1](g))
+  const l=rzFound()
     .sort((a,b)=>(rz.srt?rzLikes(b)-rzLikes(a):0)||a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
   const n=Math.max(1,Math.ceil(l.length/RZ_PAGE));rz.pg=Math.max(0,Math.min(rz.pg,n-1));
   const load=resinLibState==='load'||commState==='load';
-  return `<div class='rzF' role='group' aria-label='Show'>`+Object.entries(RZ_FILT).map(([k,[t]])=>`<button type='button' class='${rz.f===k?'on':''}' aria-pressed='${rz.f===k}' data-a='f:${k}'>${t}</button>`).join('')+`<span class='rzV'><button type='button' class='${rz.srt?'on':''}' aria-pressed='${rz.srt}' data-a='srt'>Most 👍 first</button><button type='button' data-a='exall'>${rz.all?'Collapse all':'Expand all'}</button></span></div>`+rzNet()+
+  return `<div class='rzF' role='group' aria-label='Show'>`+Object.entries(RZ_FILT).map(([k,[t]])=>`<button type='button' class='${rz.f===k?'on':''}' aria-pressed='${rz.f===k}' data-a='f:${k}'>${t}</button>`).join('')+`<span class='rzV'><button type='button' class='${rz.srt?'on':''}' aria-pressed='${rz.srt}' data-a='srt'>Most 👍 first</button><button type='button' data-a='exall'>${rzAllOpen(l)?'Collapse all':'Expand all'}</button></span></div>`+rzNet()+
     (l.slice(rz.pg*RZ_PAGE,rz.pg*RZ_PAGE+RZ_PAGE).map(g=>{
       // Under the name one line per profile: what is on the printer, and ours that can be installed.
       const v=rzInVat(g),us=g.profs.filter(rzUs),ot=g.profs.filter(o=>!rzUs(o)),of=o=>g.on.find(p=>rzFrom(p)===o.id);
@@ -445,7 +447,7 @@ const resinsSaved=async name=>{
 /* ---- every button: data-a = 'action:argument' ---- */
 const rzWant=g=>g.on.length?{profile:g.on[0].name}:g.queue?{slug:g.queue.slug}:{fresh:true,name:g.name};
 const RZ={
-  close:rzClose,tab:t=>resinsGo(t),f:k=>{rz.f=k;rz.pg=0;},tg:id=>{const g=rzAll().find(x=>x.id===id);rz.ex[id]=!rzOpenG(g);},exall:()=>{rz.all=!rz.all;rz.ex={};},srt:()=>{rz.srt=!rz.srt;rz.pg=0;},pg:d=>{rz.pg+=+d;},np:d=>{rz.np+=+d;},
+  close:rzClose,tab:t=>resinsGo(t),f:k=>{rz.f=k;rz.pg=0;},tg:id=>{const g=rzAll().find(x=>x.id===id);rz.ex[id]=!rzOpenG(g);},exall:()=>{const l=rzFound(),to=!rzAllOpen(l);rz.all=to;rz.ex=Object.fromEntries(l.map(g=>[g.id,to]));},srt:()=>{rz.srt=!rz.srt;rz.pg=0;},pg:d=>{rz.pg+=+d;},np:d=>{rz.np+=+d;},
   open:id=>{Object.assign(rz,{page:id,op:{},first:''});window.scrollTo(0,0);},
   // Unfolds or folds an author; au:all shows every author.
   au:k=>{const b=document.querySelector(`.rzAh[data-a="${CSS.escape('au:'+k)}"]`);rz.op[k]=!(b&&b.getAttribute('aria-expanded')==='true');},

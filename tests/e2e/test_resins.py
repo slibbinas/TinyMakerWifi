@@ -235,9 +235,11 @@ def test_suskleistas(namai):
     p.page.fill('#rzQ', 'sunlu')
     p.wait(300)
     assert folds('true') == 1 == len(names(p))
+    press(p, 'exall')                                         # it says and does what the found ones need
+    assert folds('true') == 0 and p.page.locator('[data-a="exall"]').inner_text() == 'Expand all'
     r.locator('.rzTg').click()
     p.wait(300)
-    assert folds('true') == 0
+    assert folds('true') == 1 and p.page.locator('[data-a="exall"]').inner_text() == 'Collapse all'
     p.page.fill('#rzQ', '')
     p.wait(300)
     press(p, 'srt')
