@@ -28,15 +28,11 @@
 :root[data-theme=dark]{color-scheme:dark;--bg:#141416;--card:#1d1d20;--line:#2c2c31;--text:#eee;--muted:#aaa;--input:#141416}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px 26px;max-width:480px;width:100%;position:relative}
-.themeSw{position:absolute;top:14px;right:16px;display:inline-flex;gap:1px;align-items:center}
-.themeSw button{background:none;border:0;padding:5px;margin:0;cursor:pointer;color:var(--muted);line-height:0;border-radius:7px}
-.themeSw button svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.themeSw button:hover{color:var(--text)}
-.themeSw button[aria-pressed=true]{color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 22px 28px;max-width:860px;width:100%;align-self:flex-start}
+.inner{max-width:480px;margin:0 auto}
 /* Narrow phones: trim the page/card padding so the fixed 300 px Turnstile box
    keeps room (covers ~360 px viewports and up). */
-@media(max-width:420px){body{padding:12px}.card{padding:24px 12px}}
+@media(max-width:420px){body{padding:12px}.card{padding:14px 12px 24px}}
 /* The name carries the context, the heading carries the invitation - opened
    from a bare link, "Tell us how it's going" alone says nothing. */
 .brand{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:18px}
@@ -86,27 +82,22 @@ a{color:#84bcf8;text-decoration:none}a:hover{text-decoration:underline}
 #recent ul{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted)}
 #recent li{padding:2px 0}
 #recent b{color:var(--accent);font-family:ui-monospace,Consolas,monospace}
-.tmcrumb{margin:-11px 0 20px;font-size:12px;opacity:.8;text-align:left}.tmclose{margin:18px 0 0;text-align:center;font-size:.9rem}
+.tmclose{margin:18px 0 0;text-align:center;font-size:.9rem}
+.devsel{display:flex;justify-content:center;margin:6px 0 14px}.devsel>div{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--bg)}
+.devsel button{width:auto;margin:0;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:4px 14px;background:transparent;color:var(--text);font:600 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer}
+.devsel button:hover{background:transparent}.devsel button.on,.devsel button.on:hover{background:var(--accent);color:#fff}
+.devsel svg{width:16px;height:16px;flex:none;border-radius:4px}.devsel button.on svg.m{background:#fff;padding:1px}
+.devsel.lock button:not(.on){opacity:.4;cursor:not-allowed}.devsel button:disabled{opacity:1;cursor:default}.devsel.lock button:not(.on):disabled{opacity:.4}
+.devsel .lk{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+.hint{font-size:12px;color:var(--muted);margin:-8px 0 14px;text-align:center}
+@media(max-width:420px){.devsel button{padding:4px 10px;font-size:12.5px}}
 </style>
 </head>
 <body>
-<script>
-function tmWireToggle(){var sw=document.querySelector('.themeSw');if(!sw)return;
-  /* Trys temos: system / light / dark. 'system' nuima override - lieka OS nuostata. */
-  function mode(){var d=document.documentElement.getAttribute('data-theme');return d==='light'||d==='dark'?d:'system';}
-  function mark(){var m=mode();sw.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===m));});}
-  sw.addEventListener('click',function(e){var b=e.target.closest('button[data-m]');if(!b)return;var m=b.dataset.m;
-    if(m==='system'){document.documentElement.removeAttribute('data-theme');try{localStorage.removeItem('tmTheme');}catch(_){}}
-    else{document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('tmTheme',m);}catch(_){}}
-    mark();});
-  mark();}
-/* Mygtukas gyvena kortelėje, kuri DOM'e yra ŽEMIAU šio skripto - laukiam parse. */
-if(document.readyState!=='loading')tmWireToggle();
-else document.addEventListener('DOMContentLoaded',tmWireToggle);
-</script>
 <div class="card">
-  <div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div>
-  <p class="tmcrumb"><a id="homeLink" href="https://tinymakerwifi.com/">TinyMakerWifi</a> &rsaquo; Feedback</p>
+<!--tmhead--><style>.hd{display:flex;align-items:center;gap:8px;margin:0 0 10px;min-height:28px}.hd .tmcrumb{flex:1;min-width:0;margin:0;font-size:12px;color:var(--muted);opacity:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hd .tmcrumb a{color:var(--accent);text-decoration:none}.hd .tmcrumb img{vertical-align:-2px;margin-right:3px;border-radius:2px}.hd .themeSw{position:static;display:inline-flex;gap:1px;align-items:center;flex:none}.hd form{margin:0;display:flex}.hd button{width:auto;margin:0;background:none;border:0;padding:5px;cursor:pointer;color:var(--muted);line-height:0;border-radius:7px;font-weight:400}.hd button:hover{background:none;color:var(--text)}.hd .themeSw button[aria-pressed=true]{color:var(--accent)}.hd svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.hd .out{display:inline-flex;align-items:center;gap:5px;line-height:1;font:600 12.5px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:5px 7px;border-left:1px solid var(--line);border-radius:0 7px 7px 0;margin-left:4px}.adm{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 16px;flex-wrap:wrap}.adm a{padding:8px 14px;color:var(--muted);text-decoration:none;font-weight:600;font-size:13.5px;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}.adm a:hover{color:var(--text)}.adm a.on{color:var(--accent);border-bottom-color:var(--accent)}.adm .s{display:none}.gate{max-width:340px;margin:10px auto 6px;text-align:center}.gate p{color:var(--muted);font-size:13px;margin:0 0 10px}.gate .e{color:#d9534f}.gate .row{display:flex;gap:6px}.gate input{flex:1;min-width:0;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}.gate button{width:auto;margin:0;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}@media(max-width:560px){.hd .out .t{display:none}.adm{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.adm a{padding:8px 7px;font-size:13px}.adm .l{display:none}.adm .s{display:inline}}</style><div class="hd"><p class="tmcrumb"><a href="https://tinyowllabs.com/"><img src="https://tinyowllabs.com/favicon.png" alt="" width="13" height="13">TinyOwl</a> &rsaquo; Feedback form</p><div class="themeSw" role="group" aria-label="Theme"><button type="button" data-m="system" title="System" aria-label="system theme"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button type="button" data-m="light" title="Light" aria-label="light theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button type="button" data-m="dark" title="Dark" aria-label="dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div></div><script>(function(){try{localStorage.removeItem('tmKey');}catch(_){}var sw=document.querySelector('.hd .themeSw');if(sw){var mode=function(){var d=document.documentElement.getAttribute('data-theme');return d==='light'||d==='dark'?d:'system';};var mark=function(){var m=mode();sw.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===m));});};sw.addEventListener('click',function(e){var b=e.target.closest('button[data-m]');if(!b)return;var m=b.dataset.m;if(m==='system'){document.documentElement.removeAttribute('data-theme');try{localStorage.removeItem('tmTheme');}catch(_){}}else{document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('tmTheme',m);}catch(_){}}mark();});mark();}var th='';try{th=localStorage.getItem('tmTheme')||'';}catch(_){}if(th==='light'||th==='dark')document.querySelectorAll('.adm a[href]').forEach(function(a){var u=new URL(a.href,location.href);if(u.origin!==location.origin){u.searchParams.set('theme',th);a.href=u.href;}});})();</script><!--/tmhead-->
+<div class="inner">
+  <div class="devsel" id="devsel"></div><p class="hint" id="devHint" hidden></p>
   <div class="brand">
     <svg id="brandMark" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg>
     <span id="brandName">TinyMakerWifi</span>
@@ -134,11 +125,12 @@ else document.addEventListener('DOMContentLoaded',tmWireToggle);
     <p id="caseNo" class="case"></p>
   </div>
   <div id="recent"></div>
+</div>
 <p class="tmclose" hidden><a href="#" onclick="window.close();return false;">Close</a></p>
 <script>/* Close only where it can close: a fresh tab opened from the printer's dashboard
    (referrer = the printer on the local network). Arriving from the web the tab cannot be
    closed by script, and the TinyMakerWifi link at the top leads home instead (V 2026-09-26). */
-(function(){try{var h=document.referrer?new URL(document.referrer).hostname:"";var lan=/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h)||/\.local$/.test(h);if(!(lan&&history.length<=1))return;document.querySelectorAll(".tmclose").forEach(function(e){e.hidden=false;});var a=document.querySelector(".tmcrumb a,.crumb a");if(a){var o=new URL(document.referrer).origin+"/";a.textContent="Printer";a.href=o;a.title="Back to the printer dashboard";a.onclick=function(){window.close();setTimeout(function(){location.href=o;},300);return false;};}}catch(e){}})();</script>
+(function(){try{var h=document.referrer?new URL(document.referrer).hostname:"";var lan=/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h)||/\.local$/.test(h);if(!(lan&&history.length<=1))return;document.querySelectorAll(".tmclose").forEach(function(e){e.hidden=false;});var a=document.querySelector(".tmcrumb a,.crumb a");if(a&&!document.querySelector("nav.adm")){var lz=new URLSearchParams(location.search).get("device")==="tinylaser";var o=new URL(document.referrer).origin+"/";a.textContent=lz?"Engraver":"Printer";a.href=o;a.title=lz?"Back to the engraver":"Back to the printer dashboard";a.onclick=function(){window.close();setTimeout(function(){location.href=o;},300);return false;};}}catch(e){}})();</script>
 </div>
 <script>
 (function(){
@@ -148,10 +140,23 @@ else document.addEventListener('DOMContentLoaded',tmWireToggle);
   // TinyLaser (Hanboost T1 engraver firmware) links this same form with ?device=tinylaser: its own name and
   // links, no TinyMaker test checklist or handled list, and the note is marked as an engraver's.
   var laser=q.get('device')==='tinylaser';
+  // Device switch: locked when the form was opened from a printer or engraver - ?fw= (dashboard
+  // header, engraver) or a referrer on the local network or Connect (the dashboard's About link has
+  // no ?fw=); else it reloads the form for the other device.
+  (function(){var rh='';try{rh=document.referrer?new URL(document.referrer).hostname:'';}catch(_){}
+    var lock=!!fw||/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(rh)||/\.local$/.test(rh)||rh==='connect.tinymakerwifi.com',dv=laser?'l':'p',box=document.getElementById('devsel'),
+    ic={p:'<svg class="m" viewBox="0 0 64 64"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg>',
+        l:'<svg class="m" viewBox="0 0 32 32"><rect x="10.8" y="10.3" width="10.4" height="4" rx="1" fill="#a3561c"/><rect x="14.9" y="14" width="2.2" height="2" fill="#a3561c"/><path d="M16 16v8" stroke="#3c78ff" stroke-width="2.4" stroke-linecap="round"/><path d="M7 24.3h18" stroke="#e8720c" stroke-width="1.9" stroke-linecap="round"/></svg>'},
+    lk='<svg class="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    nm={p:'TinyMaker printer',l:'TinyLaser engraver'};
+    box.className='devsel'+(lock?' lock':'');
+    box.innerHTML='<div role="radiogroup" aria-label="Device">'+['p','l'].map(function(d){return '<button type="button" role="radio" data-dev="'+d+'" aria-checked="'+(d===dv)+'"'+(d===dv?' class="on"':'')+(lock?' disabled':'')+'>'+ic[d]+nm[d]+(lock&&d===dv?lk:'')+'</button>';}).join('')+'</div>';
+    if(lock){var h=document.getElementById('devHint');h.textContent='Set by the '+(laser?'engraver':'printer')+' you opened this form from.';h.hidden=false;}
+    else box.addEventListener('click',function(e){var b=e.target.closest('button[data-dev]');if(!b||b.dataset.dev===dv)return;
+      var u=new URL(location.href);if(b.dataset.dev==='l')u.searchParams.set('device','tinylaser');else u.searchParams.delete('device');location.replace(u);});})();
   if(laser){
     document.title='TinyLaser - feedback';
     document.getElementById('brandName').textContent='TinyLaser';
-    var hl=document.getElementById('homeLink');hl.textContent='TinyLaser';hl.href='https://github.com/slibbinas/TinyLaser';
     document.getElementById('testsLine').style.display='none';
     document.getElementById('msg').placeholder='e.g. Framing found the spot in one go... / The photo came out too dark on birch when...';
     document.getElementById('altIssues').href='https://github.com/slibbinas/TinyLaser/issues';
