@@ -21,7 +21,7 @@
 //   (GET /v1/backup, /v1/backup/file?k=, POST /v1/backup/done: BACKUP_KEY)
 //   POST /v1/admin/:id/publish | reject {reason} | takedown {reason} | hide | delete
 import { whoNumbers,
-  cleanValues, cleanText, isOurName, cleanNotes, cleanLab, LICENSES, REJECT_REASONS, TM_MODELS, LIMITS,
+  cleanValues, cleanText, isOurName, cleanNotes, cleanLab, LICENSES, REJECT_REASONS, ACTS_FROM, TM_MODELS, LIMITS,
   isJpeg, isPng, stripJpeg, stripPng, isStl, newId, keyOk, sha256hex,
 } from './lib.mjs';
 import { adminHead, gateHtml, HEAD_CSS, sessionValid, originOk, SITE, COMMUNITY_ADMIN } from '../../shared/admin-head.mjs';
@@ -414,20 +414,24 @@ async function adminList(env, status) {
 }
 
 async function adminAct(request, env, id, what) {
+  const from = ACTS_FROM[what];
   const row = await env.DB.prepare('SELECT status FROM profiles WHERE id = ?').bind(id).first();
   if (!row) return fail(404, 'Not found');
-  if (what === 'takedown' && row.status !== 'published') return fail(409, 'Not published');
+  if (!from.includes(row.status)) return fail(409, 'It is ' + row.status + ' already');
   let b = {};
   try { b = await request.json(); } catch (e) { /* publish, hide and delete need no body */ }
-  const now = Date.now();
+  // The state is asked once more in the update itself: of two at the same moment only one counts.
+  const set = (status, reason) => env.DB.prepare(`UPDATE profiles SET status = ?, reason = ?, decided = ? WHERE id = ? AND status = ?`)
+    .bind(status, reason, Date.now(), id, row.status).run();
+  let done = null;
   if (what === 'publish') {
-    await env.DB.prepare(`UPDATE profiles SET status = 'published', reason = '', decided = ? WHERE id = ?`).bind(now, id).run();
+    done = await set('published', '');
   } else if (what === 'reject' || what === 'takedown') {   // the files stay: Publish can still bring it back whole
     const reason = cleanText(b.reason, 160);
     if (!reason) return fail(400, 'Give a reason');
-    await env.DB.prepare(`UPDATE profiles SET status = 'rejected', reason = ?, decided = ? WHERE id = ?`).bind(reason, now, id).run();
+    done = await set('rejected', reason);
   } else if (what === 'hide') {
-    await env.DB.prepare(`UPDATE profiles SET status = 'hidden', decided = ? WHERE id = ?`).bind(now, id).run();
+    done = await set('hidden', '');
   } else if (what === 'delete') {
     await dropFiles(env, id);
     await env.DB.batch([
@@ -435,5 +439,6 @@ async function adminAct(request, env, id, what) {
       env.DB.prepare('DELETE FROM profiles WHERE id = ?').bind(id),
     ]);
   }
+  if (done && !done.meta.changes) return fail(409, 'It has just been changed');
   return json({ ok: true });
 }

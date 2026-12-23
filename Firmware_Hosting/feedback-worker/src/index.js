@@ -118,18 +118,21 @@ const TM_VERMAIN = String.raw`<script>(function(){
 function sv(v){return String(v).split('.').map(function(x){return parseInt(x,10)||0;});}
 function cmp(p,q){var x=sv(p),y=sv(q);for(var i=0;i<Math.max(x.length,y.length);i++){var d=(x[i]||0)-(y[i]||0);if(d)return d;}return 0;}
 function setup(view,main){var h=[].slice.call(view.querySelectorAll('h2')).filter(function(e){return /resets per version/.test(e.textContent);})[0];if(!h)return;
- var svg=h.nextElementSibling;while(svg&&svg.tagName.toLowerCase()!=='svg')svg=svg.nextElementSibling;if(!svg||svg.dataset.vm)return;svg.dataset.vm=1;
- var NS='http://www.w3.org/2000/svg',gs=[].slice.call(svg.querySelectorAll(':scope>g')),have={};
- gs.forEach(function(g){var v=g.querySelector('text').textContent;have[v]=g;g.dataset.v=v;});
- main.forEach(function(v){if(have[v])return;var g=document.createElementNS(NS,'g');g.dataset.v=v;g.innerHTML='<title>'+v+': no resets</title><text x="64" y="14" fill="var(--text)" font-size="12" text-anchor="end">'+v+'</text><text x="80" y="14" fill="var(--muted)" font-size="12">0</text>';g.dataset.zero=1;svg.appendChild(g);have[v]=g;});
- var all=Object.keys(have).sort(function(p,q){return cmp(q,p);}),open=false;
- var row=document.createElement('div');row.className='mrow';var b=document.createElement('button');b.type='button';b.className='more';var hn=document.createElement('span');hn.className='hint';row.appendChild(b);row.appendChild(hn);svg.parentNode.insertBefore(row,svg.nextSibling);
+ // The chart comes twice (.cwide and .cnarrow, CSS shows one); one button drives both.
+ var svgs=[],last=null;for(var el=h.nextElementSibling;el&&el.tagName!=='H2';el=el.nextElementSibling){var s=el.tagName.toLowerCase()==='svg'?el:el.querySelector('svg');if(s){svgs.push(s);last=el;}}
+ if(!svgs.length||svgs[0].dataset.vm)return;
+ var NS='http://www.w3.org/2000/svg',sets=svgs.map(function(svg){svg.dataset.vm=1;var have={};
+  [].slice.call(svg.querySelectorAll(':scope>g')).forEach(function(g){var v=g.querySelector('text').textContent;have[v]=g;g.dataset.v=v;});
+  main.forEach(function(v){if(have[v])return;var g=document.createElementNS(NS,'g');g.dataset.v=v;g.innerHTML='<title>'+v+': no resets</title><text x="64" y="14" fill="var(--text)" font-size="12" text-anchor="end">'+v+'</text><text x="80" y="14" fill="var(--muted)" font-size="12">0</text>';g.dataset.zero=1;svg.appendChild(g);have[v]=g;});
+  return {svg:svg,have:have};});
+ var all=Object.keys(sets[0].have).sort(function(p,q){return cmp(q,p);}),open=false;
+ var row=document.createElement('div');row.className='mrow';var b=document.createElement('button');b.type='button';b.className='more';var hn=document.createElement('span');hn.className='hint';row.appendChild(b);row.appendChild(hn);last.parentNode.insertBefore(row,last.nextSibling);
  function lay(){var list=open?all:all.filter(function(v){return main.indexOf(v)>=0;});
-  all.forEach(function(v){var g=have[v],i=list.indexOf(v),y0=g.dataset.zero?6:null;
+  sets.forEach(function(st){var svg=st.svg;all.forEach(function(v){var g=st.have[v],i=list.indexOf(v);
    if(i<0){g.style.display='none';return;}g.style.display='';
    if(g.dataset.oy==null){var t=g.querySelector('text');g.dataset.oy=g.dataset.zero?0:(parseFloat(t.getAttribute('y'))-14);}
    var ny=6+i*26;g.setAttribute('transform','translate(0,'+(ny-(+g.dataset.oy))+')');});
-  var H=26*list.length+12;svg.setAttribute('height',H);svg.setAttribute('viewBox','0 0 '+svg.viewBox.baseVal.width+' '+H);
+   var H=26*list.length+12;svg.setAttribute('height',H);svg.setAttribute('viewBox','0 0 '+svg.viewBox.baseVal.width+' '+H);});
   hn.textContent=open?'Every version that sent a report in the last 90 days.':'Showing the current Stable and Beta and the versions most devices run now (as on Fleet).';b.textContent=open?'Show main 5 \u25b4':'Show all '+all.length+' versions \u25be';}
  b.onclick=function(){open=!open;lay();};lay();}
 function run(){var el=document.getElementById('vmain');if(!el)return;var MAIN;try{MAIN=JSON.parse(el.dataset.main);}catch(e){return;}document.querySelectorAll('[data-dev]').forEach(function(v){var m=MAIN[v.dataset.dev];if(m)setup(v,m);});}
@@ -1290,7 +1293,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:
 button{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}button.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.msg{color:var(--muted);font-size:13px}.err{color:var(--dn)}
 a{color:var(--accent)}svg{display:block;max-width:100%}
-.fchart{height:auto}.fchart .pt{cursor:default}.fchart .pt:hover .dot{r:6}
+.fchart{height:auto}@media(max-width:600px){#vertbl th:nth-child(2),#vertbl td:nth-child(2),#vertbl th:last-child,#vertbl td:last-child{display:none}}.fchart .pt{cursor:default}.fchart .pt:hover .dot{r:6}
 .foot{color:var(--muted);font-size:12px;margin-top:20px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .devsel{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 12px;font-size:13px}.devsel label{display:inline-flex;align-items:center;cursor:pointer;user-select:none;border:1px solid var(--line);border-radius:12px;padding:3px 11px;background:var(--pill,transparent);color:var(--text);font-size:12.5px}.devsel input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.devsel label:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.devsel label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}.devoff{display:none!important}.dvn{color:var(--accent)}
 #loaderr:not(:empty){margin:0 0 14px}${LOADING_CSS}
@@ -1383,6 +1386,7 @@ const DEVS={p:{name:'TinyMaker printers',unit:'printers',n:s=>s.printers,bv:s=>s
 let _fl=null;
 function render(hist,live,rel){ _fl={snaps:hist.snapshots||[],live,rel}; drawDev(); }
 window.devChanged=function(){ if(_fl)drawDev(); };
+let _rw=innerWidth;addEventListener('resize',()=>{ if(_fl&&innerWidth!==_rw){_rw=innerWidth;drawDev();} });
 function drawDev(){
   const b=document.querySelector('input[data-dv]:checked'),on=b&&b.dataset.dv==='l'?'l':'p',D=DEVS[on];
   document.querySelectorAll('.dvn').forEach(e=>{e.textContent=D.name;});
@@ -1416,7 +1420,8 @@ function drawDev(){
 function lineChart(pts,val,unit){
   // Every point has a tick under the axis and a hover tooltip; which ones also get a
   // printed count and date is decided below, by room on the chart.
-  const W=800,H=210,padL=40,padR=24,padT=26,padB=34;
+  // As wide as its card, so a phone gets readable labels instead of a shrunk 800 px chart.
+  const W=Math.max(240,Math.min(800,$('chart').clientWidth||800)),H=210,padL=40,padR=24,padT=26,padB=34;
   // x by date, not by index: missed days (10-01..10-08) must show as a gap, not as
   // one steep step.
   const day=p=>Date.parse(p.date+'T00:00:00Z')/864e5,d0=day(pts[0]),span=Math.max(1,day(pts[pts.length-1])-d0);
@@ -1466,8 +1471,8 @@ async function load(){
     const hist=await api('/fleet/history');
     let live=null; try{ live=await fetch('https://tinymaker-stats.slibbinas.workers.dev/stats',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
     let rel=null; try{ rel=await api('/fleet/releases'); }catch(e){}
+    $('data').hidden=false;   // first, so the chart can read its card's width
     render(hist,live,rel);
-    $('data').hidden=false;
   }catch(e){ $('loaderr').textContent='Load failed: '+(e.message||e); }
   $('loading').hidden=true;
 }
@@ -1525,7 +1530,10 @@ const crashCharts = (recs, reasonOf, name) => {
   const legend = '<div class="clegend">' + CRASH_GROUPS.map((g) =>
     `<span><i style="background:${g.color}"></i>${esc(g.label)}</span>`).join('') +
     `<span class="ckey">solid - a job was running · faded - the ${name === 'TinyLaser engravers' ? 'engraver' : 'printer'} was idle</span></div>`;
-  const W = 800, IDLE = 0.38;
+  const IDLE = 0.38;
+  // Drawn twice, 800 and 320 wide: the page is built here, without the screen width,
+  // and CSS shows the one that fits. A shrunk 800 px chart is unreadable on a phone.
+  const draw = (W) => {
   // A bucket holds [during a print, idle] per cause.
   const blank = () => CRASH_GROUPS.map(() => [0, 0]);
   const add = (row, r) => { row[grp(r.reason)][crashDuringPrint(r) ? 0 : 1]++; };
@@ -1560,7 +1568,10 @@ const crashCharts = (recs, reasonOf, name) => {
       a += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${h.toFixed(1)}" fill="${CRASH_GROUPS[j].color}"${k ? ` fill-opacity="${IDLE}"` : ''}/>`;
     }));
     a += `<text x="${cx.toFixed(1)}" y="${(y - 6).toFixed(1)}" fill="var(--text)" font-size="12" font-weight="600" text-anchor="middle">${tot}</text>`;
-    a += `<text x="${cx.toFixed(1)}" y="${H - pb + 16}" fill="var(--muted)" font-size="11" text-anchor="middle">${new Date(w).toISOString().slice(5, 10)}</text></g>`;
+    // Every bar is drawn; dates only as many as fit, counted back from the newest.
+    if ((weeks.length - 1 - i) % Math.ceil(40 / bw) === 0)
+      a += `<text x="${cx.toFixed(1)}" y="${H - pb + 16}" fill="var(--muted)" font-size="11" text-anchor="middle">${new Date(w).toISOString().slice(5, 10)}</text>`;
+    a += '</g>';
   });
   a += '</svg>';
   // B: per version (the running one), newest first, like the version tables.
@@ -1589,6 +1600,11 @@ const crashCharts = (recs, reasonOf, name) => {
     b += `<text x="${(x + 6).toFixed(1)}" y="${y + 14}" fill="var(--text)" font-size="12" font-weight="600">${tot}</text></g>`;
   });
   b += '</svg>';
+  return [a, b];
+  };
+  const wide = draw(800), narrow = draw(320);
+  const a = `<div class="cwide">${wide[0]}</div><div class="cnarrow">${narrow[0]}</div>`;
+  const b = `<div class="cwide">${wide[1]}</div><div class="cnarrow">${narrow[1]}</div>`;
   const note = skipped ? `<div class="sub" style="margin:6px 0 0">Not in the charts: ${skipped} "crash (earlier)" reports - a crash saved in flash and sent only after the next update, so its real date and version are unknown. They are in the table below. Printers send reports since firmware 0.17.0; reports are kept 90 days.</div>` : '';
   return `${head('resets per week, by cause')}${legend}${a}` +
     `${head('resets per version, by cause')}${legend}${b}${note}`;
@@ -1713,7 +1729,7 @@ ${main ? `<div id="vmain" hidden data-main="${esc(JSON.stringify(main))}"></div>
 <h2 class="ch"><span class="dvn" data-dev="p">TinyMaker printers</span><span class="dvn" data-dev="l">TinyLaser engravers</span> - reports</h2>
 <div id="cpills">${summary}</div>
 <div class="sub" id="cnone" style="display:none;margin-top:8px">No crash reports from <span data-dev="p">TinyMaker printers</span><span data-dev="l">TinyLaser engravers</span> yet.</div>
-<table id="ctbl"><tr><th>When</th><th>Reason</th><th title="Firmware running when the report was sent">Running</th><th title="Build that crashed (from the coredump); without a coredump, the reporting build">Crashed on</th><th>Layer</th><th title="How long the printer had been running when it reset (firmware 1.0.4 and later)">Up</th><th>Device</th><th>Crash (pc)</th></tr>${rows}</table>`;
+<div class="tscroll"><table id="ctbl"><tr><th>When</th><th>Reason</th><th title="Firmware running when the report was sent">Running</th><th title="Build that crashed (from the coredump); without a coredump, the reporting build">Crashed on</th><th>Layer</th><th title="How long the printer had been running when it reset (firmware 1.0.4 and later)">Up</th><th>Device</th><th>Crash (pc)</th></tr>${rows}</table></div>`;
 };
 
 const crashInboxPage = () => `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>TinyOwl crash telemetry</title>
@@ -1730,7 +1746,7 @@ h1{font-size:19px;color:var(--accent);margin:0 0 4px;display:flex;align-items:ce
 table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px}
 th{color:var(--muted);font-weight:600;font-size:12px}.mono{font-family:ui-monospace,monospace;color:var(--mono)}tr:hover td{background:var(--pill)}
 .wrap{max-width:860px;margin:0 auto;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 22px;position:relative}
-.err{color:#e05555;margin:18px 0}h2.ch{font-size:15px;margin:26px 0 4px}.wrap>svg{display:block;max-width:100%;height:auto}
+.err{color:#e05555;margin:18px 0}h2.ch{font-size:15px;margin:26px 0 4px}.wrap>svg,.cwide svg,.cnarrow svg{display:block;max-width:100%;height:auto}.cnarrow{display:none}@media(max-width:640px){.cwide{display:none}.cnarrow{display:block}}.tscroll{overflow-x:auto}@media(max-width:600px){#ctbl th,#ctbl td{padding:6px 6px}#ctbl th:nth-child(4),#ctbl td:nth-child(4),#ctbl th:nth-child(5),#ctbl td:nth-child(5),#ctbl th:nth-child(7),#ctbl td:nth-child(7){display:none}}
 .clegend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:12px;margin:0 0 8px}.clegend span{display:inline-flex;align-items:center;gap:5px}.clegend i{width:10px;height:10px;border-radius:2px;display:inline-block}.clegend .ckey{flex-basis:100%;font-style:italic}.devsel{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 12px;font-size:13px}.devsel label{display:inline-flex;align-items:center;cursor:pointer;user-select:none;border:1px solid var(--line);border-radius:12px;padding:3px 11px;background:var(--pill,transparent);color:var(--text);font-size:12.5px}.devsel input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.devsel label:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.devsel label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}.devoff{display:none!important}.dvn{color:var(--accent)}${LOADING_CSS}</style>${TM_ADMIN_CSS}</head>
 <body><div class="wrap">${adminHead({ here: '/crash/inbox', crumb: 'Crash telemetry', signedIn: true })}<h1>${DEV_MARKS}Crash telemetry</h1><div class="loading" id="loading">Loading crash reports...</div><div id="body"></div></div>
 <script>
@@ -1860,6 +1876,7 @@ h1 .mark{width:24px;height:24px;flex:none}
 .stats table{border-collapse:collapse;width:100%;font-size:.84rem;font-variant-numeric:tabular-nums}
 .stats th{text-align:right;font-weight:600;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;padding:0 0 6px 14px}
 .stats td{text-align:right;padding:5px 0 5px 14px;border-top:1px solid var(--line)}
+@media(max-width:600px){.stats th{padding-left:8px;letter-spacing:0}.stats td{padding-left:8px}}
 .stats th:first-child,.stats td:first-child{text-align:left;padding-left:0}
 .stats td:first-child a{color:var(--text);text-decoration:none;font-family:ui-monospace,Consolas,monospace}
 .stats td:first-child a:hover{color:var(--accent)}

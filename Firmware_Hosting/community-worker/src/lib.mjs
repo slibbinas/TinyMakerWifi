@@ -107,6 +107,16 @@ export function cleanLab(s) {
 export const LICENSES = ['CC-BY-4.0', 'CC0-1.0'];
 
 // The reasons offered on Reject: the dashboard shows the text to the sender.
+// From which states an action is taken. A second press, or a page left open in another window,
+// finds the profile in another state and changes nothing.
+export const ACTS_FROM = {
+  publish: ['pending', 'rejected', 'hidden'],
+  reject: ['pending'],
+  takedown: ['published'],
+  hide: ['pending', 'published'],
+  delete: ['pending', 'published', 'rejected', 'hidden', 'withdrawn'],
+};
+
 export const REJECT_REASONS = [
   'Photo does not show the printed model',
   'Print in the photo failed',

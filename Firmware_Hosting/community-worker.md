@@ -66,7 +66,7 @@ A wrong or missing key answers **404**.
 | `POST /v1/library/:name/vote` | printer key | the same for a TinyMakerWiFi profile |
 | `GET /v1/photo/:id/:n`, `GET /v1/model/:id` | all if published (or the model is used by a published profile), else admin |
 | `GET /v1/admin/list?status=pending\|all` | admin | review queue |
-| `POST /v1/admin/:id/publish\|reject\|takedown\|hide\|delete` | admin | `reject {reason}`: a waiting one, `takedown {reason}`: a published one; the files stay and `publish` brings either back. The sender reads both reasons in the dashboard |
+| `POST /v1/admin/:id/publish\|reject\|takedown\|hide\|delete` | admin | `reject {reason}`: a waiting one, `takedown {reason}`: a published one ("Unpublish" on the page); `hide`: either, without telling the sender. An action that does not fit the state now (a second press) answers 409 and changes nothing; the files stay and `publish` brings either back. The sender reads both reasons in the dashboard |
 
 Values are checked against the same limits as the firmware's
 `/api/resin-profile/save` (`src/lib.mjs` `FIELDS`); out of range is refused, not clamped.
