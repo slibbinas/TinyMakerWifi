@@ -186,20 +186,28 @@ def test_daug_atsakymu(namai):
 
 
 @pytest.mark.tinklas(COMM, comm_route)
-@pytest.mark.stendas('fixed data')
+@pytest.mark.stendas('writes to the printer')
 def test_patinka(namai):
-    """„👍“ siunčiamas vienam profiliui ir antru paspaudimu atšaukiamas; „👎“ nėra."""
+    """„👍“ yra tik prie įdiegtos dervos, tas pats sąraše, dervos ir profilio puslapiuose; antru paspaudimu atšaukiamas; „👎“ nėra."""
     p = namai
     p.click('#resinsViewButton')
     p.until("commState===''&&commList&&commList.length===3")
-    p.js("rz.page='elegoo standard 2.0';rz.prof='p0000000007';resinsDraw()")
-    p.wait(400)
-    like = p.page.locator('[data-a^="like:"]')
+    like = p.page.locator('[data-a="like:p0000000007"]')
+    see = lambda page='', prof='': (p.js("rz.page='%s';rz.prof='%s';resinsDraw()" % (page, prof)), p.wait(300))
+    for at in ((), ('elegoo standard 2.0',), ('elegoo standard 2.0', 'p0000000007')):
+        see(*at)
+        assert like.count() == 0                             # not on the printer: nobody can say how it prints
+    p.click('[data-a="inst:p0000000007"]')
+    p.until("resinRows.some(r=>/^Elegoo/.test(r.display))")
+    p.wait(600)
+    see()
     assert like.get_attribute('aria-pressed') == 'false' and '👎' not in p.text('rzBody')
     like.click()
     p.until("commVoteOf('p0000000007')===1")
     p.wait(300)
-    assert like.get_attribute('aria-pressed') == 'true'
+    for at in ((), ('elegoo standard 2.0',), ('elegoo standard 2.0', 'p0000000007')):
+        see(*at)
+        assert like.count() == 1 and like.get_attribute('aria-pressed') == 'true'
     like.click()
     p.until("commVoteOf('p0000000007')===0")
     assert [b['v'] for path, b in SENT if path.endswith('/vote')] == [1, 0]

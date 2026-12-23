@@ -4,7 +4,9 @@
 .rz .b{flex:0 0 auto;padding:8px 14px;min-height:38px;font-size:14px;border-radius:8px;border:1px solid transparent;background:var(--accent);color:#fff;font-weight:600}
 .rz .b.s{background:var(--btnsec);color:var(--btnsec-t);font-weight:400}.rz .b.on{border-color:var(--accent)}
 .rz button:disabled{opacity:.45;cursor:default}
-.rz h2{margin:0 0 8px}.rz h3{margin:16px 0 6px;font-size:15px}.rz small{color:var(--muted);font-size:13px}
+.rz h2{margin:0 0 8px}.rz h3{margin:16px 0 6px;font-size:15px}
+.rz .rzBy{margin:20px 0 2px;font-size:13px;font-weight:400;color:var(--muted)}.rz h2+.rzBy{margin-top:-4px}
+.rz small{color:var(--muted);font-size:13px}
 .rz a{color:var(--link);text-decoration:none}.rz .cfgNav a{color:inherit}
 .rz input[type=search],.rz input[type=text],.rz textarea{width:100%;box-sizing:border-box;margin:4px 0 10px;padding:10px 12px;font:inherit;font-size:15px;border:1px solid var(--line2);border-radius:8px;background:var(--tile);color:var(--text)}
 .rz label{display:block;margin-top:10px}.rz .rzCk{display:flex;gap:8px;align-items:center;margin:4px 0 10px}.rz .rzCk input{width:auto;margin:0}
@@ -23,6 +25,7 @@
 .rzA{display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:0 0 auto}.rzR .rzA{gap:6px}
 .rz .rzR .rzA .b{padding:8px 12px}.rzGot{color:var(--muted);font-size:13px}
 .rz .pager{justify-content:center;margin:12px 0}.rzEnds{justify-content:space-between}.rzEnds .pager{margin:0}
+.rbIcon.rzUp{width:auto;min-width:40px;min-height:36px;padding:0 8px;font-size:14px;white-space:nowrap}.rbIcon.rzUp:not(.on){filter:grayscale(1)}.rbIcon.rzUp.on{border-color:var(--accent);color:var(--accent)}
 .rzBack{font-size:14px;margin-bottom:8px}.rzNew{margin-top:16px}
 .rzX{border:1px solid var(--line2);border-radius:10px;padding:14px}.rzX.on{border-color:var(--accent)}.rzX b,.rzX small{display:block}.rzX .rzA{margin-top:12px}
 .rzG{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
@@ -40,7 +43,8 @@
 .rzFree div{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.rzFree div a{display:grid;place-items:center;height:52px;min-width:120px;padding:0 16px;border:1px solid var(--line2);border-radius:8px}
 .rzFree img{max-height:36px;max-width:96px;filter:brightness(0) invert(1);opacity:.85}[data-theme=light] .rzFree img{filter:brightness(0);opacity:.75}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .rzFree img{filter:brightness(0);opacity:.75}}
-@media(max-width:480px){.rzR:has([data-a^="use:"]){flex-wrap:wrap}.rz .rzR:has([data-a^="use:"]) .n{flex-basis:100%}.rzR .rzA{gap:4px}.rz .rbIcon{width:36px}}
+@media(max-width:480px){.rzR:has([data-a^="use:"]){flex-wrap:wrap}.rz .rzR:has([data-a^="use:"]) .n{flex-basis:100%}.rzR .rzA{gap:4px}.rz .rbIcon{width:36px}.rz .rbIcon.rzUp{width:auto;min-width:36px;padding:0 6px}
+.rzS:has(.rzA>:nth-child(5)){flex-wrap:wrap}.rz .rzS:has(.rzA>:nth-child(5)) .n{flex-basis:100%}.rzS:has(.rzA>:nth-child(5)) .rzA{margin-left:auto}}
 #resinModal .modalCard{max-width:760px}
 @media(min-width:700px){#resinModal .rbRow{border-bottom:1px solid var(--line);padding:4px 0}#resinModalList{max-height:64vh!important}}
 @media(max-width:480px){#resinModal .rbRow{flex-wrap:wrap;justify-content:flex-end;border-bottom:1px solid var(--line);padding:4px 0 8px}#resinModal .rbRow .rbMain{flex:1 1 100%}}

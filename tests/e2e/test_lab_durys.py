@@ -171,8 +171,8 @@ def test_spausdinant(window):
     p.evaluate("resinsGo('lib');readLabCard()")
     p.wait_for_function('!labCardKnown')
     assert row(p, 'Resione WW123').locator('[data-a^="gflask:"]').count() == 1       # the last answer about the card stands
-    row(p, 'Resione WW123').locator('[data-a^="gflask:"]').click()
-    p.locator('#statusMsg', has_text='Not while printing').wait_for()
+    assert row(p, 'Resione WW123').locator('[data-a^="gflask:"]').is_disabled()       # like every other button there
+    assert 'The printer is printing' in p.locator('#rzBody').inner_text()
     update(p)
     assert p.locator('#lbmMsg').inner_text() == 'Copying is blocked while the printer is printing.'
     assert p.locator('#lbmInstallLatest').is_disabled() and p.locator('#lbmInstallSelected').is_disabled()

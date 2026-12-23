@@ -199,7 +199,7 @@ def test_idiegti_ir_isinstaliuoti(namai):
     p.until("!!resinById('sunlu-tough')")
     p.wait(600)
     assert profiles(p)['sunlu-tough']['testedBy'] == 'TinyMakerWiFi' and p.js('resinSel') == 'fast'
-    assert acts(p, 'Sunlu Toughness') == ['flask', 'edit', 'del', 'inst'] and not p.visible('#confirmModal')
+    assert acts(p, 'Sunlu Toughness') == ['like', 'flask', 'edit', 'del', 'inst'] and not p.visible('#confirmModal')
     p.click('#homeViewButton')
     p.click('#homeResinButton')
     assert 'Sunlu Toughness' in p.text('resinModalList') and 'Resione G217' not in p.text('resinModalList')
@@ -273,7 +273,7 @@ def test_du_sluoksnio_auksciai(namai):
     p.until("!!resinById('sunlu-tough-010')")
     p.wait(600)
     lab(p)
-    assert acts(p, 'Sunlu Toughness') == ['flask', 'edit', 'del'] * 2
+    assert acts(p, 'Sunlu Toughness') == ['like', 'flask', 'edit', 'del'] * 2
     t = row(p, 'Sunlu Toughness').inner_text()
     assert t.count('on the printer') == 2 and '0.05 mm, finer' in t and '0.10 mm, faster' in t and 'tested by TinyMakerWiFi' in t and '6 profiles by other owners' in t
     p.js("RUNS.push({id:'t9',name:'Sunlu Toughness',from:'sunlu-tough',slug:'',done:0,total:7,on:true,ph:'ready',step:'Time',text:'',state:'started',last:1});resinsDraw()")
@@ -309,7 +309,7 @@ def test_pakeista_ir_grazinta(namai):
         answer(p, 'Bring back')
         p.until("resinById('%s').regularExposure===9.5" % n)
         p.wait(500)
-    assert acts(p, 'Anycubic WW Clear') == ['flask', 'edit', 'del']
+    assert acts(p, 'Anycubic WW Clear') == ['like', 'flask', 'edit', 'del']
     press(p, 'edit:' + n)
     p.until("resinSel==='%s'" % n)
     p.wait(600)
@@ -323,7 +323,7 @@ def test_pakeista_ir_grazinta(namai):
     answer(p, 'Save first')
     p.until("!document.getElementById('resinsView').classList.contains('hidden')")
     p.wait(700)
-    assert profiles(p)[n]['regularExposure'] == 12 and acts(p, 'Anycubic WW Clear') == ['flask', 'edit', 'orig', 'del']
+    assert profiles(p)[n]['regularExposure'] == 12 and acts(p, 'Anycubic WW Clear') == ['like', 'flask', 'edit', 'orig', 'del']
     press(p, 'orig:' + n)
     answer(p, 'Bring back')
     p.until("resinById('%s').regularExposure===9.5" % n)
@@ -374,6 +374,10 @@ def test_spausdinant(namai):
     p.until("commState===''&&resinLibState===''")
     p.wait(1200)
     assert 'The printer is printing' in p.text('rzBody')
+    lab(p)
+    off = p.js("[...document.querySelectorAll('#rzBody .rzA [data-a]')].map(b=>[b.dataset.a.split(':')[0],b.disabled])")
+    assert {'like', 'flask', 'edit', 'del', 'inst'} <= {a for a, _ in off} and all(d for _, d in off)      # none is left behind
+    p.js('RUNS.length=0')
     press(p, 'pg:1')
     row(p, 'Sunlu Toughness').locator('button.n').click()
     p.wait(400)
@@ -388,7 +392,7 @@ def test_labs(namai):
     p = namai
     go(p)
     lab(p)
-    assert acts(p, 'Anycubic WW Clear')[0] == 'flask'
+    assert acts(p, 'Anycubic WW Clear')[1] == 'flask'
     press(p, 'tab:labs')
     t = p.text('rzBody')
     assert 'Testing now' in t and '2 of 12 done, next: Wait' in t and 'Started (1)' in t and 'Postponed (1)' in t
