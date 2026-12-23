@@ -47,6 +47,7 @@ def window(request, browser, tmp_path):
         p.evaluate("resinsGo('lib')")
         p.wait_for_function("resinLibState!=='load'&&commState!=='load'")
         p.wait_for_timeout(500)
+        p.locator('[data-a="exall"]').click()             # the list opens folded
         return p
     go.card, go.pages = srv.card, pages
     yield go

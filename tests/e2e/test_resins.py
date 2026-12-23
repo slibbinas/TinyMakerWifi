@@ -41,11 +41,11 @@ def share(n, display, lh, t, nick='', up=0, day=10):
 
 
 # Shared by others: 6 profiles of Sunlu Toughness (beside the library's 2), both
-# heights and another owner's one of Elegoo, and 10 more resins with one profile each = 13 resins in all.
+# heights and another owner's one of Elegoo, and 20 more resins with one profile each.
 SHARES = ([share(i, 'Sunlu Toughness', 0.05, 11 + i, nick='printnerd' if i % 2 else '', up=i) for i in range(1, 7)]
           + [share(7, 'Elegoo Standard 2.0', 0.05, 8.5, nick='mk3d', day=20), share(8, 'Elegoo Standard 2.0', 0.1, 11.5, nick='mk3d', up=3),
              share(9, 'Elegoo Standard 2.0', 0.05, 9, nick='ona')]
-          + [share(10 + i, 'Resin %02d' % i, 0.1, 10, nick='a%d' % i, day=1) for i in range(10)])
+          + [share(10 + i, 'Resin %02d' % i, 0.1, 10, nick='a%d' % i, day=1) for i in range(20)])
 def lib_route(r):
     name = r.request.url.split('?')[0].split('/')[-1]
     if name == 'manifest.json':
@@ -86,8 +86,8 @@ def off(r):
 
 
 ONLINE = [pytest.mark.tinklas(LIB, net_route), pytest.mark.tinklas(COMM, comm_route)]
-# 1 own, Sunlu, Elegoo, 10 shared by one owner each, 2 waiting for a test
-N_ALL = 1 + 1 + 1 + 10 + 2
+# 1 own, Sunlu, Elegoo, 20 shared by one owner each, 2 waiting for a test
+N_ALL = 1 + 1 + 1 + 20 + 2
 
 
 def online(f):
@@ -96,14 +96,22 @@ def online(f):
     return f
 
 
-def go(p):
+def go(p, unfolded=True):
+    """To Resin library; the list opens folded, most tests read the profiles in it."""
     p.click('#resinsViewButton')
     p.until("resinLibState===''&&commState===''&&resinQueue.length===2&&Object.keys(rzLib).length===3")
     p.wait(1200)
+    if unfolded:
+        press(p, 'exall')
 
 
 def names(p, root='#rzBody'):
     return p.js("[...document.querySelectorAll('%s .rzR button.n:not(.rzMo)')].map(e=>e.firstChild.textContent.replace(/[›✓]/g,'').trim())" % root)
+
+
+def signs(at):
+    """Printerio ženkliukai: aukštis arba tuščia, ir ar profilis printeryje (oranžinis)."""
+    return at.locator('.rzOnI').evaluate_all("l=>l.map(e=>[e.closest('.rzH')?e.closest('.rzH').textContent:'',e.classList.contains('on')])")
 
 
 def row(p, name):
@@ -163,13 +171,14 @@ def fits(p, sel='#resinsView'):
 @online
 @pytest.mark.stendas('fixed data')
 def test_sarasas(namai):
-    """„Resins“: viena derva - viena eilutė, eilė pagal vardą; dervai be profilio - tik kolba; po 10 puslapyje; filtrai; apačioje padėka gamintojams."""
+    """„Resins“: viena derva - viena eilutė, eilė pagal vardą; dervai be profilio - tik kolba; po 20 puslapyje; filtrai; apačioje padėka gamintojams."""
     p = namai
     go(p)
     assert p.visible('#resinsView') and not p.visible('#homeView')
     n = names(p)
-    assert len(n) == 10 == len(set(n))
-    assert 'tested by TinyMakerWiFi, 2026-' in row(p, 'Anycubic WW Clear').inner_text() and 'on the printer' not in p.text('rzBody')
+    assert len(n) == 20 == len(set(n))
+    assert 'tested by TinyMakerWiFi, 2026-' in row(p, 'Anycubic WW Clear').inner_text()
+    assert [y for _, y in signs(row(p, 'Anycubic WW Clear'))].count(True) == 1
     assert p.page.locator('#rzBody .pager .meta').inner_text() == '1 / 2'
     assert p.page.locator('.rzFt img').evaluate_all('l=>l.map(i=>i.alt)') == ['Resione', 'SUNLU']
     assert 'with the help of Resione and SUNLU. They' in p.page.locator('.rzFt').inner_text()
@@ -203,6 +212,53 @@ def test_sarasas(namai):
         first.click()
         p.wait(200)
         assert first.get_attribute('aria-expanded') == want
+
+
+@online
+@pytest.mark.stendas('fixed data')
+def test_suskleistas(namai):
+    """Sąrašas suskleistas: derva - viena eilutė su aukščiais ir visų 👍 suma; rodyklė skleidžia tik savo dervą, „Expand all“ - visas, „Most 👍 first“ rikiuoja, paieška rastas išskleidžia."""
+    p = namai
+    go(p, unfolded=False)
+    folds = lambda want: p.page.locator('#rzBody .rzTg[aria-expanded="%s"]' % want).count()
+    assert folds('true') == 0 and p.page.locator('#rzBody .rzS').count() == 0
+    r = row(p, 'Sunlu Toughness')
+    press(p, 'srt')
+    assert names(p)[:3] == ['Sunlu Toughness', 'Elegoo Standard 2.0', 'Anycubic WW Clear']      # 21 likes, 3, none: then by name
+    assert signs(r) == [['0.05 mm', False], ['0.10 mm', False]] and '👍 21' in r.inner_text()
+    assert signs(row(p, 'Anycubic WW Clear')) == [['0.10 mm', True]]
+    r.locator('.rzH').first.click()                         # what the sign means, and nothing is opened
+    assert p.text('statusMsg') == '0.05 mm: not on the printer yet. Install puts it there.' and r.count() == 1
+    p.shot('Suskleistas', ('#resinsView',))
+    fits(p)
+    r.locator('.rzTg').click()                                # the sign unfolds, the rest of the block opens the page
+    p.wait(300)
+    assert folds('true') == 1 and acts(p, 'Sunlu Toughness') == ['inst', 'inst'] and '👍 21' not in r.inner_text()
+    press(p, 'exall')
+    assert p.page.locator('#rzBody .rzH').count() == 0       # unfolded, the sign is on each profile
+    assert ['', True] in signs(row(p, 'Anycubic WW Clear')) and signs(r) == [['', False]] * 2
+    assert folds('false') == 0 and p.page.locator('[data-a="exall"]').inner_text() == 'Collapse all'
+    press(p, 'exall')
+    assert folds('true') == 0
+    press(p, 'srt')
+    assert names(p)[0] == 'Anycubic WW Clear'
+    p.page.fill('#rzQ', 'sunlu')
+    p.wait(300)
+    assert folds('true') == 1 == len(names(p))
+    press(p, 'exall')                                         # it says and does what the found ones need
+    assert folds('true') == 0 and p.page.locator('[data-a="exall"]').inner_text() == 'Expand all'
+    r.locator('.rzTg').click()
+    p.wait(300)
+    assert folds('true') == 1 and p.page.locator('[data-a="exall"]').inner_text() == 'Collapse all'
+    p.page.fill('#rzQ', '')
+    p.wait(300)
+    press(p, 'srt')
+    r.locator('.rzHd').dispatch_event('click')
+    p.wait(300)
+    assert p.page.locator('#rzBody h2').inner_text().startswith('Sunlu Toughness')
+    p.js("rz.page='';resinsDraw()")
+    press(p, 'f:none')
+    assert folds('true') + folds('false') == 0 and p.page.locator('#rzBody .rzTg').count() == 2     # nothing to unfold: an empty place
 
 
 @online
@@ -253,6 +309,12 @@ def test_idiegti_ir_isinstaliuoti(namai):
     p.wait(600)
     assert profiles(p)['sunlu-tough']['testedBy'] == 'TinyMakerWiFi' and p.js('resinSel') == 'fast'
     assert acts(p, 'Sunlu Toughness') == ['like', 'use', 'flask', 'edit', 'del', 'inst'] and not p.visible('#confirmModal')
+    press(p, 'open:sunlu toughness')
+    au = p.page.locator('#rzBody .rzAu').first
+    assert signs(au) == [['', True], ['', False]]
+    au.locator('.rzAh').click()
+    assert signs(au) == [['0.05 mm', True], ['0.10 mm', False]]
+    press(p, 'back')
     p.click('#homeViewButton')
     p.click('#homeResinButton')
     assert 'Sunlu Toughness' in p.text('resinModalList') and 'Resione G217' not in p.text('resinModalList')
@@ -293,7 +355,7 @@ def test_kito_savininko_profilis(namai):
     p.wait(300)
     press(p, 'open:sunlu toughness')
     t = p.text('rzBody')
-    assert 'both layer heights' in t and '2026-11-03' in t and '0.05 mm · ' in t and '0.10 mm · ' in t
+    assert '2026-11-03' in t and '0.05 mm · ' in t and '0.10 mm · ' in t
     heads = p.page.locator('#rzBody .rzAh')
     assert heads.first.inner_text().split('\n')[1] == 'by TinyMakerWiFi' and heads.first.get_attribute('aria-expanded') == 'true'
     assert p.page.locator('#rzBody .rzT').count() == 1 and p.page.locator('#rzBody .rzT th').all_inner_texts() == ['Layer height', '0.05 mm', '0.10 mm']
@@ -307,6 +369,8 @@ def test_kito_savininko_profilis(namai):
     p.until("resinRows.some(r=>r.regularExposure===16)")
     p.wait(600)
     assert p.page.locator('#rzBody [data-a="like:p0000000005"]').count() == 1
+    a = p.page.locator('#rzBody .rzAu', has=p.page.locator('[data-a="like:p0000000005"]'))
+    assert [y for _, y in signs(a)].count(True) == 1 and True not in [y for _, y in signs(p.page.locator('#rzBody .rzAu').first)]
     press(p, 'inst:p0000000003')
     answer(p, 'Replace mine')
     p.wait(900)
@@ -445,6 +509,7 @@ def test_spausdinant(namai):
     p.until("commState===''&&resinLibState===''")
     p.wait(1200)
     assert 'The printer is printing' in p.text('rzBody')
+    press(p, 'exall')
     lab(p)
     off = p.js("[...document.querySelectorAll('#rzBody .rzA [data-a]')].map(b=>[b.dataset.a.split(':')[0],b.disabled])")
     assert {'like', 'flask', 'edit', 'del', 'inst'} <= {a for a, _ in off} and all(d for _, d in off)      # none is left behind
@@ -637,7 +702,10 @@ def test_telefone(namai_tel):
     p.wait(1300)
     lab(p)
     fits(p)
-    assert p.js("Math.min(...[...document.querySelectorAll('#rzBody .b,#rzBody .rbIcon')].map(b=>b.offsetHeight))") >= 34
+    p.shot('Suskleistas telefone', ('#resinsView',))
+    press(p, 'exall')
+    fits(p)
+    assert p.js("Math.min(...[...document.querySelectorAll('#rzBody .b,#rzBody .rbIcon,#rzBody .rzTg')].map(b=>b.offsetHeight))") >= 34
     p.shot('Sąrašas telefone', ('#resinsView',))
     press(p, 'open:anycubic ww clear')
     fits(p)
