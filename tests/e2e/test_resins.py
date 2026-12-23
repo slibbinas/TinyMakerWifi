@@ -199,7 +199,9 @@ def test_idiegti_ir_isinstaliuoti(namai):
     p.page.fill('#rzQ', 'sunlu')
     p.wait(300)
     before = names(p)
+    p.js("window.saw=[];new MutationObserver(()=>{const b=document.querySelector('#rzBody .rzDl.wait');if(b)saw.push([b.scrollWidth<=b.clientWidth+1,b.textContent.trim(),b.title])}).observe($('rzBody'),{subtree:true,childList:true,attributes:true})")
     press(p, 'inst:lib:sunlu-tough')
+    assert p.js('saw[0]') == [True, '', 'Installing…']         # the wait fits in the icon
     assert names(p) == before                                  # an install moves nothing
     p.until("!!resinById('sunlu-tough')")
     p.wait(600)

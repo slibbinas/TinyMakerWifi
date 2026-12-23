@@ -377,7 +377,7 @@ const rzInstall=async(id,b)=>{
   }
   // The printer lists no more than this: one over it would be on the card and not in any list.
   if(!to&&resinRows.length>=RZ_MAX)throw new Error('The printer holds '+RZ_MAX+' resins at most. Uninstall one you do not use.');
-  if(b){b.disabled=true;b.textContent='Installing…';}
+  if(b){b.disabled=true;if(b.classList.contains('rzDl')){b.classList.add('wait');b.title='Installing…';b.setAttribute('aria-label','Installing…');}else b.textContent='Installing…';}
   try{
     if(!o.vals){await rzLibLoad();o.vals=rzLib[o.e.name];if(!o.vals)throw new Error('The library file could not be downloaded.');}
     const name=to||(us&&!rzP(o.e.name)?o.e.name:rzSlugFree(display)),body=new URLSearchParams({name,display});
