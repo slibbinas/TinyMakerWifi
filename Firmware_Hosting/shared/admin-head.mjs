@@ -6,8 +6,11 @@
 // Sign-in (V 2026-12-23, variant B with conditions):
 // - the admin key is typed once on /fleet/login; the browser then holds a signed session token
 //   in one cookie for tinymakerwifi.com and its subdomains, never the key itself;
-// - the cookie is HttpOnly (page scripts cannot read it), Secure and SameSite=Strict, and the
-//   token expires after SESSION_DAYS; changing SESSION_SECRET ends every session at once;
+// - the cookie is HttpOnly (page scripts cannot read it), Secure and SameSite=Lax, and the
+//   token expires after SESSION_DAYS; changing SESSION_SECRET ends every session at once.
+//   Lax, not Strict (V 2026-12-23): Strict was not sent when a page opened from a link on the
+//   printer's or engraver's own page, so the key was asked every time; Lax still keeps the
+//   cookie off POSTs from other sites;
 // - a POST that rides on the cookie must come from an allowed Origin (originOk): the browser
 //   counts community.tinymakerwifi.com as the same site, so SameSite alone does not separate them;
 // - scripts and the phone widget keep using LIST_KEY in ?key=; the weekly backup keeps BACKUP_KEY.
@@ -60,7 +63,7 @@ export async function sessionValid(request, secret, now = Date.now()) {
   return sameText(await hmac(secret, 'v1.' + exp), sig);
 }
 
-const COOKIE_TAIL = '; Domain=tinymakerwifi.com; Path=/; HttpOnly; Secure; SameSite=Strict';
+const COOKIE_TAIL = '; Domain=tinymakerwifi.com; Path=/; HttpOnly; Secure; SameSite=Lax';
 export const sessionCookie = (token) => `${SESSION_COOKIE}=${token}; Max-Age=${SESSION_DAYS * 86400}${COOKIE_TAIL}`;
 export const clearCookie = () => `${SESSION_COOKIE}=; Max-Age=0${COOKIE_TAIL}`;
 
