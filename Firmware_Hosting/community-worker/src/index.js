@@ -406,11 +406,10 @@ async function adminAct(request, env, id, what) {
   const now = Date.now();
   if (what === 'publish') {
     await env.DB.prepare(`UPDATE profiles SET status = 'published', reason = '', decided = ? WHERE id = ?`).bind(now, id).run();
-  } else if (what === 'reject' || what === 'takedown') {   // takedown: a published one, its files stay so that it can come back
+  } else if (what === 'reject' || what === 'takedown') {   // the files stay: Publish can still bring it back whole
     const reason = cleanText(b.reason, 160);
     if (!reason) return fail(400, 'Give a reason');
     await env.DB.prepare(`UPDATE profiles SET status = 'rejected', reason = ?, decided = ? WHERE id = ?`).bind(reason, now, id).run();
-    if (what === 'reject') await dropFiles(env, id);
   } else if (what === 'hide') {
     await env.DB.prepare(`UPDATE profiles SET status = 'hidden', decided = ? WHERE id = ?`).bind(now, id).run();
   } else if (what === 'delete') {

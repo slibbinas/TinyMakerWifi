@@ -137,7 +137,7 @@ function card(p){
    ${vals(p)}
    <div class="acts"></div><div class="muted sm why"></div>`;
   for(let i=0;i<p.photos;i++){const img=document.createElement('img');img.alt='Photo '+(i+1);c.querySelector('.photos').appendChild(img);
-    blobUrl('/v1/photo/'+p.id+'/'+i).then(u=>{img.src=u}).catch(()=>{img.alt='Photo missing'});
+    blobUrl('/v1/photo/'+p.id+'/'+i).then(u=>{img.src=u}).catch(()=>{const t=document.createElement('span');t.className='muted sm';t.textContent='Photo missing';img.replaceWith(t)});
     img.addEventListener('click',()=>{$('zoom').firstChild.src=img.src;$('zoom').style.display='flex'})}
   if(m&&m.kind!=='tm'){const a=document.createElement('a');a.href='#';a.textContent='download STL';
     a.addEventListener('click',async e=>{e.preventDefault();const u=await blobUrl('/v1/model/'+(m.kind==='own'?p.id:m.ref));
@@ -156,7 +156,7 @@ function card(p){
     btn('Hide','sec',()=>post('hide'));
   }
   if(p.status==='published')c.querySelector('.why').textContent='Take down: out of the list, the sender reads the reason in the dashboard and can share again. Hide: out of the list without a reason. After both Publish brings it back. Delete: nothing is left.';
-  if(p.status==='pending')c.querySelector('.why').textContent='Publish: everybody can install it. Reject: the sender reads the reason in the dashboard, the photos are deleted. Delete: nothing is left and the sender is not told.';
+  if(p.status==='pending')c.querySelector('.why').textContent='Publish: everybody can install it. Reject: the sender reads the reason in the dashboard and can share again; it stays in Not published. Delete: nothing is left and the sender is not told.';
   btn('Delete','sec',async()=>await ask('Delete '+what+'?','The profile'+(p.photos?p.photos>1?' and its '+p.photos+' photos are':' and its photo are':' is')+' deleted for good. The sender is not told why'+(p.status==='published'?': to give a reason, use Take down.':p.status==='pending'?': to give a reason, use Reject.':'.'),'Delete')&&post('delete'));
   return c;
 }

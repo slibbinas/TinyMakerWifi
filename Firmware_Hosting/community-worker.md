@@ -60,13 +60,13 @@ A wrong or missing key answers **404**.
 | `POST /v1/library/:name/vote` | printer key | the same for a TinyMakerWiFi profile |
 | `GET /v1/photo/:id/:n`, `GET /v1/model/:id` | all if published (or the model is used by a published profile), else admin |
 | `GET /v1/admin/list?status=pending\|all` | admin | review queue |
-| `POST /v1/admin/:id/publish\|reject\|takedown\|hide\|delete` | admin | `reject {reason}`: a waiting one, its photos are deleted. `takedown {reason}`: a published one, the files stay and `publish` brings it back. The sender reads both reasons in the dashboard |
+| `POST /v1/admin/:id/publish\|reject\|takedown\|hide\|delete` | admin | `reject {reason}`: a waiting one, `takedown {reason}`: a published one; the files stay and `publish` brings either back. The sender reads both reasons in the dashboard |
 
 Values are checked against the same limits as the firmware's
 `/api/resin-profile/save` (`src/lib.mjs` `FIELDS`); out of range is refused, not clamped.
 Limits: 10 shares per printer key a day (a resin at both layer heights is two), 60 shares a day in total, and 8 GB of photos and
 models together (counter `stored` in table `daily`; R2 is free up to 10 GB, so R2 never
-bills). When full, new shares get 507 "Community storage is full"; deleting or rejecting
+bills). When full, new shares get 507 "Community storage is full"; deleting
 a share gives its bytes back.
 
 ## Resin lab summary (`lab`)
