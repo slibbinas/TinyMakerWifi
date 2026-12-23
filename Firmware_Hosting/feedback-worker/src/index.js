@@ -1,4 +1,6 @@
 import { mergeState } from './state.mjs';
+import { adminHead, gateHtml, HEAD_CSS, makeSession, sessionValid, sessionCookie, clearCookie, originOk, safeNext, sameText,
+  SITE, LOGIN_PATH, LOGOUT_PATH } from '../../shared/admin-head.mjs';
 
 // TinyMakerWifi feedback collector - a tiny standalone Cloudflare Worker.
 //
@@ -54,6 +56,9 @@ const WIDE_CORS = {
 };
 
 const FORM_ORIGIN = 'https://slibbinas.github.io/TinyMakerWifi/feedback/';
+const HTML_PRIVATE = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' };
+// same-origin, not no-referrer: with no-referrer the browser sends Origin: null on the page's own
+// POSTs (sign-in, Sign out, mark), and originOk turns them down. No key is left in these URLs.
 const GHPAGES = 'https://slibbinas.github.io/TinyMakerWifi';
 const EXT_STORE = 'https://chromewebstore.google.com/detail/tinymaker-status/bhfjpfjkhopfnfpapgahmaipdgmajlde';
 const FLASHER = 'https://flash.tinyowllabs.com/tinymakerwifi';
@@ -62,21 +67,7 @@ const FLASHER = 'https://flash.tinyowllabs.com/tinymakerwifi';
 const TM_CLOSE = String.raw`<p class="tmclose" hidden style="text-align:center;margin:18px 0 0;font-size:.9rem"><a href="#" onclick="window.close();return false;">Close</a></p><script>(function(){try{var h=document.referrer?new URL(document.referrer).hostname:'';var lan=/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h)||/\.local$/.test(h);if(!(lan&&history.length<=1))return;document.querySelectorAll('.tmclose').forEach(function(e){e.hidden=false;});var a=document.querySelector('.tmcrumb a');if(a){var o=new URL(document.referrer).origin+'/';a.textContent='Printer';a.href=o;a.title='Back to the printer dashboard';a.onclick=function(){window.close();setTimeout(function(){location.href=o;},300);return false;};}}catch(e){}})();</script>`;
 // Loading line of the fleet and crash pages: their data takes seconds to collect.
 const LOADING_CSS = '.loading{display:flex;align-items:center;gap:10px;color:var(--muted);margin:18px 0}.loading[hidden]{display:none}.loading::before{content:"";width:20px;height:20px;flex:none;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}';
-// Shared top menu of the three key-gated admin pages (fleet, crash telemetry, feedback
-// inbox), right under the crumb. The key is read from the current URL client-side (same
-// ?key= everywhere); the current page's tab is marked, not linked (V 2026-12-23).
-// The five admin pages share one menu (V 2026-12-23): fleet, crash telemetry and the feedback
-// inbox (LIST_KEY), the public feedback form and Community (its own key, its own host). An admin
-// page opened with a valid ?key= stores it as tmKey in this browser, so links from Community or
-// the form open without typing it again; the form shows the menu only where tmKey is known.
-const TM_NAV_LINKS = '<a data-nav="/fleet" href="#">Fleet</a><a data-nav="/crash/inbox" href="#"><span class="l">Crash telemetry</span><span class="s">Crashes</span></a><a data-nav="/feedback/inbox" href="#"><span class="l">Feedback inbox</span><span class="s">Inbox</span></a><a data-nav="/feedback/" data-pub="1" href="#"><span class="l">Feedback form</span><span class="s">Form</span></a><a data-nav="https://community.tinymakerwifi.com/admin" href="#">Community</a>';
-const TM_NAV_JS = String.raw`(function(){try{var n=document.querySelector('nav.adm');if(!n)return;var k=new URLSearchParams(location.search).get('key')||'';if(k&&n.getAttribute('data-adm')==='1'){localStorage.setItem('tmKey',k);}else{k=localStorage.getItem('tmKey')||'';}if(!k){n.remove();return;}n.hidden=false;var th=localStorage.getItem('tmTheme');var here=location.pathname.replace(/\/$/,'');n.querySelectorAll('a[data-nav]').forEach(function(a){var p=a.getAttribute('data-nav');if(p.charAt(0)!=='/'){a.href=p+(th==='light'||th==='dark'?'?theme='+th:'');return;}if(here===p.replace(/\/$/,'')){a.className='on';a.removeAttribute('href');return;}a.href=p+(a.hasAttribute('data-pub')?'':'?key='+encodeURIComponent(k));});}catch(_){}})();`;
-const TM_NAV = `<nav class="adm" data-adm="1" hidden>${TM_NAV_LINKS}</nav><script>${TM_NAV_JS}</script>`;
-// Menu CSS on its own: the feedback form (gh-pages) gets it injected with the menu.
-const TM_NAV_CSS = '.adm{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 16px;flex-wrap:wrap}.adm[hidden]{display:none}.adm a{padding:8px 14px;color:var(--muted);text-decoration:none;font-weight:600;font-size:13.5px;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}.adm a:hover{color:var(--text)}.adm a.on{color:var(--accent);border-bottom-color:var(--accent)}.adm .s{display:none}@media(max-width:560px){.adm{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.adm a{padding:8px 7px;font-size:13px}.adm .l{display:none}.adm .s{display:inline}}';
-// End of each admin page: drop the key from the address bar once every script has read it
-// (a reload goes through the key gate and comes back), and a way to forget the stored key.
-const TM_KEYFOOT = String.raw`<p class="tmforget" style="text-align:center;margin:14px 0 0;font-size:12px;color:var(--muted)"><a href="/fleet" style="color:var(--muted)" onclick="try{localStorage.removeItem('tmKey')}catch(_){}">Forget admin key</a> (this browser stops remembering it)</p><script>addEventListener('load',function(){try{var u=new URL(location.href);if(u.searchParams.has('key')){u.searchParams.delete('key');history.replaceState(history.state,'',u);}}catch(_){}});</script>`;
+// Header (crumb, theme, Sign out, menu) and admin sign-in of the five admin pages: ../../shared/admin-head.mjs.
 
 // Device marks: TinyMaker printer and TinyLaser engraver (logo from TinyLaser t1/web).
 const TM_MARK = '<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="40" width="48" height="9" rx="3" fill="#e8720c"/><rect x="14" y="27" width="36" height="9" rx="3" fill="#e8720c" opacity=".75"/><rect x="20" y="14" width="24" height="9" rx="3" fill="#e8720c" opacity=".5"/><path d="M22 6 A14 14 0 0 1 42 6" fill="none" stroke="#4da3ff" stroke-width="5" stroke-linecap="round"/></svg>';
@@ -85,24 +76,17 @@ const devIco = (d) => (d === 'l' ? TL_MARK : TM_MARK).replace('class="mark"', 'c
 // h1 mark that follows the device switch ([data-dev] elements get .devoff).
 const DEV_MARKS = `<span data-dev="p" class="mk">${TM_MARK}</span><span data-dev="l" class="mk">${TL_MARK}</span>`;
 // Shared admin look: menu tabs, half-pill device switch, recap tiles, "Show all" rows.
-const TM_ADMIN_CSS = '<style>' + TM_NAV_CSS + '.mk{display:inline-flex}.mk.devoff{display:none!important}.dvico{width:16px;height:16px;margin-right:6px;flex:none;border-radius:4px;padding:1px;box-sizing:border-box}.devsel label:has(input:checked) .dvico{background:#fff}.devsel{display:inline-flex!important;width:fit-content!important;gap:0!important;flex-wrap:nowrap!important;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--bg)}.devsel label{border:0!important;border-radius:999px!important;padding:4px 14px!important;background:transparent!important}.devsel label:has(input:checked){background:var(--accent)!important;color:#fff!important}.cards{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.kpi{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:110px;flex:1}.kpi .n{font-size:24px;font-weight:700}.kpi .n.s{font-size:17px;line-height:29px}.kpi .l{color:var(--muted);font-size:12px}.kpi .n.bad{color:#d9534f}.kpi .n.good{color:#3a9150}</style>';
+const TM_ADMIN_CSS = '<style>' + HEAD_CSS + '.mk{display:inline-flex}.mk.devoff{display:none!important}.dvico{width:16px;height:16px;margin-right:6px;flex:none;border-radius:4px;padding:1px;box-sizing:border-box}.devsel label:has(input:checked) .dvico{background:#fff}.devsel{display:inline-flex!important;width:fit-content!important;gap:0!important;flex-wrap:nowrap!important;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--bg)}.devsel label{border:0!important;border-radius:999px!important;padding:4px 14px!important;background:transparent!important}.devsel label:has(input:checked){background:var(--accent)!important;color:#fff!important}.cards{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}.kpi{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:110px;flex:1}.kpi .n{font-size:24px;font-weight:700}.kpi .n.s{font-size:17px;line-height:29px}.kpi .l{color:var(--muted);font-size:12px}.kpi .n.bad{color:#d9534f}.kpi .n.good{color:#3a9150}</style>';
 // Long tables show 5 rows and a "Show all N" button with a one-line hint of what the 5
 // are. A table with a "Now" column (fleet versions) keeps the current Stable and Beta
 // plus the versions most devices run now; any other table keeps its first 5 rows.
-// Key gate of the admin pages: a link without ?key= (from Community, the form or a bookmark)
-// takes the key this browser stored; with none stored, or a stored key that no longer works,
-// it asks once. No data on this page.
-function keyGatePage() {
+// Sign-in page of the admin pages: the shared header without menu and the admin key field.
+function gatePage(here, crumb, next, bad) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>TinyOwl admin</title>
-<script>(function(){try{var t=localStorage.getItem('tmTheme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})()</script>
-<style>:root{--bg:#f2f2f4;--card:#fff;--line:#dfe1e5;--text:#1f2124;--muted:#5f6570;--accent:#e8720c}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141416;--card:#1d1d20;--line:#2c2c31;--text:#eee;--muted:#9a9aa2}}:root[data-theme=dark]{--bg:#141416;--card:#1d1d20;--line:#2c2c31;--text:#eee;--muted:#9a9aa2}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}.w{max-width:380px;margin:0 auto;padding:24px 16px}.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-p{margin:4px 0 10px;color:var(--muted);font-size:13px}input{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}button{margin-top:10px;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 18px;font:inherit;font-weight:600;cursor:pointer}.e{color:#d33}</style></head>
-<body><div class="w"><form class="c" id="f" hidden><b>Admin key</b><p>Enter it once; this browser remembers it.</p><p class="e" id="e" hidden>That key did not work.</p><input type="password" id="k" autocomplete="current-password" autofocus><button>Open</button></form></div>
-<script>(function(){var u=new URL(location.href),had=u.searchParams.get('key')||'',s='';try{s=localStorage.getItem('tmKey')||'';}catch(_){}
-if(had){if(s===had){try{localStorage.removeItem('tmKey');}catch(_){}}document.getElementById('e').hidden=false;u.searchParams.delete('key');history.replaceState(null,'',u);}
-else if(s){u.searchParams.set('key',s);location.replace(u);return;}
-var f=document.getElementById('f');f.hidden=false;f.onsubmit=function(ev){ev.preventDefault();var v=document.getElementById('k').value.trim();if(!v)return;try{localStorage.setItem('tmKey',v);}catch(_){}u.searchParams.set('key',v);location.replace(u);};})();</script></body></html>`;
+<script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('tmTheme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})()</script>
+<style>:root{color-scheme:dark;--bg:#141416;--card:#1d1d20;--line:#2c2c31;--text:#eee;--muted:#9a9aa2;--accent:#e8720c}@media(prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#f2f2f4;--card:#fff;--line:#dfe1e5;--text:#1f2124;--muted:#5f6570}}:root[data-theme=light]{color-scheme:light;--bg:#f2f2f4;--card:#fff;--line:#dfe1e5;--text:#1f2124;--muted:#5f6570}
+*{box-sizing:border-box}body{margin:0;padding:20px;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}.wrap{max-width:860px;margin:0 auto;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 22px}@media(max-width:560px){body{padding:10px}.wrap{padding:14px 12px}}${HEAD_CSS}</style></head>
+<body><div class="wrap">${adminHead({ here, crumb, signedIn: false })}${gateHtml({ next, bad })}</div></body></html>`;
 }
 
 const TM_TOP5 = String.raw`<style>.xh{display:none!important}.mrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 2px}.mrow .hint{color:var(--muted);font-size:12px}.more{margin:0;background:none;border:1px solid var(--line);color:var(--accent);border-radius:14px;padding:4px 12px;font:inherit;font-size:12.5px;cursor:pointer}</style>
@@ -468,12 +452,13 @@ export default {
 
     if (request.method === 'GET' && path === '/feedback') {
       const r0 = await fetch(FORM_ORIGIN, { cf: { cacheTtl: 30 } });
-      // Admin menu for the owner only: hidden, and the script shows it only where tmKey is stored.
-      // Under the form card's crumb, short labels: the card is 480 px wide.
-      const menu = `<style>${TM_NAV_CSS}.adm.short{margin:0 0 14px}.adm.short a{padding:7px 8px;font-size:13px}.adm.short .l{display:none}.adm.short .s{display:inline}</style>` +
-        `<nav class="adm short" hidden>${TM_NAV_LINKS}</nav><script>${TM_NAV_JS}</script>`;
-      const page = (await r0.text()).replace(/(<p class="tmcrumb"[\s\S]*?<\/p>)/, (m) => m + menu);
+      // Shared header (shared/admin-head.mjs) between the form's markers; signed in, it carries
+      // Sign out and the admin menu, so that page must not be cached for anyone else.
+      const formSigned = await sessionValid(request, env.SESSION_SECRET);
+      const head = '<style>' + HEAD_CSS + '</style>' + adminHead({ here: '/feedback/', crumb: 'Feedback form', signedIn: formSigned });
+      const page = (await r0.text()).replace(/<!--tmhead-->[\s\S]*?<!--\/tmhead-->/, () => head);
       const r = { status: r0.status, text: async () => page, body: page };
+      const formCache = formSigned ? 'private, no-store' : 'max-age=30';
       // The widget is injected here rather than baked into the page: the form
       // lives on gh-pages, and this keeps the site key (and whether the check
       // runs at all) a worker setting instead of a commit.
@@ -487,12 +472,12 @@ export default {
           `<div class="cf-turnstile" data-sitekey="${env.TURNSTILE_SITEKEY}" data-size="flexible"></div>`);
         return new Response(html, {
           status: r.status,
-          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'max-age=30' },
+          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': formCache },
         });
       }
       return new Response(r.body, {
         status: r.status,
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'max-age=30' },
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': formCache },
       });
     }
 
@@ -836,7 +821,44 @@ export default {
     // trim(): a secret typed at a Windows prompt can arrive with a stray \r,
     // which would silently fail every key comparison.
     const listKey = String(env.LIST_KEY || '').trim();
-    const keyOk = listKey && (url.searchParams.get('key') || '').trim() === listKey;
+    const viewKey = listKey && (url.searchParams.get('key') || '').trim() === listKey;
+    const ownOrigins = [SITE, 'https://www.tinymakerwifi.com', url.origin];
+    // A POST rides on the cookie only from these pages, not from a subdomain (the same site).
+    const signedIn = await sessionValid(request, env.SESSION_SECRET) &&
+      (request.method === 'GET' || request.method === 'HEAD' || originOk(request, ownOrigins));
+    const keyOk = viewKey || signedIn;
+
+    // Admin sign-in (shared/admin-head.mjs): the admin key once, then a signed session cookie.
+    if (path === LOGIN_PATH || path === LOGOUT_PATH) {
+      const nextQ = safeNext(url.searchParams.get('next'));
+      if (request.method === 'GET' && path === LOGIN_PATH)
+        return new Response(gatePage('', 'Sign in', nextQ, url.searchParams.has('bad')), { headers: HTML_PRIVATE });
+      if (request.method !== 'POST') return new Response('Not found', { status: 404 });
+      if (!originOk(request, [...ownOrigins, 'https://community.tinymakerwifi.com'])) return new Response('Forbidden', { status: 403 });
+      const fd = await request.formData().catch(() => null);
+      const next = safeNext(fd && fd.get('next'));
+      if (path === LOGOUT_PATH)
+        return new Response(null, { status: 303, headers: { Location: next, 'Set-Cookie': clearCookie(), 'Cache-Control': 'no-store' } });
+      const want = String(env.ADMIN_KEY || '').trim();
+      if (want && env.SESSION_SECRET && sameText(String((fd && fd.get('key')) || '').trim(), want))
+        return new Response(null, { status: 303, headers: { Location: next, 'Set-Cookie': sessionCookie(await makeSession(env.SESSION_SECRET)), 'Cache-Control': 'no-store' } });
+      const back = new URL(next, url.origin);
+      back.searchParams.set('bad', '1');
+      return new Response(null, { status: 303, headers: { Location: back.origin === url.origin ? back.pathname + back.search : back.href, 'Cache-Control': 'no-store' } });
+    }
+
+    // The three admin pages open only after the sign-in; ?key= leaves the address bar first.
+    const adminPage = { '/fleet': 'Fleet', '/fleet/': 'Fleet', '/crash/inbox': 'Crash telemetry', '/feedback/inbox': 'Feedback inbox' }[path];
+    if (adminPage && request.method === 'GET' && url.searchParams.get('part') !== 'body') {
+      if (url.searchParams.has('key') || url.searchParams.has('bad') && signedIn) {
+        const clean = new URL(url); clean.searchParams.delete('key'); clean.searchParams.delete('bad');
+        return new Response(null, { status: 303, headers: { Location: clean.pathname + clean.search, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+      }
+      if (!signedIn) {
+        const nx = new URL(url); nx.searchParams.delete('bad');
+        return new Response(gatePage(path.replace(/\/$/, '') || '/fleet', adminPage, nx.pathname + nx.search, url.searchParams.has('bad')), { headers: HTML_PRIVATE });
+      }
+    }
 
     // Private internal plan (planas.html), pushed to panel:plan KV. Gated by the
     // same admin LIST_KEY; 404 (not 403) without it so the path stays invisible.
@@ -899,7 +921,7 @@ export default {
         const rec = JSON.parse(v);
         rec.key = e.key;
         rec.photoUrls = (rec.photos || []).map(
-          (p) => url.origin + '/feedback/img?key=' + encodeURIComponent(listKey) + '&k=' + encodeURIComponent(p));
+          (p) => url.origin + '/feedback/img?k=' + encodeURIComponent(p));
         out.push(rec);
       }
       return out;
@@ -928,8 +950,8 @@ export default {
         e.m.v = !!(v && JSON.parse(v).verdict);
       }
       return new Response(
-        inboxPage(notes, listKey, { index, hits: hits.length, from, f, fw, dev, laserRel }),
-        { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+        inboxPage(notes, { index, hits: hits.length, from, f, fw, dev, laserRel }),
+        { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' } });
     }
 
     if (path === '/feedback/csv' && keyOk) {
@@ -997,10 +1019,7 @@ export default {
     // reports as ?part=body - reading up to 500 KV records takes seconds.
     if (path === '/crash/inbox' && keyOk && url.searchParams.get('part') !== 'body')
       return new Response(crashInboxPage(),
-                         { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
-    if (request.method === 'GET' && !keyOk && (path === '/crash/inbox' || path === '/feedback/inbox') &&
-        url.searchParams.get('part') !== 'body')
-      return new Response(keyGatePage(), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+                         { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' } });
     if ((path === '/crash/inbox' || path === '/crash/list') && keyOk) {
       const names = [];
       let ccur;
@@ -1050,12 +1069,11 @@ export default {
                          { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
 
-    // Fleet stats page (key-gated, next to the crash view). V opens it by URL with
-    // ?key=; its client JS carries the key to /fleet/history below.
+    // Fleet stats page (admin sign-in, next to the crash view); its client JS reads /fleet/history
+    // below with the same cookie.
     if (request.method === 'GET' && (path === '/fleet' || path === '/fleet/')) {
-      if (!keyOk) return new Response(keyGatePage(), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
       return new Response(fleetPage(), {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' },
       });
     }
 
@@ -1258,11 +1276,6 @@ const fleetPage = () => `<!DOCTYPE html><html><head><meta charset="utf-8"><meta 
 .wrap{max-width:860px;margin:0 auto;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 22px;position:relative}
 h1{font-size:19px;color:var(--accent);margin:0 0 4px;display:flex;align-items:center;gap:8px}h1 .mark{width:22px;height:22px;flex:none}
 .sub{color:var(--muted);font-size:13px;margin-bottom:14px}
-.tmcrumb{margin:2px 0 16px;font-size:12px;color:var(--muted)}.tmcrumb a{color:var(--accent);text-decoration:none}
-.themeSw{position:absolute;top:14px;right:18px;display:inline-flex;gap:1px;align-items:center}
-.themeSw button{background:none;border:0;padding:5px;margin:0;cursor:pointer;color:var(--muted);line-height:0;border-radius:7px}
-.themeSw button svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.themeSw button:hover{color:var(--text)}.themeSw button[aria-pressed=true]{color:var(--accent)}
 .cards{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
 .kpi{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:110px;flex:1}
 .kpi .n{font-size:24px;font-weight:700}.kpi .l{color:var(--muted);font-size:12px}
@@ -1279,7 +1292,7 @@ a{color:var(--accent)}svg{display:block;max-width:100%}
 .devsel{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 12px;font-size:13px}.devsel label{display:inline-flex;align-items:center;cursor:pointer;user-select:none;border:1px solid var(--line);border-radius:12px;padding:3px 11px;background:var(--pill,transparent);color:var(--text);font-size:12.5px}.devsel input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.devsel label:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.devsel label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}.devoff{display:none!important}.dvn{color:var(--accent)}
 #loaderr:not(:empty){margin:0 0 14px}${LOADING_CSS}
 </style>${TM_ADMIN_CSS}</head>
-<body><div class="wrap"><p class="tmcrumb"><a href="https://tinyowllabs.com/"><img src="https://tinyowllabs.com/favicon.png" alt="" width="13" height="13" style="vertical-align:-2px;margin-right:3px;border-radius:2px">TinyOwl</a> &rsaquo; Fleet</p>${TM_NAV}<div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div><h1>${DEV_MARKS}TinyOwl fleet</h1>
+<body><div class="wrap">${adminHead({ here: '/fleet', crumb: 'Fleet', signedIn: true })}<h1>${DEV_MARKS}TinyOwl fleet</h1>
   <div class="sub">Anonymous install stats over time - daily snapshots of the public aggregate. <span id="asof"></span></div>
   <div class="devsel" role="radiogroup" aria-label="Device"><label><input type="radio" name="dv" data-dv="p" checked>${devIco('p')}TinyMaker printers</label><label><input type="radio" name="dv" data-dv="l">${devIco('l')}TinyLaser engravers</label></div>
   <div class="loading" id="loading">Loading fleet data...</div>
@@ -1297,10 +1310,9 @@ a{color:var(--accent)}svg{display:block;max-width:100%}
   <div class="foot"><span id="cnt"></span></div>
 </div>
 <script>
-const KEY=new URLSearchParams(location.search).get('key')||'';
 const $=id=>document.getElementById(id);
 const esc=s=>{const d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML;};
-const api=p=>fetch(p+(p.includes('?')?'&':'?')+'key='+encodeURIComponent(KEY),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
+const api=p=>fetch(p,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
 function refAt(snaps,days){ // snaps newest-first; latest date minus 'days', closest on/before
   if(!snaps.length)return null;
   const t=new Date(Date.parse(snaps[0].date+'T00:00:00Z')-days*864e5).toISOString().slice(0,10);
@@ -1448,7 +1460,6 @@ function lineChart(pts,val,unit){
 async function load(){
   $('loading').hidden=false; $('loaderr').textContent='';
   try{
-    if(!KEY)throw new Error('missing ?key=');
     const hist=await api('/fleet/history');
     let live=null; try{ live=await fetch('https://tinymaker-stats.slibbinas.workers.dev/stats',{cache:'no-store'}).then(r=>r.json()); }catch(e){}
     let rel=null; try{ rel=await api('/fleet/releases'); }catch(e){}
@@ -1459,10 +1470,9 @@ async function load(){
 }
 $('reload').onclick=load;
 $('snap').onclick=async()=>{ $('snapmsg').textContent='Snapshotting...'; try{ const r=await api('/fleet/snap'); $('snapmsg').textContent=r&&r.ok?'Snapshot saved.':'Failed.'; load(); }catch(e){ $('snapmsg').textContent='Failed: '+(e.message||e); } };
-(function(){var sw=document.querySelector('.themeSw');if(sw){function mode(){var d=document.documentElement.getAttribute('data-theme');return d==='light'||d==='dark'?d:'system';}function mark(){var m=mode();sw.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===m));});}sw.addEventListener('click',function(e){var b=e.target.closest('button[data-m]');if(!b)return;var m=b.dataset.m;if(m==='system'){document.documentElement.removeAttribute('data-theme');try{localStorage.removeItem('tmTheme');}catch(_){}}else{document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('tmTheme',m);}catch(_){}}mark();});mark();}})();
 (function(){var B=document.querySelectorAll('input[data-dv]');if(!B.length)return;var s='p';try{s=(localStorage.getItem('tmDev')||'p').charAt(0);}catch(e){}if(s!=='l')s='p';B.forEach(function(b){b.checked=b.dataset.dv===s;});function apply(){var on='p';B.forEach(function(b){if(b.checked)on=b.dataset.dv;});try{localStorage.setItem('tmDev',on);}catch(e){}document.querySelectorAll('[data-dev]').forEach(function(e){e.classList.toggle('devoff',e.dataset.dev!==on);});if(window.devChanged)window.devChanged(on);}B.forEach(function(b){b.addEventListener('change',apply);});window.devApply=apply;apply();})();
 load();
-</script>${TM_TOP5}${TM_KEYFOOT}${TM_CLOSE}</body></html>`;
+</script>${TM_TOP5}${TM_CLOSE}</body></html>`;
 
 // ---------------------------------------------------------------- inbox page
 // Every field below is user-submitted, so esc() is not optional: a note is
@@ -1717,15 +1727,9 @@ h1{font-size:19px;color:var(--accent);margin:0 0 4px;display:flex;align-items:ce
 table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px}
 th{color:var(--muted);font-weight:600;font-size:12px}.mono{font-family:ui-monospace,monospace;color:var(--mono)}tr:hover td{background:var(--pill)}
 .wrap{max-width:860px;margin:0 auto;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 22px;position:relative}
-.themeSw{position:absolute;top:14px;right:18px;display:inline-flex;gap:1px;align-items:center}
-.tmcrumb{margin:2px 0 16px;font-size:12px;color:var(--muted)}.tmcrumb a{color:var(--accent);text-decoration:none}
-.themeSw button{background:none;border:0;padding:5px;margin:0;cursor:pointer;color:var(--muted);line-height:0;border-radius:7px}
-.themeSw button svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.themeSw button:hover{color:var(--text)}
-.themeSw button[aria-pressed=true]{color:var(--accent)}
 .err{color:#e05555;margin:18px 0}h2.ch{font-size:15px;margin:26px 0 4px}.wrap>svg{display:block;max-width:100%;height:auto}
 .clegend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:12px;margin:0 0 8px}.clegend span{display:inline-flex;align-items:center;gap:5px}.clegend i{width:10px;height:10px;border-radius:2px;display:inline-block}.clegend .ckey{flex-basis:100%;font-style:italic}.devsel{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 12px;font-size:13px}.devsel label{display:inline-flex;align-items:center;cursor:pointer;user-select:none;border:1px solid var(--line);border-radius:12px;padding:3px 11px;background:var(--pill,transparent);color:var(--text);font-size:12.5px}.devsel input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.devsel label:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.devsel label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}.devoff{display:none!important}.dvn{color:var(--accent)}${LOADING_CSS}</style>${TM_ADMIN_CSS}</head>
-<body><div class="wrap"><p class="tmcrumb"><a href="https://tinyowllabs.com/"><img src="https://tinyowllabs.com/favicon.png" alt="" width="13" height="13" style="vertical-align:-2px;margin-right:3px;border-radius:2px">TinyOwl</a> &rsaquo; Crash telemetry</p>${TM_NAV}<div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div><h1>${DEV_MARKS}Crash telemetry</h1><div class="loading" id="loading">Loading crash reports...</div><div id="body"></div></div>
+<body><div class="wrap">${adminHead({ here: '/crash/inbox', crumb: 'Crash telemetry', signedIn: true })}<h1>${DEV_MARKS}Crash telemetry</h1><div class="loading" id="loading">Loading crash reports...</div><div id="body"></div></div>
 <script>
 function initBody(){
 (function(){var P=document.querySelectorAll('.pill[data-r]'),R=document.querySelectorAll('tr[data-r]'),rv='all',dv='pl';
@@ -1741,9 +1745,8 @@ try{var u=new URL(location.href);u.searchParams.set('part','body');var r=await f
 catch(e){err='Load failed: '+(e.message||e)+'. Reload the page to try again.';}
 document.getElementById('loading').hidden=true;
 if(err){var d=document.createElement('div');d.className='err';d.textContent=err;document.getElementById('body').replaceChildren(d);}})();
-(function(){var sw=document.querySelector('.themeSw');if(!sw)return;function mode(){var d=document.documentElement.getAttribute('data-theme');return d==='light'||d==='dark'?d:'system';}function mark(){var m=mode();sw.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===m));});}sw.addEventListener('click',function(e){var b=e.target.closest('button[data-m]');if(!b)return;var m=b.dataset.m;if(m==='system'){document.documentElement.removeAttribute('data-theme');try{localStorage.removeItem('tmTheme');}catch(_){}}else{document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('tmTheme',m);}catch(_){}}mark();});mark();})();
 </script>
-${TM_TOP5}${TM_VERMAIN}${TM_KEYFOOT}${TM_CLOSE}</body></html>`;
+${TM_TOP5}${TM_VERMAIN}${TM_CLOSE}</body></html>`;
 
 const contactLink = (c) => {
   const t = String(c || '').trim();
@@ -1756,7 +1759,7 @@ const contactLink = (c) => {
 
 const TAGS = [['bug', 'Bug'], ['feature', 'Feature'], ['other', 'Other']];
 
-function inboxPage(notes, listKey, view) {
+function inboxPage(notes, view) {
   const { index, hits, from, f, fw, dev = 'p', laserRel = null } = view;
   const dvName = dev === 'l' ? 'TinyLaser engravers' : 'TinyMaker printers';
   const all = index.map((e) => e.m);
@@ -1771,7 +1774,7 @@ function inboxPage(notes, listKey, view) {
     tile(new7 ? '+' + new7 : '0', 'new, 7 d', new7 ? 'good' : '') + tile(bugs, 'open bugs', bugs ? 'bad' : '') +
     tile(all.length, 'total') + '</div>';
   const q = (over) => {
-    const p = new URLSearchParams({ key: listKey, dev, f, ...(fw ? { fw } : {}), ...over });
+    const p = new URLSearchParams({ dev, f, ...(fw ? { fw } : {}), ...over });
     if (!p.get('from') || p.get('from') === '0') p.delete('from');
     if (!p.get('fw')) p.delete('fw');
     return '/feedback/inbox?' + p;
@@ -1837,18 +1840,12 @@ function inboxPage(notes, listKey, view) {
 :root[data-theme=dark]{color-scheme:dark;--bg:#141416;--card:#1d1d20;--line:#2c2c31;--text:#eee;--muted:#9a9aa2;--pill:#2a2a2e;--ok:#3f9f55}
 *{box-sizing:border-box}
 body{margin:0;padding-bottom:24px;background:var(--bg);color:var(--text);font:15.5px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-.wrap{max-width:760px;margin:0 auto;padding:24px 14px 60px;display:flex;flex-direction:column;gap:14px}
+.wrap{max-width:860px;margin:20px auto 0;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 22px 30px;display:flex;flex-direction:column;gap:14px}
+@media(max-width:560px){.wrap{margin:10px;padding:14px 12px 24px}}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:2px}
-.tmtop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px}
-.tmcrumb{margin:0;font-size:12px;color:var(--muted)}.tmcrumb a{color:var(--accent);text-decoration:none}
 h1{font-size:1.2rem;margin:0;display:flex;align-items:center;gap:8px}h1 b{color:var(--accent)}
 h1 .mark{width:24px;height:24px;flex:none}
 .counts{color:var(--muted);font-size:.82rem;font-variant-numeric:tabular-nums}
-.themeSw{display:inline-flex;gap:1px;align-items:center;flex:none}
-.themeSw button{background:none;border:0;padding:5px;margin:0;cursor:pointer;color:var(--muted);line-height:0;border-radius:7px}
-.themeSw button svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.themeSw button:hover{color:var(--text)}
-.themeSw button[aria-pressed=true]{color:var(--accent)}
 .filters{display:flex;gap:8px;flex-wrap:wrap}
 .filters a{background:var(--pill);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:.8rem;font-weight:600;text-decoration:none}
 .filters a.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -1906,15 +1903,10 @@ footer{color:var(--muted);font-size:.76rem;text-align:center}
 .dvn{color:var(--accent)}.devsel{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:.85rem}.devsel label{display:inline-flex;align-items:center;cursor:pointer;user-select:none;border:1px solid var(--line);border-radius:12px;padding:3px 11px;background:var(--pill,transparent);color:var(--text);font-size:12.5px}.devsel input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.devsel label:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.devsel label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 footer a{color:#84bcf8;text-decoration:none}
 </style>${TM_ADMIN_CSS}</head><body><div class="wrap">
-<div class="tmtop"><p class="tmcrumb"><a href="https://tinyowllabs.com/"><img src="https://tinyowllabs.com/favicon.png" alt="" width="13" height="13" style="vertical-align:-2px;margin-right:3px;border-radius:2px">TinyOwl</a> &rsaquo; Feedback inbox</p>
-  <div style="display:flex;align-items:center;gap:12px">
-    <span class="counts">${open} open · ${all.length} total</span>
-    <div class="themeSw" role="group" aria-label="Theme"><button data-m="system" title="System" aria-label="System theme"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button><button data-m="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button><button data-m="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button></div>
-  </div>
-</div>
-${TM_NAV}
+${adminHead({ here: '/feedback/inbox', crumb: 'Feedback inbox', signedIn: true })}
 <header>
   <h1>${dev === 'l' ? TL_MARK : TM_MARK}<b>TinyMakerWifi</b> feedback</h1>
+  <span class="counts">${open} open · ${all.length} total</span>
 </header>
 <div class="devsel" role="radiogroup" aria-label="Device"><label><input type="radio" name="dv" data-dv="p"${dev === 'p' ? ' checked' : ''}>${devIco('p')}TinyMaker printers</label><label><input type="radio" name="dv" data-dv="l"${dev === 'l' ? ' checked' : ''}>${devIco('l')}TinyLaser engravers</label></div>${tiles}
 <script>(function(){var u=new URL(location.href),s='p';try{s=(localStorage.getItem('tmDev')||'p').charAt(0);}catch(e){}if(!u.searchParams.has('dev')&&s==='l'){u.searchParams.set('dev','l');location.replace(u);return;}try{localStorage.setItem('tmDev',u.searchParams.get('dev')==='l'?'l':'p');}catch(e){}document.querySelectorAll('input[data-dv]').forEach(function(b){b.addEventListener('change',function(){try{localStorage.setItem('tmDev',b.dataset.dv);}catch(e){}var v=new URL(location.href);v.searchParams.delete('from');v.searchParams.delete('fw');v.searchParams.set('dev',b.dataset.dv);location.href=v;});});})();</script>
@@ -1940,22 +1932,11 @@ ${hits > PAGE ? `<div class="pager">
   <span class="range">${from + 1}-${Math.min(from + PAGE, hits)} of ${hits}</span>
   ${from + PAGE < hits ? `<a href="${esc(q({ from: from + PAGE }))}">Older →</a>` : '<span></span>'}
 </div>` : ''}
-<footer>Private page · <a href="/feedback/csv?key=${encodeURIComponent(listKey)}">download CSV</a> · <a href="/feedback/list?key=${encodeURIComponent(listKey)}">raw JSON</a></footer>
+<footer>Private page · <a href="/feedback/csv">download CSV</a> · <a href="/feedback/list">raw JSON</a></footer>
 </div>
 <script>
-var KEY=${JSON.stringify(listKey)};
-// Theme switcher: system / light / dark. 'system' clears the override so the
-// OS preference (prefers-color-scheme) shows through; light/dark persist.
-(function(){var sw=document.querySelector('.themeSw');if(!sw)return;
-  function mode(){var d=document.documentElement.getAttribute('data-theme');return d==='light'||d==='dark'?d:'system';}
-  function mark(){var m=mode();sw.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===m));});}
-  sw.addEventListener('click',function(e){var b=e.target.closest('button[data-m]');if(!b)return;var m=b.dataset.m;
-    if(m==='system'){document.documentElement.removeAttribute('data-theme');try{localStorage.removeItem('tmTheme');}catch(_){}}
-    else{document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('tmTheme',m);}catch(_){}}
-    mark();});
-  mark();})();
 var api=function(what,note,body){
-  return fetch('/feedback/'+what+'?key='+encodeURIComponent(KEY)+'&k='+encodeURIComponent(note.dataset.k),
+  return fetch('/feedback/'+what+'?k='+encodeURIComponent(note.dataset.k),
     {method:'POST',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})
     .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);});
 };
@@ -1998,5 +1979,5 @@ document.querySelectorAll('.note').forEach(function(n){
       .catch(function(){b.disabled=false;b.textContent='Delete failed';});
   });
 });
-</script>${TM_TOP5}${TM_KEYFOOT}${TM_CLOSE}</body></html>`;
+</script>${TM_TOP5}${TM_CLOSE}</body></html>`;
 }
