@@ -49,7 +49,7 @@ export default {
         return new Response(ADMIN_HTML, { headers: {
           'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
           'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer',
-          'Content-Security-Policy': "default-src 'self'; img-src 'self' blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://slibbinas.github.io; frame-ancestors 'none'",
+          'Content-Security-Policy': "default-src 'self'; img-src 'self' blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://slibbinas.github.io; frame-ancestors 'none'",
         } });
       }
       if (p === '/v1/meta' && m === 'GET') {
