@@ -219,3 +219,15 @@ export async function sha256hex(s) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join('');
 }
+
+// Which profiles of a list are one author's: 1, 2, 3... for each printer and name. Good within
+// this one answer only, so nothing lasting about a printer is told, and what was shared without
+// a name is not tied to a named share of the same printer.
+export function whoNumbers(rows) {
+  const seen = new Map();
+  return rows.map((r) => {
+    const k = `${r.owner}|${r.nick || ''}`;
+    if (!seen.has(k)) seen.set(k, seen.size + 1);
+    return seen.get(k);
+  });
+}

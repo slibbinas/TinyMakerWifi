@@ -50,7 +50,7 @@ A wrong or missing key answers **404**.
 | Route | Who | What |
 |---|---|---|
 | `GET /v1/meta` | all | official test models (TM_*), licenses, reject reasons, limits |
-| `GET /v1/profiles` | all | published profiles, most liked first, and `library`: likes of the TinyMakerWiFi profiles by name |
+| `GET /v1/profiles` | all | published profiles, most liked first (`who`: the same number = the same printer and name, within this answer only), and `library`: likes of the TinyMakerWiFi profiles by name |
 | `GET /v1/profiles/:id` | all | one published profile |
 | `POST /v1/profiles` | printer key | multipart share: `key`, `agree=1`, `display`, `local_name`, `values` (JSON), `model_kind` none/tm/community/own, `model_ref`, `model` (STL ≤ 20 MB), `model_title`, `model_checks`, `model_license`, `photo` ×1-3 (≤ 1 MB), `nick`, `notes`, `lab` (optional, see below) |
 | `POST /v1/mine` | printer key | this printer's shares (status, reason) and its installs/votes |

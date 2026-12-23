@@ -7,7 +7,7 @@ const RZ_MAX=40;                      // RESIN_MAX_PROFILES in the firmware
 const RZ_LAB='tinymakerlab';          // the wizard's working profile, not a resin
 const RZ_US='TinyMakerWiFi',rzUs=o=>o.id.startsWith('lib:');   // ours by where it comes from, not by a name anyone can type
 const RZ_PAGE=10,RZ_TESTS=5;          // rows on a page; tests going on at once, postponed ones not counted
-const rz={tab:'lib',page:'',prof:'',f:'all',pg:0,q:'',post:false,later:'',want:null};
+const rz={tab:'lib',page:'',op:{},first:'',f:'all',pg:0,q:'',post:false,later:'',want:null};
 const rzEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rzF1=x=>Number(x).toFixed(1),rzMm=h=>Number(h).toFixed(2)+' mm';
 const rzKey=s=>String(s||'').trim().toLowerCase();
@@ -147,12 +147,12 @@ const rzMore=(n,m)=>n+(m?' more':'')+(n>1?' profiles by other owners':' profile 
    layer height and times, who tested or shared it and when. */
 const rzSrc=p=>{const id=p.builtin?'':rzFrom(p),lib=id.startsWith('lib:'),e=id&&(lib?resinLib:commList||[]).find(x=>lib?'lib:'+x.name===id:x.id===id);
   return e?{id,by:lib?RZ_US:e.nick||'another owner',vals:lib?rzLib[e.name]||null:e.vals,up:(lib?commLibUp[e.name]:e.up)|0,e}:null;};
-const rzWho=(p,o)=>{
+const rzWho=(p,o,date)=>{                // date: the author is said above the line already
   const own=p&&p.testedBy&&(!o||p.testedBy!==RZ_US&&rzChanged(p));   // tested again here: that is what its numbers come from
   const [who,on]=own?['tested by '+p.testedBy,p.testedOn]:!o?['','']:rzUs(o)?['tested by '+RZ_US,(o.vals||{}).tested_on||(p||{}).testedOn]:['by '+o.by,String(o.e.published||'').slice(0,10)];
-  return who+(who&&on?', '+on:'');};
+  return date&&o&&!own?on||'':who+(who&&on?', '+on:'');};
 const rzTop=(p,o)=>{const v=o&&o.vals||{};return rzEsc(resinSub(p||{layerHeight:o.lh,baseExposure:v.base_exposure,regularExposure:v.regular_exposure}));};
-const rzSub=(p,o,own)=>{const t=p&&rzTested(p.name),w=rzWho(p,o);
+const rzSub=(p,o,own,date)=>{const t=p&&rzTested(p.name),w=rzWho(p,o,date);
   return [t&&w.startsWith('tested by Resin lab')?'':rzEsc(w),rzEsc(own),p?rzTesting(rzOpenRun(p.name)):'',t?'tested by you, '+t.done+' of '+t.total:p&&rzChanged(p)?'changed by you':'',p?'':rzUps(o)]
     .filter(Boolean).map(x=>`<span class='rzNb'>${x}</span>`).join(' · ')+(p?rzShared(p.name):'');};
 const rzActs=(p,o)=>p?(o?rzUp(o):'')+rzVatIcon(p.name)+rzMine(p):rzIcon('inst:'+o.id,RZ_DL,'Install','rzDl');
@@ -176,32 +176,50 @@ const rzList=()=>{
 };
 
 /* ---- one resin, one profile of it ---- */
-// One row per profile: ours by layer height, then the other owners'. One that is on the printer
-// has its icons, any other has Install. What came from none of them is the user's own.
+// The page of a resin: what belongs to the resin on top, then a block per author with the lines of
+// their profiles and one table, a column per layer height. What came from nobody is the user's own.
 const rzFrom=p=>(commFrom()[p.name]||{}).id||((resinLib||[]).some(e=>e.name===p.name)?'lib:'+p.name:'');
-const rzOne=g=>{
-  const of=o=>g.on.find(p=>rzFrom(p)===o.id);
-  const row=(p,o)=>{const s=p&&commShareOf(p.name);
-    return rzRow(rzTop(p,o)+(o?' ›':''),rzSub(p,o,!o&&p.display!==g.name?p.display:'')+(s&&s.status==='rejected'&&s.reason?`<br><span class='rzNo'>Reason: ${rzEsc(s.reason)}</span>`:''),
-      rzActs(p,o),o?'prof:'+o.id:'',p&&p.name===resinSel);};
-  const mine=g.on.filter(p=>!g.profs.some(o=>of(o)===p));
-  return `<div class='rzBack'>${rzLink('back','‹ Resin library')}</div><h2>${rzEsc(g.name)}</h2>`+
-    mine.map(p=>row(p,null)).join('')+g.profs.map(o=>row(of(o),o)).join('')+
-    (g.on.length||g.profs.length?'':`<p>Nobody has shared a profile of this resin yet. You can test it yourself.</p><div class='rzA'>${rzB('gflask:'+g.id,g.run?'Go on with the test':'Test it')}</div>`);};
-const RZ_ROWS=[['Layer height',v=>rzMm(v.layer_height)],['Exposure',v=>rzF1(v.regular_exposure)+' s'],['First layers',v=>v.base_exposure+' s × '+v.base_layers],
+const RZ_ROWS=[['Exposure',v=>rzF1(v.regular_exposure)+' s'],['First layers',v=>v.base_exposure+' s × '+v.base_layers],
   ['Transition layers',v=>v.transition_layers],['Lift, slow',v=>v.slow_lift_distance+' mm at '+v.slow_lift_feedrate],['Lift, fast',v=>v.fast_lift_distance+' mm at '+v.fast_lift_feedrate],
   ['Drop back',v=>v.drop_back_feedrate],['Grey threshold',v=>v.grey_threshold],['Wait before exposure',v=>v.pre_exposure_wait==null?null:v.pre_exposure_wait+' s'],['Density',v=>v.density?v.density+' g/ml':null]];
-const rzProfHtml=(g,o)=>{
-  const us=o.id.startsWith('lib:'),v=o.vals,got=g.on.some(p=>{const x=rzOrig(p);return x&&x.id===o.id;}),lab=!us&&o.e.lab;
-  if(us)rzPhotoLoad(o.e);
-  const ph=us?rzPhotos[o.e.name]||[]:Array.from({length:o.e.photos|0},(_,i)=>commPhoto(o.id,i));
-  return `<div class='rzBack'>${rzLink('back','‹ '+rzEsc(g.name))}</div><h2>${rzEsc(g.name)} by ${rzEsc(o.by)}</h2>`+
-    (ph.length?`<div class='rzPh'>${ph.map((u,i)=>`<a href='${rzEsc(u)}' target='_blank' rel='noopener'><img src='${rzEsc(u)}' alt='Test print ${i+1}' loading='lazy'></a>`).join('')}</div>`:'')+
-    (v?`<table class='rzT'>${RZ_ROWS.map(([t,f])=>[t,f(v)]).filter(([,x])=>x!=null).map(([t,x])=>`<tr><td>${t}</td><td>${rzEsc(x)}</td></tr>`).join('')}</table>`:`<p class='hint'>Loading…</p>`)+
-    (!us&&o.e.notes?`<p class='rzNote'>${rzEsc(o.e.notes)}</p>`:'')+
-    (lab?`<details class='rzNote'><summary>Test results</summary>${lab.tests.map(t=>`<div>${rzEsc(t.name)}: ${rzEsc(t.done?t.result||'done':'not done')}</div>`).join('')}</details>`:'')+
-    `<div class='rzA'>${got?`<span class='rzGot'>Installed</span>`:rzB('inst:'+o.id,'Install')}${got?rzUp(o):o.up?`<span class='rzGot'>${rzUps(o)}</span>`:''}</div>`;
-};
+const rzLh=x=>x.p?x.p.layerHeight:x.o.lh;
+// A number changed on this printer is orange, with the original after it; a dash is what a profile does not have.
+const rzTable=l=>{
+  const t=(f,v)=>{const r=v&&f(v);return r==null?'':String(r);};
+  const cell=(f,x)=>{const n=t(f,x.p&&commValues(x.p)),o=t(f,x.o&&x.o.vals);
+    return n&&o&&n!==o?`<b class='rzCh'>${rzEsc(n)}</b> <small>was ${rzEsc(o)}</small>`:rzEsc(n||o)||'-';};
+  if(!l.some(x=>x.p||x.o.vals))return resinLibState==='fail'?'':`<p class='hint'>Loading…</p>`;
+  return `<table class='rzT'><thead><tr><th>Layer height</th>${l.map(x=>`<th>${rzMm(rzLh(x))}</th>`).join('')}</tr></thead><tbody>`+
+    RZ_ROWS.map(([n,f])=>[n,l.map(x=>cell(f,x))]).filter(([,c])=>c.some(x=>x!=='-')).map(([n,c])=>`<tr><td>${n}</td>${c.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')+`</tbody></table>`;};
+const rzPics=(ph,t)=>ph.length?`<figure class='rzPg'><figcaption>${rzEsc(t)}</figcaption><div class='rzPh'>${ph.map((u,i)=>`<a href='${rzEsc(u)}' target='_blank' rel='noopener'><img src='${rzEsc(u)}' alt='Test print ${i+1}' loading='lazy'></a>`).join('')}</div></figure>`:'';
+const RZ_AU=5;                         // authors shown before "Show all"
+const rzOne=g=>{
+  const of=o=>g.on.find(p=>rzFrom(p)===o.id),us=g.profs.filter(rzUs),mine=g.on.filter(p=>!g.profs.some(o=>of(o)===p)),by=new Map(),l=[];
+  if(us.length)l.push({k:'us',t:'by '+RZ_US,l:us.map(o=>({p:of(o),o}))});
+  if(mine.length)l.push({k:'me',t:'Yours',l:mine.map(p=>({p}))});
+  g.profs.filter(o=>!rzUs(o)).forEach(o=>{       // the server tells two owners of the same name apart (who)
+    const k=o.e.who||(o.e.nick?'n'+o.e.nick:o.id),x=by.get(k)||{k:o.id,t:'by '+o.by,l:[],up:0};by.set(k,x);
+    x.l.push({p:of(o),o});x.up+=o.up;if(o.id<x.k)x.k=o.id;});
+  l.push(...[...by.values()].sort((a,b)=>b.up-a.up));
+  l.forEach(x=>x.l.sort((a,b)=>rzLh(a)-rzLh(b)));
+  const vat=x=>x.l.some(y=>y.p&&y.p.name===resinSel);
+  // Open at first: the author of what is in the vat, or the first one. Decided once the lists are here.
+  const first=rz.first||(l.find(vat)||l[0]||{}).k;if(resinLib&&commList)rz.first=first;
+  us.forEach(o=>rzPhotoLoad(o.e));
+  const own=o=>Array.from({length:o.e.photos|0},(_,i)=>commPhoto(o.id,i)),lead=us.length?null:l.find(x=>x.l.some(y=>y.o&&y.o.e.photos));
+  const head=(us.length?us.map(o=>rzPics(rzPhotos[o.e.name]||[],rzMm(o.lh)+', by '+RZ_US)):lead?lead.l.map(y=>rzPics(own(y.o),rzMm(y.o.lh)+', '+lead.t)):[]).join('');
+  const line=({p,o})=>{const s=p&&commShareOf(p.name);
+    return `<div class='rzR rzS'><span class='n${p&&p.name===resinSel?' on':''}'>${rzTop(p,o)}<small>${rzSub(p,o,!o&&p.display!==g.name?p.display:'',true)}${s&&s.status==='rejected'&&s.reason?`<br><span class='rzNo'>Reason: ${rzEsc(s.reason)}</span>`:''}</small></span><span class='rzA'>${rzActs(p,o)}</span></div>`;};
+  const more=x=>{const c=x.l.filter(y=>y.o&&!rzUs(y.o)).map(y=>y.o),same=c.every(o=>o.e.notes===c[0].e.notes);
+    return c.map((o,i)=>{const h=c.length>1?rzMm(o.lh)+' ':'',lab=o.e.lab;
+      return (x===lead?'':rzPics(own(o),rzMm(o.lh)))+(o.e.notes&&(!same||!i)?`<p class='rzNote'>${same?'':`<b>${h}</b>`}${rzEsc(o.e.notes)}</p>`:'')+
+        (lab?`<details class='rzNote'><summary>${h?h+'test results':'Test results'}</summary>${lab.tests.map(t=>`<div>${rzEsc(t.name)}: ${rzEsc(t.done?t.result||'done':'not done')}</div>`).join('')}</details>`:'');}).join('');};
+  const block=x=>{const op=rz.op[x.k]==null?x.k===first:rz.op[x.k],h=[...new Set(x.l.map(y=>rzMm(rzLh(y))))];
+    return `<section class='rzAu'><button type='button' class='rzAh' data-a='au:${rzEsc(x.k)}' aria-expanded='${op}'><i>${op?'▾':'▸'}</i><b>${rzEsc(x.t)}</b><span>${h.length>1?'both layer heights':h[0]+' only'}${!op&&x.up?' · 👍 '+x.up:''}${!op&&vat(x)?` · <em>in the vat</em>`:''}</span></button>`+
+      (op?`<div class='rzAb'>${x.l.map(line).join('')}${rzTable(x.l)}${more(x)}</div>`:'')+`</section>`;};
+  return `<div class='rzBack'>${rzLink('back','‹ Resin library')}</div><h2>${rzEsc(g.name)}<span class='rzBuy'>${buyLink(rzBuy(g))}</span></h2>`+
+    (head?`<div class='rzPs'>${head}</div>`:'')+(rz.op.all?l:l.slice(0,RZ_AU)).map(block).join('')+(l.length>RZ_AU&&!rz.op.all?rzLink('au:all','Show all '+l.length):'')+
+    (l.length?'':`<p>Nobody has shared a profile of this resin yet. You can test it yourself.</p><div class='rzA'>${rzB('gflask:'+g.id,g.run?'Go on with the test':'Test it')}</div>`)+(rzBuy(g)?`<div class='hint rzNet'>${BUY_NOTE}</div>`:'');};
 
 /* ---- Resin labs ---- */
 // Every test there is, so that the ones a resin does not need are seen too.
@@ -249,7 +267,7 @@ const rzAnswers=()=>{
   $('shareBanner').classList.toggle('rzOkB',!bad);
   rzPut('shareBanner',n===1?`<strong>Your ${rzEsc(l[0].display)} is ${bad?'not ':''}published.</strong><div>${bad?'Reason: '+rzEsc(l[0].reason)+'. You can change it and share again.':'Everybody can install it from Resin library now. Thank you!'}</div><div class='rzA'>${act(l[0])}${rzB('seen','OK',1)}</div>`
     :`<strong>${bad?'Answers about '+n+' of your resins.':n+' of your resins are published.'}</strong>${bad?'':'<div>Everybody can install them from Resin library now. Thank you!</div>'}`+
-      l.slice(rz.np*3,rz.np*3+3).map(s=>rzRow(rzEsc(s.display),no(s)?`<span class='rzNo'>Not published: ${rzEsc(s.reason)}</span>`:`<span class='rzYes'>Published</span>`,act(s))).join('')+
+      l.slice(rz.np*3,rz.np*3+3).map(s=>rzRow(rzEsc(s.display)+(resinById(s.local_name)?' · '+rzMm(resinById(s.local_name).layerHeight):''),no(s)?`<span class='rzNo'>Not published: ${rzEsc(s.reason)}</span>`:`<span class='rzYes'>Published</span>`,act(s))).join('')+
       `<div class='rzA rzEnds'>${rzB('seen','OK')}${rzPager('np',rz.np,pages)}</div>`,true);
 };
 
@@ -262,10 +280,10 @@ const resinsDraw=()=>{
   const wiz=rzSeen('labView'),tab=wiz?'labs':rz.tab;
   document.querySelectorAll('#rzNav a').forEach(a=>a.classList.toggle('on',a.dataset.a==='tab:'+tab));
   let g=tab==='lib'&&rz.page?rzGet(rz.page):null;
-  if(rz.page&&tab==='lib'&&!g&&resinRowsLoaded&&resinLibState!=='load'&&commState!=='load')rz.page=rz.prof='';
-  const o=g&&rz.prof?g.profs.find(x=>x.id===rz.prof):null,why=rzWhy();
+  if(rz.page&&tab==='lib'&&!g&&resinRowsLoaded&&resinLibState!=='load'&&commState!=='load')rz.page='';
+  const why=rzWhy();
   show('rzQ',tab==='lib'&&!g);show('rzBody',!wiz);
-  const h=wiz?'':(why?`<div class='rzW'>${why}</div>`:'')+(tab==='labs'?rzLabs():g?o?rzProfHtml(g,o):rzOne(g):rzList());
+  const h=wiz?'':(why?`<div class='rzW'>${why}</div>`:'')+(tab==='labs'?rzLabs():g?rzOne(g):rzList());
   if(h===rzHtml)return;
   rzHtml=h;$('rzBody').innerHTML=h;
   if(why)$('rzBody').querySelectorAll('[data-a]').forEach(b=>{if(RZ_LOCK.test(b.dataset.a)&&!b.classList.contains('n'))b.disabled=true;});
@@ -277,7 +295,7 @@ const resinsOpen=()=>{
   if(!labUi)labAsk=true;
   readLabCard().then(()=>{labQuiet();resinsDraw();});
 };
-const resinsGo=(tab,page)=>{Object.assign(rz,{tab,page:page||'',prof:''});closeResinModal();openView('resins');window.scrollTo(0,0);};
+const resinsGo=(tab,page)=>{Object.assign(rz,{tab,page:page||'',op:{},first:''});closeResinModal();openView('resins');window.scrollTo(0,0);};
 const resinsOf=name=>{const g=rzAll().find(x=>x.on.some(p=>p.name===name));return g?g.id:'';};
 // From the resin window and from Settings. Numbers typed in Settings and not saved: ask first.
 const resinsFromHere=async()=>{
@@ -412,8 +430,10 @@ const resinsSaved=async name=>{
 const rzWant=g=>g.on.length?{profile:g.on[0].name}:g.queue?{slug:g.queue.slug}:{fresh:true,name:g.name};
 const RZ={
   close:rzClose,tab:t=>resinsGo(t),f:k=>{rz.f=k;rz.pg=0;},pg:d=>{rz.pg+=+d;},np:d=>{rz.np+=+d;},
-  open:id=>{rz.page=id;rz.prof='';window.scrollTo(0,0);},prof:id=>{rz.prof=id;window.scrollTo(0,0);},
-  back:()=>{if(rz.prof)rz.prof='';else rz.page='';},
+  open:id=>{Object.assign(rz,{page:id,op:{},first:''});window.scrollTo(0,0);},
+  // Unfolds or folds an author; au:all shows every author.
+  au:k=>{const b=document.querySelector(`.rzAh[data-a="${CSS.escape('au:'+k)}"]`);rz.op[k]=!(b&&b.getAttribute('aria-expanded')==='true');},
+  back:()=>{rz.page='';},
   retry:()=>{loadResinLib(true).then(rzLibLoad);commLoad(true);loadResinQueue();},
   use:n=>{closeResinModal();return applyResinProfile(n);},
   inst:(id,b)=>rzInstall(id,b),
@@ -427,7 +447,7 @@ const RZ={
   like:async id=>{await commVote(id,commVoteOf(id)===1?0:1);},
   share:n=>{const s=commShareOf(n),t=rzTested(n);closeResinModal();rzClose();
     if(s&&s.status==='pending')return msg('It is in review already.');
-    if(s&&s.status==='published'&&t&&t.last<=s.created)return msg('It is shared already.');
+    if(commDone(s,t))return msg('It is shared already.');
     return commShareForm(rzP(n));},
   again:n=>{commSeen(n);const p=rzP(n);if(!p||!rzTested(n))throw new Error('This resin is not on the printer with its test result any more.');return commShareForm(p);},
   show:n=>{commSeen(n);resinsGo('lib',resinsOf(n));},seen:()=>commSeen(),

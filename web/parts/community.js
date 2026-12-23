@@ -106,49 +106,69 @@ const commShrink=f=>new Promise((ok,bad)=>{
   im.src=u;
 });
 
-/* The share form: only for a resin tested in Resin labs, whose photos, notes and results come along. */
+/* The share form: only for a resin tested in Resin labs, whose photos, notes and results come along.
+   Tested at both layer heights, both go together - a profile each, as the server keeps them. */
+const commDone=(s,t)=>!!s&&(s.status==='pending'||s.status==='published'&&!!t&&t.last<=s.created);
 let commFormNo=0;
 const commShareForm=async p=>{
   const no=++commFormNo,gone=()=>no!==commFormNo||$('commModal').classList.contains('hidden'),card=commModal();
-  const run=rzTested(p.name),B=(id,t,sec)=>`<button type='button' id='${id}'${sec?" class='button secondary'":''}>${t}</button>`;
-  const head=`<h2>Share ${rzEsc(p.display)}</h2><small>${rzMm(p.layerHeight)} · ${rzF1(p.regularExposure)} s · tested ${rzCnt(run)}</small>`;
+  const B=(id,t,sec)=>`<button type='button' id='${id}'${sec?" class='button secondary'":''}>${t}</button>`;
+  const head=`<h2>Share ${rzEsc(p.display)}</h2>`;
+  const other=((rzAll().find(g=>g.on.includes(p))||{}).on||[]).filter(q=>rzMm(q.layerHeight)!==rzMm(p.layerHeight)&&rzTested(q.name));
+  const q=other.find(q=>!commDone(commShareOf(q.name),rzTested(q.name)));
   card.innerHTML=head+`<p class='hint'>Loading…</p>`;show('commModal',true);
-  let t=null,models={};
-  try{await labEnsure();if(labUi)t=await labUi.share(run.id);}catch(e){}
+  let l=[],models={};
+  try{await labEnsure();}catch(e){}
+  for(const x of [p,q])if(x&&labUi)try{const t=await labUi.share(rzTested(x.name).id);if(t)l.push({p:x,t,on:true,pics:(t.photos||[]).slice(0,3)});}catch(e){}
   try{models=(await commFetch('/v1/meta')).tm;}catch(e){}
   if(gone())return;                             // closed, or opened for another resin meanwhile
-  if(!t){card.innerHTML=head+`<p>The numbers of this resin were changed after the test, or the test could not be read from the card. Test it again, then share it.</p><div class='modalBtns'>${B('csNo','Close',1)}</div>`;$('csNo').onclick=commClose;return;}
-  const kept=(commLs('tmCommunityNotes')||{})[p.name],pics=(t.photos||[]).slice(0,3);
-  card.innerHTML=head+`<div class='rzPh' id='csPh'></div><input type='file' id='csFile' accept='image/jpeg,image/png' multiple hidden>
-    <small>1 to 3 photos of the print. Only the print: no people, text or anything else.</small>
-    <label>Notes<textarea id='csNotes' rows='3' maxlength='600' placeholder='e.g. washed 3 min, cured 5 min'>${rzEsc(kept!=null?kept:String(t.notes||'').slice(0,600))}</textarea></label>
+  if(!l.some(x=>x.p===p)){card.innerHTML=head+`<p>The numbers of this resin were changed after the test, or the test could not be read from the card. Test it again, then share it.</p><div class='modalBtns'>${B('csNo','Close',1)}</div>`;$('csNo').onclick=commClose;return;}
+  l.sort((a,b)=>a.p.layerHeight-b.p.layerHeight);
+  const two=l.length>1,mm=x=>rzMm(x.p.layerHeight),miss=rzMm(p.layerHeight>.075?.05:.1),notes=commLs('tmCommunityNotes')||{};
+  const kept=l.map(x=>notes[x.p.name]).find(n=>n!=null),was=kept!=null?kept:String((l.find(x=>x.t.notes)||{t:{}}).t.notes||'').slice(0,600);
+  card.innerHTML=head+l.map((x,i)=>{const t=`<b>${mm(x)}</b> · ${rzF1(x.p.regularExposure)} s · tested ${rzCnt(rzTested(x.p.name))}`;
+    return `<div class='csH'>${two?`<label class='rzCk'><input type='checkbox' id='csOn${i}' checked><span>${t}</span></label>`:`<div>${t}</div>`}<div class='rzPh' id='csPh${i}'></div><input type='file' id='csFile${i}' accept='image/jpeg,image/png' multiple hidden></div>`;}).join('')+
+    (other.length?'':`<p class='csH csM'><b>${miss}</b> is not tested yet. You can share ${mm(l[0])} now and add ${miss} later to make it complete.</p>`)+
+    `<small>1 to 3 photos of the print${two?' for each layer height':''}. Only the print: no people, text or anything else.</small>
+    <label>Notes<textarea id='csNotes' rows='3' maxlength='600' placeholder='e.g. washed 3 min, cured 5 min'>${rzEsc(was)}</textarea></label>
     <label>Your name (optional)<input type='text' id='csNick' maxlength='30' value='${rzEsc(commLs('tmCommunityNick')||'')}'></label>
-    ${t.lab?`<label class='rzCk'><input type='checkbox' id='csLab' checked> Also the test results</label>`:''}
+    ${l.some(x=>x.t.lab)?`<label class='rzCk'><input type='checkbox' id='csLab' checked> Also the test results</label>`:''}
     <small>Others see it after TinyMakerWiFi publishes it. Then the numbers, photos, notes and name are public and free to use (CC0). Not sent: the printer's address, its serial or anything else about you.</small>
     <div class='rzNo' id='csErr'></div><div class='modalBtns'>${B('csNo','Cancel',1)}${B('csGo','Share')}</div>`;
-  const draw=()=>{const h=$('csPh');h.innerHTML='';
-    pics.forEach((b,i)=>{const d=document.createElement('button'),im=document.createElement('img');d.type='button';d.title='Take this photo out';d.setAttribute('aria-label','Take photo '+(i+1)+' out');
-      im.alt='Photo '+(i+1);im.src=URL.createObjectURL(b);im.onload=()=>URL.revokeObjectURL(im.src);d.appendChild(im);d.onclick=()=>{pics.splice(i,1);draw();};h.appendChild(d);});
-    if(pics.length<3){const d=document.createElement('button');d.type='button';d.textContent='+';d.title='Add a photo';d.setAttribute('aria-label','Add a photo');d.onclick=()=>$('csFile').click();h.appendChild(d);}
-    $('csGo').disabled=!pics.length;};
-  draw();
-  $('csFile').onchange=()=>{pics.push(...[...$('csFile').files].slice(0,3-pics.length));$('csFile').value='';draw();};
+  const ready=()=>{const on=l.filter(x=>x.on&&!x.sent);$('csGo').disabled=!on.length||on.some(x=>!x.pics.length);$('csGo').textContent=on.length>1?'Share both':'Share '+(on[0]?mm(on[0]):'');};
+  const draw=(x,i)=>{const h=$('csPh'+i),pics=x.pics;h.innerHTML='';
+    pics.forEach((b,k)=>{const d=document.createElement('button'),im=document.createElement('img');d.type='button';d.title='Take this photo out';d.setAttribute('aria-label','Take photo '+(k+1)+' out');
+      im.alt='Photo '+(k+1);im.src=URL.createObjectURL(b);im.onload=()=>URL.revokeObjectURL(im.src);d.appendChild(im);d.onclick=()=>{pics.splice(k,1);draw(x,i);};h.appendChild(d);});
+    if(pics.length<3){const d=document.createElement('button');d.type='button';d.textContent='+';d.title='Add a photo';d.setAttribute('aria-label','Add a photo');d.onclick=()=>$('csFile'+i).click();h.appendChild(d);}
+    ready();};
+  l.forEach((x,i)=>{draw(x,i);
+    $('csFile'+i).onchange=()=>{x.pics.push(...[...$('csFile'+i).files].slice(0,3-x.pics.length));$('csFile'+i).value='';draw(x,i);};
+    if(two)$('csOn'+i).onchange=()=>{x.on=$('csOn'+i).checked;ready();};});
   $('csNo').onclick=commClose;
   $('csGo').onclick=async()=>{
-    const go=$('csGo'),notes=$('csNotes').value,nick=$('csNick').value;
+    const go=$('csGo'),notes=$('csNotes').value,nick=$('csNick').value,lab=$('csLab')&&$('csLab').checked;
     go.disabled=true;go.textContent='Sending…';$('csErr').textContent='';
+    let x=null;
     try{
-      const fd=new FormData();
-      Object.entries({key:commKey(),agree:'1',display:p.display,local_name:p.name,values:JSON.stringify(commValues(p)),notes,nick}).forEach(([k,v])=>fd.append(k,v));
-      if(t.lab&&$('csLab').checked)fd.append('lab',JSON.stringify(t.lab));
-      if(t.model&&models[t.model]){fd.append('model_kind','tm');fd.append('model_ref',t.model);}else fd.append('model_kind','none');
-      for(const f of pics)fd.append('photo',await commShrink(f),'photo.jpg');
-      const r=await commFetch('/v1/profiles',{method:'POST',body:fd});
-      commLs('tmCommunityNick',nick);commLs('tmCommunityNotes',{...(commLs('tmCommunityNotes')||{}),[p.name]:notes});
-      commLs('tmCommunityWait',[...(commLs('tmCommunityWait')||[]),r.id]);
+      for(x of l.filter(x=>x.on&&!x.sent)){
+        const fd=new FormData(),p=x.p,t=x.t;
+        Object.entries({key:commKey(),agree:'1',display:p.display,local_name:p.name,values:JSON.stringify(commValues(p)),notes,nick}).forEach(([k,v])=>fd.append(k,v));
+        if(t.lab&&lab)fd.append('lab',JSON.stringify(t.lab));
+        if(t.model&&models[t.model]){fd.append('model_kind','tm');fd.append('model_ref',t.model);}else fd.append('model_kind','none');
+        for(const f of x.pics)fd.append('photo',await commShrink(f),'photo.jpg');
+        const r=await commFetch('/v1/profiles',{method:'POST',body:fd});
+        x.sent=true;
+        commLs('tmCommunityNick',nick);commLs('tmCommunityNotes',{...(commLs('tmCommunityNotes')||{}),[p.name]:notes});
+        commLs('tmCommunityWait',[...(commLs('tmCommunityWait')||[]),r.id]);
+      }
       card.innerHTML=`<h2>Thank you, we got it</h2><p>We will look at your ${rzEsc(p.display)}. The answer will show up here, in the dashboard.</p><small>Until then it says “In review” next to the resin.</small><div class='modalBtns'>${B('csNo','OK')}</div>`;
       $('csNo').onclick=commClose;
       commLoad(true);
-    }catch(e){$('csErr').textContent=e.message;go.disabled=false;go.textContent='Share';}
+    }catch(e){                                  // what has gone out is not sent again
+      const done=l.filter(x=>x.sent);
+      $('csErr').textContent=(done.length?done.map(mm).join(', ')+' was sent. '+mm(x)+': ':'')+e.message;
+      l.forEach((x,i)=>{if(x.sent&&two)$('csOn'+i).disabled=true;});
+      if(done.length)commLoad(true);
+      ready();}
   };
 };

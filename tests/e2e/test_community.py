@@ -108,11 +108,11 @@ def test_dalijimasis(namai):
     p.page.wait_for_selector('#csNotes')
     t = modal(p)
     assert 'tested 9 of 12' in t and 'free to use (CC0)' in t and p.js('csNotes.value') == 'Washed 3 min'
-    assert p.page.locator('#csPh img').count() == 1
+    assert p.page.locator('#csPh0 img').count() == 1 and '0.05 mm is not tested yet' in t and p.text('csGo') == 'Share 0.10 mm'
     p.shot('Dalijimosi forma', ('#commModal .modalCard',))
-    p.click('#csPh button >> nth=0')                       # the only photo taken out: nothing to send
+    p.click('#csPh0 button >> nth=0')                       # the only photo taken out: nothing to send
     assert p.page.locator('#csGo').is_disabled()
-    p.page.set_input_files('#csFile', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}])
+    p.page.set_input_files('#csFile0', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}])
     p.page.fill('#csNick', 'Jonas')
     shares('pending')
     MINE[0]['id'] = 'p9999999999'                          # the server knows the share it has just taken
@@ -129,6 +129,31 @@ def test_dalijimasis(namai):
     assert 'In review' in p.text('rzBody')
     p.click('#rzBody [data-a^="share:"]')
     assert 'in review already' in p.text('statusMsg')
+
+
+@pytest.mark.tinklas(COMM, comm_route)
+@pytest.mark.stendas('fixed data')
+def test_dalijimasis_abiem_auksciais(namai):
+    """Ištestuoti abu aukščiai - abu pažymėti ir išsiunčiami kartu; nepavykus antram, pakartojama tik jis."""
+    p = namai
+    p.page.evaluate(TESTED)
+    p.js("(()=>{const a=resinById('anycubic-ww-clear'),r=labUi.runs()[0];resinRows.push({...a,name:'anycubic-ww-clear-005',layerHeight:.05,regularExposure:7.7});"
+         "labUi.runs=()=>[r,{...r,id:'t2',from:'anycubic-ww-clear-005'}];commShareForm(a)})()")
+    p.page.wait_for_selector('#csGo')
+    assert p.text('csGo') == 'Share both' and p.page.locator('#commModal .csH img').count() == 2 and 'not tested yet' not in modal(p)
+    p.shot('Abu aukščiai', ('#commModal .modalCard',))
+    p.click('#csOn1')
+    assert p.text('csGo') == 'Share 0.05 mm'
+    p.click('#csOn1')
+    p.js("(()=>{const f=window.fetch;let n=0;window.fetch=(u,o)=>String(u).endsWith('/v1/profiles')&&o&&o.method==='POST'&&++n===2"
+         "?Promise.resolve(new Response('{\"ok\":false,\"error\":\"Too many\"}',{status:429})):f(u,o)})()")
+    p.click('#csGo')
+    p.until("csErr.textContent.includes('Too many')")
+    assert '0.05 mm was sent. 0.10 mm: Too many' in p.text('csErr') and p.text('csGo') == 'Share 0.10 mm'
+    p.click('#csGo')
+    p.page.get_by_text('Thank you, we got it').wait_for()
+    sent = [b.decode('latin-1') for path, b in SENT if path == '/v1/profiles']
+    assert len(sent) == 2 and '"regular_exposure":7.7' in sent[0] and '"regular_exposure":11.5' in sent[1]
 
 
 @pytest.mark.tinklas(COMM, comm_route)
@@ -189,14 +214,14 @@ def test_daug_atsakymu(namai):
 @pytest.mark.tinklas(COMM, comm_route)
 @pytest.mark.stendas('writes to the printer')
 def test_patinka(namai):
-    """„👍“ yra tik prie įdiegtos dervos, tas pats sąraše, dervos ir profilio puslapiuose bei pulto dervų lange; antru paspaudimu atšaukiamas; „👎“ nėra."""
+    """„👍“ yra tik prie įdiegtos dervos, tas pats sąraše, dervos puslapyje bei pulto dervų lange; antru paspaudimu atšaukiamas; „👎“ nėra."""
     p = namai
     p.click('#resinsViewButton')
     p.until("commState===''&&commList&&commList.length===3")
     like = p.page.locator('[data-a="like:p0000000007"]')
-    see = lambda page='', prof='': (p.js("rz.page='%s';rz.prof='%s';resinsDraw()" % (page, prof)), p.wait(300))
-    for at in ((), ('elegoo standard 2.0',), ('elegoo standard 2.0', 'p0000000007')):
-        see(*at)
+    see = lambda page='': (p.js("rz.page='%s';resinsDraw()" % page), p.wait(300))
+    for at in ('', 'elegoo standard 2.0'):
+        see(at)
         assert like.count() == 0                             # not on the printer: nobody can say how it prints
     p.click('[data-a="inst:p0000000007"]')
     p.until("resinRows.some(r=>/^Elegoo/.test(r.display))")
@@ -206,8 +231,8 @@ def test_patinka(namai):
     like.click()
     p.until("commVoteOf('p0000000007')===1")
     p.wait(300)
-    for at in ((), ('elegoo standard 2.0',), ('elegoo standard 2.0', 'p0000000007')):
-        see(*at)
+    for at in ('', 'elegoo standard 2.0'):
+        see(at)
         assert like.count() == 1 and like.get_attribute('aria-pressed') == 'true'
     p.click('#homeViewButton')
     p.click('#homeResinButton')                              # and in the window on the Dashboard, which stays open

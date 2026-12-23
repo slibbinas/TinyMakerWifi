@@ -144,6 +144,16 @@ def profiles(p):
     return {x['name']: x for x in p.js("fetch('/api/resin-profile').then(r=>r.json())")['profiles']}
 
 
+def unfold(p):
+    """Every author of the open resin, with their lines and numbers."""
+    if p.page.locator('#rzBody [data-a="au:all"]').count():
+        press(p, 'au:all')
+    shut = p.page.locator('#rzBody .rzAh[aria-expanded="false"]')
+    while shut.count():
+        shut.first.click()
+        p.wait(150)
+
+
 def fits(p, sel='#resinsView'):
     assert p.js("[...document.querySelectorAll('%s *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).map(e=>e.className)" % sel) == []
 
@@ -184,10 +194,12 @@ def test_sarasas(namai):
     assert names(p) == ['Anycubic WW Clear', 'Sunlu Toughness']
     line.click()
     p.wait(300)
-    assert p.page.locator('#rzBody h2').inner_text() == 'Sunlu Toughness'
-    p.page.locator('#rzBody [data-go] small').first.click()   # there a line opens the profile
-    p.wait(300)
-    assert p.page.locator('#rzBody h2').inner_text() == 'Sunlu Toughness by TinyMakerWiFi'
+    assert p.page.locator('#rzBody h2').inner_text().startswith('Sunlu Toughness')
+    first = p.page.locator('#rzBody .rzAh').first             # an author folds and unfolds in place
+    for want in ('false', 'true'):
+        first.click()
+        p.wait(200)
+        assert first.get_attribute('aria-expanded') == want
 
 
 @online
@@ -260,18 +272,20 @@ def test_kito_savininko_profilis(namai):
     p.wait(300)
     press(p, 'open:sunlu toughness')
     t = p.text('rzBody')
-    assert 'by printnerd, 2026-12-' in t and 'tested by TinyMakerWiFi, 2026-' in t and '0.05 mm · ' in t and '0.10 mm · ' in t
+    assert 'both layer heights' in t and '2026-11-03' in t and '0.05 mm · ' in t and '0.10 mm · ' in t
+    heads = p.page.locator('#rzBody .rzAh')
+    assert heads.first.inner_text().split('\n')[1] == 'by TinyMakerWiFi' and heads.first.get_attribute('aria-expanded') == 'true'
+    assert p.page.locator('#rzBody .rzT').count() == 1 and p.page.locator('#rzBody .rzT th').all_inner_texts() == ['Layer height', '0.05 mm', '0.10 mm']
+    unfold(p)
     assert p.page.locator('#rzBody .rzR .rzDl').evaluate_all("l=>new Set(l.map(b=>b.title+getComputedStyle(b).backgroundColor)).size") == 1   # every Install looks the same
-    press(p, 'prof:p0000000005')
-    t = p.text('rzBody')
-    assert 'Sunlu Toughness by printnerd' in t and '16.0 s' in t and p.page.locator('.rzPh img').count() == 1
-    p.shot('Profilis', ('#resinsView',))
+    a = p.page.locator('#rzBody .rzAu', has=p.page.locator('[data-a="inst:p0000000005"]'))
+    assert 'by printnerd' in a.inner_text() and '16.0 s' in a.inner_text() and a.locator('.rzPh img').count() >= 1
+    p.shot('Autoriai', ('#resinsView',))
     fits(p)
     press(p, 'inst:p0000000005')
     p.until("resinRows.some(r=>r.regularExposure===16)")
     p.wait(600)
-    assert 'Installed' in p.text('rzBody')
-    press(p, 'back')
+    assert p.page.locator('#rzBody [data-a="like:p0000000005"]').count() == 1
     press(p, 'inst:p0000000003')
     answer(p, 'Replace mine')
     p.wait(900)
@@ -318,6 +332,7 @@ def test_du_sluoksnio_auksciai(namai):
     p.js("RUNS[RUNS.length-1].state='started';resinsDraw()")
     p.shot('Abu aukščiai', ('#resinsView',))
     press(p, 'open:sunlu toughness')
+    unfold(p)
     assert p.page.locator('#rzBody .rzR').count() == 8 and p.page.locator('#rzBody .rzR', has=p.page.locator('.rzVat')).count() == 2
     p.js("RUNS.length=0")
     press(p, 'use:sunlu-tough-010')
@@ -416,6 +431,7 @@ def test_spausdinant(namai):
     press(p, 'pg:1')
     row(p, 'Sunlu Toughness').locator('.rzMo').click()         # the other owners' profiles are on the page of the resin
     p.wait(400)
+    unfold(p)
     b = p.page.locator('#rzBody [data-a^="inst:"]')
     assert b.count() == 8 and b.evaluate_all('l=>l.every(x=>x.disabled)')
 

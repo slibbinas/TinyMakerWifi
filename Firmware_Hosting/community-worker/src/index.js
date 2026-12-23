@@ -19,7 +19,7 @@
 //   GET  /admin                          the review page (holds no data itself)
 //   GET  /v1/admin/list?status=pending|all
 //   POST /v1/admin/:id/publish | reject {reason} | hide | delete
-import {
+import { whoNumbers,
   cleanValues, cleanText, isOurName, cleanNotes, cleanLab, LICENSES, REJECT_REASONS, TM_MODELS, LIMITS,
   isJpeg, isPng, stripJpeg, stripPng, isStl, newId, keyOk, sha256hex,
 } from './lib.mjs';
@@ -98,10 +98,10 @@ function publicRow(r) {
 
 async function listPublished(env) {
   const { results } = await env.DB.prepare(
-    `SELECT ${PUBLIC_COLS} FROM profiles WHERE status = 'published' ORDER BY up DESC, decided DESC LIMIT 500`).all();
+    `SELECT ${PUBLIC_COLS}, owner FROM profiles WHERE status = 'published' ORDER BY up DESC, decided DESC LIMIT 500`).all();
   const lib = await env.DB.prepare(
     `SELECT pid, COUNT(*) AS n FROM acts WHERE kind = 'v' AND v = 1 AND pid LIKE 'lib:%' GROUP BY pid`).all();
-  return json({ ok: true, profiles: results.map(publicRow),
+  return json({ ok: true, profiles: whoNumbers(results).map((who, i) => ({ ...publicRow(results[i]), who })),
     library: Object.fromEntries(lib.results.map(r => [r.pid.slice(4), r.n])) }, 200, { 'Cache-Control': 'public, max-age=60' });
 }
 
