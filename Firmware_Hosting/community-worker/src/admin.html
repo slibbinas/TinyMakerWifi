@@ -144,7 +144,7 @@ function card(p){
     :esc(m.title)+' - '+esc(m.checks)+' <span class="muted">('+esc(m.license)+(m.kind==='community'?', from '+esc(m.ref):'')+')</span>';
   c.innerHTML=`<div class="top"><button aria-expanded="false" aria-label="Show ${esc(p.display)}, ${mmOf(p)}"><span>›</span></button><div class="tx"><div class="head"><span class="name">${esc(p.display)} <span class="hgt">${mmOf(p)}</span></span></div>
    <div class="muted sm">${p.nick?'by '+esc(p.nick):'no nickname'} · ${when(p.created).slice(0,10)}${p.status==='published'?' · '+p.installs+' installs · 👍 '+p.up:''}</div>
-   ${WORD[p.status]?'':'<div class="sm err">'+(p.reason?'The sender reads: '+esc(p.reason):'The sender was not told.')+'</div>'}
+   ${WORD[p.status]?'':'<div class="sm err">'+(p.status==='hidden'&&p.reason?esc(p.reason):p.reason?'The sender reads: '+esc(p.reason):'The sender was not told.')+'</div>'}
    </div></div><div class="body" hidden>
    <div class="muted sm">Sent ${when(p.created)} · ${esc(p.id)}</div>
    <div class="photos"></div>
@@ -168,7 +168,7 @@ function card(p){
   const btn=(t,cls,busy,fn)=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;
     b.addEventListener('click',async()=>{const x=await fn();if(!x)return;
       const all=[...A.children];all.forEach(e=>{e.disabled=true});b.textContent=busy;$('msg').textContent='';
-      try{await api('/v1/admin/'+p.id+'/'+x.act,{method:'POST',body:JSON.stringify(x.body||{})})}
+      try{const r=await(await api('/v1/admin/'+p.id+'/'+x.act,{method:'POST',body:JSON.stringify(x.body||{})})).json();if(r.replaced)x.said+='. The earlier version is off the list'}
       catch(e){if(!/409|404/.test(e.message)){$('msg').textContent=e.message;all.forEach(e=>{e.disabled=false});b.textContent=t;return}x.said='already changed in another window';x.to=''}
       finish(c,p,x)});A.appendChild(b)};
   const no=(verb,busy,said)=>btn(verb,'bad',busy,async()=>{const r=await ask(verb+' '+what+'?',said==='unpublished'?'It leaves the resin list of every printer. Who installed it keeps it.':'Nobody but you sees it.',verb,false,(said==='unpublished'?['Others report that it does not print well']:[]).concat(reasons));

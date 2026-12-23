@@ -36,7 +36,8 @@ PNG text/EXIF/time chunks again before storing.
 ## Review
 
 Every share waits for **Publish / Reject** - a look at the photos and the numbers, no
-printing. Publish only says that it is not junk: how good a profile is, other owners show
+printing. A newer share of the same resin and layer height from the same printer takes the
+place of the one published before (that one is `hidden`, Publish brings it back). Publish only says that it is not junk: how good a profile is, other owners show
 with 👍. Nothing is public until published. Reject reasons are shown to the sender in the
 dashboard. The page sets the shared numbers beside ours (gh-pages/resin) and the most
 liked ones of other owners, of the same name and layer height; a number more than 20 %
