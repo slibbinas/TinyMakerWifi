@@ -56,10 +56,10 @@
 .rzOkB{border-color:#3fb950;background:#16281b}.rzOkB strong{color:#7ee09a}
 [data-theme=light] .rzOkB{background:#e8f7ec}[data-theme=light] .rzOkB strong,[data-theme=light] .rz .rzYes,[data-theme=light] .rz.banner .rzYes{color:#1a7f37}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .rzOkB{background:#e8f7ec}:root:not([data-theme=dark]) .rzOkB strong,:root:not([data-theme=dark]) .rzYes{color:#1a7f37}}
-.rzFree{color:var(--muted);font-size:13px;margin:16px 0 0}.rzFree b{display:block;color:var(--text);font-size:15px;margin-bottom:10px}
-.rzFree div{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.rzFree div a{display:grid;place-items:center;height:52px;min-width:120px;padding:0 16px;border:1px solid var(--line2);border-radius:8px}
-.rzFree img{max-height:36px;max-width:96px;filter:brightness(0) invert(1);opacity:.85}[data-theme=light] .rzFree img{filter:brightness(0);opacity:.75}
-@media(prefers-color-scheme:light){:root:not([data-theme=dark]) .rzFree img{filter:brightness(0);opacity:.75}}
+#rzTop{display:flex;gap:10px;align-items:center;margin:4px 0 10px}#rzTop.hidden{display:none}.rz #rzTop input{margin:0;flex:1;min-width:0}.rz #rzTop button{flex:none;padding:10px 14px;background:none;border:1px solid var(--accent);color:var(--accent);border-radius:8px;font-size:14px}.rz #rzTop button:hover{background:var(--tile)}
+.rzFt{margin:28px 0 0;padding:20px 0 4px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.5;text-align:center}.rzFt b{font-weight:400;letter-spacing:.04em}.rzFt p{margin:12px 0 0}
+.rzFt div{display:flex;justify-content:center;align-items:center;gap:36px;margin-top:12px}.rzFt a{color:inherit}.rzFt img{display:block;height:26px;filter:brightness(0) invert(1);opacity:.75}.rzFt a:nth-child(2) img{height:42px}.rzFt a:hover img{opacity:1}[data-theme=light] .rzFt img{filter:brightness(0);opacity:.7}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]) .rzFt img{filter:brightness(0);opacity:.7}}
 @media(max-width:480px){.rz .rzR:has(.rzA>:nth-child(3)){flex-wrap:wrap}.rz .rzR:has(.rzA>:nth-child(3)) .n{flex-basis:100%}.rz .rzR:has(.rzA>:nth-child(3)) .rzA{margin-left:auto}.rzR .rzA{gap:4px}.rz .rbIcon{width:36px}.rz .rbIcon.rzUp{width:auto;min-width:36px;padding:0 6px}}
 #resinModal .modalCard{max-width:760px}
 @media(min-width:700px){#resinModal .rbRow{border-bottom:1px solid var(--line);padding:4px 0}#resinModalList{max-height:64vh!important}}

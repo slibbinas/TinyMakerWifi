@@ -99,7 +99,7 @@ def test_kur_veda(window, where, want):
         row(p, where).locator('[data-a*="flask:"]').click()
         p.locator('#confirmModal button', has_text='Start testing').click()
     else:
-        p.locator('[data-a="new"]').click()
+        p.locator('[data-a="new"]:visible').first.click()
     p.wait_for_function('window.WANT')
     assert p.evaluate('window.WANT') == want
     # by class: with the wizard replaced above the view is empty, so it has no height

@@ -169,7 +169,7 @@ def test_sarasas(namai):
     assert len(n) == 10 == len(set(n))
     assert 'tested by TinyMakerWiFi, 2026-' in row(p, 'Anycubic WW Clear').inner_text() and 'on the printer' not in p.text('rzBody')
     assert p.page.locator('#rzBody .pager .meta').inner_text() == '1 / 2'
-    assert p.page.locator('.rzFree img').count() == 2
+    assert p.page.locator('.rzFt img').count() == 2
     p.shot('Sąrašas', ('#resinsView',))
     press(p, 'pg:1')
     n += names(p)
@@ -428,6 +428,7 @@ def test_spausdinant(namai):
     off = p.js("[...document.querySelectorAll('#rzBody .rzA [data-a]')].map(b=>[b.dataset.a.split(':')[0],b.disabled])")
     assert {'like', 'flask', 'edit', 'del', 'inst'} <= {a for a, _ in off} and all(d for _, d in off)      # none is left behind
     p.js('RUNS.length=0')
+    assert p.page.locator('#rzTop button').is_disabled()
     press(p, 'pg:1')
     row(p, 'Sunlu Toughness').locator('.rzMo').click()         # the other owners' profiles are on the page of the resin
     p.wait(400)
@@ -482,13 +483,13 @@ def test_penki_testai(namai):
     lab(p)
     p.js("[6,7,8].forEach(i=>RUNS.push({...RUNS[1],id:'t'+i,name:'R'+i,slug:''}))")
     press(p, 'tab:labs')
-    assert p.page.locator('[data-a="new"]').is_disabled() and '5 tests at once is the limit' in p.text('rzBody')
+    assert p.page.locator('#rzBody [data-a="new"]').is_disabled() and '5 tests at once is the limit' in p.text('rzBody')
     press(p, 'tpo')
     press(p, 'sw:t3')
     assert '5 tests at once' in p.text('statusMsg') and p.js('LOG.length') == 0
     p.js("RUNS.pop()")
     p.wait(1300)
-    assert p.page.locator('[data-a="new"]').is_enabled()
+    assert p.page.locator('#rzBody [data-a="new"]').is_enabled()
 
 
 @online
