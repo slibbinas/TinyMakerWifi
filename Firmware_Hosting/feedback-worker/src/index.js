@@ -469,9 +469,10 @@ export default {
     if (request.method === 'GET' && path === '/feedback') {
       const r0 = await fetch(FORM_ORIGIN, { cf: { cacheTtl: 30 } });
       // Admin menu for the owner only: hidden, and the script shows it only where tmKey is stored.
-      const menu = `<style>${TM_NAV_CSS}.admform{max-width:640px;margin:0 auto;padding:10px 16px 0}.admform .adm{margin:0}</style>` +
-        `<div class="admform"><nav class="adm" hidden>${TM_NAV_LINKS}</nav></div><script>${TM_NAV_JS}</script>`;
-      const page = (await r0.text()).replace(/<body([^>]*)>/, (m) => m + menu);
+      // Under the form card's crumb, short labels: the card is 480 px wide.
+      const menu = `<style>${TM_NAV_CSS}.adm.short{margin:0 0 14px}.adm.short a{padding:7px 8px;font-size:13px}.adm.short .l{display:none}.adm.short .s{display:inline}</style>` +
+        `<nav class="adm short" hidden>${TM_NAV_LINKS}</nav><script>${TM_NAV_JS}</script>`;
+      const page = (await r0.text()).replace(/(<p class="tmcrumb"[\s\S]*?<\/p>)/, (m) => m + menu);
       const r = { status: r0.status, text: async () => page, body: page };
       // The widget is injected here rather than baked into the page: the form
       // lives on gh-pages, and this keeps the site key (and whether the check
