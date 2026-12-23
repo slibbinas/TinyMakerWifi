@@ -13,7 +13,7 @@ const rzF1=x=>Number(x).toFixed(1),rzMm=h=>Number(h).toFixed(2)+' mm';
 const rzKey=s=>String(s||'').trim().toLowerCase();
 const rzB=(a,t,sec,off)=>`<button type='button' class='b${sec?' s':''}' data-a='${rzEsc(a)}'${off?' disabled':''}>${t}</button>`;
 const rzLink=(a,t)=>`<a href='#' data-a='${rzEsc(a)}'>${t}</a>`;
-const rzRow=(n,sub,acts,go,on)=>`<div class='rzR'>${go?`<button type='button' class='n${on?' on':''}' data-a='${rzEsc(go)}'>`:`<span class='n'>`}${n}${sub?`<small>${sub}</small>`:''}${go?'</button>':'</span>'}${acts?`<span class='rzA'>${acts}</span>`:''}</div>`;
+const rzRow=(n,sub,acts,go,on)=>`<div class='rzR'${go?` data-go='${rzEsc(go)}'`:''}>${go?`<button type='button' class='n${on?' on':''}' data-a='${rzEsc(go)}'>`:`<span class='n'>`}${n}${sub?`<small>${sub}</small>`:''}${go?'</button>':'</span>'}${acts?`<span class='rzA'>${acts}</span>`:''}</div>`;
 const rzPager=(a,pg,n)=>n<2?'':`<div class='pager'>${pg?rzLink(a+':-1','« Prev'):`<span class='pgOff'>« Prev</span>`}<span class='meta'>${pg+1} / ${n}</span>${pg<n-1?rzLink(a+':1','Next »'):`<span class='pgOff'>Next »</span>`}</div>`;
 
 /* ---- icons: the glass of the flask stays the same, only what is in it changes ---- */
@@ -170,7 +170,7 @@ const rzList=()=>{
       const run=g.run&&!g.on.some(p=>(rzOpenRun(p.name)||{}).id===g.run.id),twin=p=>g.on.some(x=>x!==p&&x.display===p.display&&rzMm(x.layerHeight)===rzMm(p.layerHeight));
       const sub=run?rzTesting(g.run):g.on.length||g.profs.length?'':'no profile yet';
       const line=(p,o)=>`<div class='rzR rzS'><span class='n${p&&p.name===resinSel?' on':''}'>${rzTop(p,o)}<small>${rzSub(p,o,p&&!o?(twin(p)?p.display+' ('+p.name+')':p.display!==g.name?p.display:''):'')}</small></span><span class='rzA'>${rzActs(p,o)}</span></div>`;
-      return `<div class='rzGr'>`+`<div class='rzR'><span class='rzNm'><button type='button' class='n${v?' on':''}' data-a='open:${rzEsc(g.id)}'>${rzEsc(g.name)} ›</button>${buyLink(rzBuy(g))}<small>${sub}</small></span>${(f=>f&&`<span class='rzA'>${f}</span>`)(run||!g.on.length&&!g.profs.length?rzGFlask(g):'')}</div>`+mine.map(p=>line(p)).join('')+show.map(o=>line(of(o),o)).join('')+(more?`<div class='rzR rzS'><button type='button' class='n rzMo' data-a='open:${rzEsc(g.id)}'>+ ${rzMore(more,show.some(o=>!rzUs(o)))} ›</button></div>`:'')+`</div>`;
+      return `<div class='rzGr' data-go='open:${rzEsc(g.id)}'>`+`<div class='rzR'><span class='rzNm'><button type='button' class='n${v?' on':''}' data-a='open:${rzEsc(g.id)}'>${rzEsc(g.name)} ›</button>${buyLink(rzBuy(g))}<small>${sub}</small></span>${(f=>f&&`<span class='rzA'>${f}</span>`)(run||!g.on.length&&!g.profs.length?rzGFlask(g):'')}</div>`+mine.map(p=>line(p)).join('')+show.map(o=>line(of(o),o)).join('')+(more?`<div class='rzR rzS'><button type='button' class='n rzMo' data-a='open:${rzEsc(g.id)}'>+ ${rzMore(more,show.some(o=>!rzUs(o)))} ›</button></div>`:'')+`</div>`;
     }).join('')||`<p class='hint'>${load?'Loading…':'Nothing found.'}</p>`)+
     rzPager('pg',rz.pg,n)+rzRow('Your resin is not in the list?','',rzB('new','Test a new resin',1))+(l.some(rzBuy)?`<div class='hint rzNet'>${BUY_NOTE}</div>`:'')+rzThanksHtml();
 };
@@ -454,8 +454,11 @@ const RZ={
     if(!labManifest.length)throw new Error('The module could not be found on the internet.');
     await labInstall(labManifest[0]);await readLabCard();if(labCard&&w)labGo(w);}
 };
-const rzClick=async e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;e.preventDefault();
-  const i=b.dataset.a.indexOf(':'),a=i<0?b.dataset.a:b.dataset.a.slice(0,i),x=i<0?'':b.dataset.a.slice(i+1);
+// A press anywhere on a resin or on a line of it (data-go) opens it, except on its buttons and links.
+const rzClick=async e=>{let b=e.target.closest('[data-a]');
+  if(!b&&!e.target.closest('a,.rzA')&&!String(getSelection()))b=e.target.closest('[data-go]');
+  if(!b||b.disabled)return;e.preventDefault();
+  const d=b.dataset.a||b.dataset.go,i=d.indexOf(':'),a=i<0?d:d.slice(0,i),x=i<0?'':d.slice(i+1);
   if(!RZ[a])return;try{await RZ[a](x,b);}catch(err){msg(err.message,true);}resinsDraw();};
 ['resinsView','resinModal','testBanner','shareBanner'].forEach(id=>$(id).addEventListener('click',rzClick));
 $('rzQ').addEventListener('input',()=>{rz.q=$('rzQ').value;rz.pg=0;resinsDraw();});

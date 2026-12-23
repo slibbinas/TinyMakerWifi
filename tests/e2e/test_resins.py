@@ -175,6 +175,19 @@ def test_sarasas(namai):
     press(p, 'f:us')
     assert names(p) == ['Anycubic WW Clear', 'Sunlu Toughness']
     fits(p)
+    r = row(p, 'Sunlu Toughness')                             # the whole block is the way in, its buttons and links are not
+    line = r.locator('.rzS .n').first
+    line.hover()
+    assert r.locator('button.n').first.evaluate("e=>getComputedStyle(e).textDecorationLine") == 'underline'
+    r.locator('.rzA').first.dispatch_event('click')
+    p.wait(200)
+    assert names(p) == ['Anycubic WW Clear', 'Sunlu Toughness']
+    line.click()
+    p.wait(300)
+    assert p.page.locator('#rzBody h2').inner_text() == 'Sunlu Toughness'
+    p.page.locator('#rzBody [data-go] small').first.click()   # there a line opens the profile
+    p.wait(300)
+    assert p.page.locator('#rzBody h2').inner_text() == 'Sunlu Toughness by TinyMakerWiFi'
 
 
 @online
