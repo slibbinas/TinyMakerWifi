@@ -69,8 +69,8 @@ def comm_route(r):
 
 
 QUEUE = {'v': 1, 'resins': [
-    {'slug': 'resione-g217-clear', 'name': 'Resione G217', 'type': 'tough', 'wash': 'ipa', 'state': 'testing', 'by': 'admin'},
-    {'slug': 'resione-f69-black', 'name': 'Resione F69', 'type': 'flex', 'wash': 'ipa', 'state': 'queued', 'by': 'admin'}]}
+    {'slug': 'resione-g217-clear', 'buy': 'https://shop.test/g217', 'name': 'Resione G217', 'type': 'tough', 'wash': 'ipa', 'state': 'testing', 'by': 'admin'},
+    {'slug': 'resione-f69-black', 'buy': 'javascript:alert(1)', 'name': 'Resione F69', 'type': 'flex', 'wash': 'ipa', 'state': 'queued', 'by': 'admin'}]}
 
 
 def net_route(r):
@@ -167,6 +167,9 @@ def test_sarasas(namai):
     assert acts(p, 'Resione G217') == ['gflask'] and acts(p, 'Sunlu Toughness') == ['inst', 'inst']
     press(p, 'f:none')
     assert names(p) == ['Resione F69', 'Resione G217']
+    buy = row(p, 'Resione G217').locator('.buy a')           # the shop, only a real address, and why it is there
+    assert buy.get_attribute('href') == 'https://shop.test/g217' and buy.get_attribute('target') == '_blank'
+    assert row(p, 'Resione F69').locator('.buy').count() == 0 and 'affiliate' in p.text('rzBody')
     press(p, 'f:on')
     assert names(p) == ['Anycubic WW Clear']
     press(p, 'f:us')

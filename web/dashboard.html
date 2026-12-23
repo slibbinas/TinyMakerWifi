@@ -171,6 +171,8 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
 .rbRow .rbMain{flex:1 1 auto;width:auto;margin:0;text-align:left;background:transparent;border:1px solid transparent;
   border-radius:8px;padding:10px 12px;color:var(--text);font-size:15px;cursor:pointer}
 .rbRow .rbMain:hover{background:var(--btnsec)}
+.rbRow .rbName{display:inline;width:auto;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer}
+.buy{font-weight:400;font-size:13px;color:var(--muted);white-space:nowrap}.buy a{color:var(--link);text-decoration:none}.buy a:hover{text-decoration:underline}
 .rbRow .rbMain.on{color:var(--accent);font-weight:600}
 .rbRow .rbSub{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:2px}
 .rbIcon{flex:0 0 auto;width:40px;margin:0;background:transparent;border:1px solid var(--line);border-radius:8px;
@@ -559,6 +561,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
       <button id='resinMissingSave' class='button secondary' type='button' style='width:auto;padding:8px 14px;font-size:13px'>Write the current settings into it</button>
     </div>
     <div id='resinModalList'></div>
+    <div id='resinModalNote' class='hint' style='margin-top:6px;font-size:11.5px'></div>
     <div class='modalBtns' style='margin-top:14px'>
       <button id='resinModalClose' class='button secondary' type='button'>Close</button>
       <button id='resinModalLib' type='button'>Resin library</button>
@@ -2165,6 +2168,8 @@ const loadResinQueue=async()=>{
 let resinModalOpen=false;
 const closeResinModal=()=>{resinModalOpen=false;show('resinModal',false);};
 const openResinModal=()=>{resinModalOpen=true;renderResinModal();show('resinModal',true);readLabCard();rzLibLoad();};
+const BUY_NOTE='Buy links are affiliate links: the shop pays this project a small share, at no extra cost to you.';
+const buyLink=u=>/^https:\/\//.test(u||'')?`<span class='buy'> - <a href='${rzEsc(u)}' target='_blank' rel='noopener noreferrer' title='Where to buy this resin (affiliate link - no extra cost to you)'>Buy</a></span>`:'';
 const renderResinModal=()=>{
   /* Dingusiam profiliui - atskira eilute rinkiklio virsuje. Rinkiklis rodo tik
      tuos, kuriu failai yra, tad be sios eilutes ijungtas profilis cia tiesiog
@@ -2187,24 +2192,18 @@ const renderResinModal=()=>{
   resinRows.forEach(function(p){
     const row=document.createElement('div');
     row.className='rbRow';
-    const main=document.createElement('button');
-    main.type='button';
+    // A press anywhere on the text picks the resin, only the shop link does not.
+    const main=document.createElement('div');
     main.className='rbMain'+(p.name===resinSel?' on':'');
-    const name=document.createElement('span');
+    const name=document.createElement('button');
+    name.type='button';name.className='rbName';
     name.textContent=p.display;
+    main.addEventListener('click',e=>{if(e.target.closest('a'))return;closeResinModal();applyResinProfile(p.name);});
     const sub=document.createElement('span');
     sub.className='rbSub';
-    sub.textContent=resinSub(p)+(p.testedBy?'  ·  ✓ tested by '+p.testedBy+(p.testedOn?', '+p.testedOn:''):'');
-    main.appendChild(name);main.appendChild(sub);
-    main.addEventListener('click',()=>{closeResinModal();applyResinProfile(p.name);});
+    sub.textContent=resinSub(p)+(p.testedBy?'  ·  tested by '+p.testedBy+(p.testedOn?', '+p.testedOn:''):'');
+    main.appendChild(name);main.insertAdjacentHTML('beforeend',buyLink(p.buyUrl));main.appendChild(sub);
     row.appendChild(main);
-    if(p.buyUrl){
-      const buy=document.createElement('a');
-      buy.href=p.buyUrl;buy.target='_blank';buy.rel='noopener noreferrer';
-      buy.textContent='Buy';buy.title='Where to buy this resin (affiliate link - no extra cost to you)';
-      buy.style.cssText='flex:0 0 auto;color:var(--link);font-size:12.5px;white-space:nowrap;padding:0 4px';
-      row.appendChild(buy);
-    }
     row.insertAdjacentHTML('beforeend',rzVatIcon(p.name)+(p.builtin?'':rzFlask(p.name)+rzShareIcon(p.name)));
     const edit=document.createElement('button');
     edit.type='button';edit.className='rbIcon';edit.title='Open its settings';edit.textContent='✎';
@@ -2233,15 +2232,9 @@ const renderResinModal=()=>{
     row.appendChild(del);
     wrap.appendChild(row);
   });
-  // K5: a Buy link earns the project a share, so say so where the link is -
+  // K5: a Buy link earns the project a share, so say so in the same window -
   // a hover title alone is not a disclosure. Only when a Buy link is shown.
-  if(resinRows.some(p=>p.buyUrl)){
-    const note=document.createElement('div');
-    note.className='hint';
-    note.style.cssText='margin-top:6px;font-size:11.5px';
-    note.textContent='Buy links are affiliate links: the shop pays this project a small share, at no extra cost to you.';
-    wrap.appendChild(note);
-  }
+  $('resinModalNote').textContent=resinRows.some(p=>p.buyUrl)?BUY_NOTE:'';
 };
 // ---- text prompt ----------------------------------------------------------
 // Our own dialog instead of window.prompt(), which showed "localhost:8899 says"

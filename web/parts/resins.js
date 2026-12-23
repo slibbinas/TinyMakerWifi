@@ -139,6 +139,8 @@ const rzThanksLoad=async()=>{try{
 // The same button wherever a profile that is on the printer is shown: pressed after printing with it.
 const rzUp=o=>{const my=commVoteOf(o.id)===1;return `<button type='button' class='rbIcon rzUp${my?' on':''}' data-a='like:${rzEsc(o.id)}' aria-pressed='${my}' title='${my?'You liked it. Press again to take it back':'It printed well'}' aria-label='It printed well, ${o.up}'>👍${o.up?' '+o.up:''}</button>`;};
 const rzUps=o=>o&&o.up?'👍 '+o.up:'';
+// A shop link only from our own lists: the library and the resins waiting for a test, never from another owner.
+const rzBuy=g=>{const o=g.profs.find(x=>rzUs(x)&&x.vals&&x.vals.buy_url);return o?o.vals.buy_url:g.queue&&g.queue.buy||'';};
 const rzMore=(n,m)=>n+(m?' more':'')+(n>1?' profiles by other owners':' profile by another owner');
 const rzHow=lh=>rzMm(lh)+(lh<.075?', finer':', faster');
 const rzList=()=>{
@@ -156,10 +158,10 @@ const rzList=()=>{
       const run=rzBegun(g.run)&&!g.on.some(p=>(rzOpenRun(p.name)||{}).id===g.run.id),twin=p=>g.on.some(x=>x!==p&&x.display===p.display&&rzMm(x.layerHeight)===rzMm(p.layerHeight));
       const line=(p,o)=>{const t=p&&rzTested(p.name),w=p&&p.name===resinSel,by=o&&!rzUs(o)?'by '+o.by:'',ex=p?p.regularExposure:o.vals&&o.vals.regular_exposure;
         const own=p&&!by?(twin(p)?p.display+' ('+p.name+')':p.display!==g.name?p.display:''):'';
-        return `<div class='rzR rzS'><span class='n${w?' on':''}'>${rzHow(p?p.layerHeight:o.lh)}${w?' ✓':''}<small>${[ex?rzF1(ex)+' s':'',rzEsc(by||own),p?(w?'in the vat':'on the printer'):'',t?'tested by you, '+t.done+' of '+t.total:p&&rzChanged(p)?'changed by you':'',p?'':rzUps(o)].filter(Boolean).join(' · ')}${p?rzShared(p.name):''}</small></span><span class='rzA'>${p?(o?rzUp(o):'')+rzMine(p):rzB('inst:'+o.id,'Install')}</span></div>`;};
-      return `<div class='rzGr'>`+rzRow(rzEsc(g.name)+' ›',sub,run||!g.on.length&&!g.profs.length?rzGFlask(g):'','open:'+g.id,v)+mine.map(p=>line(p)).join('')+show.map(o=>line(of(o),o)).join('')+`</div>`;
+        return `<div class='rzR rzS'><span class='n${w?' on':''}'>${rzHow(p?p.layerHeight:o.lh)}<small>${[ex?rzF1(ex)+' s':'',rzEsc(by||own),p?(w?'in the vat':'on the printer'):'',t?'tested by you, '+t.done+' of '+t.total:p&&rzChanged(p)?'changed by you':'',p?'':rzUps(o)].filter(Boolean).join(' · ')}${p?rzShared(p.name):''}</small></span><span class='rzA'>${p?(o?rzUp(o):'')+rzMine(p):rzB('inst:'+o.id,'Install')}</span></div>`;};
+      return `<div class='rzGr'>`+`<div class='rzR'><span class='rzNm'><button type='button' class='n${v?' on':''}' data-a='open:${rzEsc(g.id)}'>${rzEsc(g.name)} ›</button>${buyLink(rzBuy(g))}<small>${sub}</small></span>${(f=>f&&`<span class='rzA'>${f}</span>`)(run||!g.on.length&&!g.profs.length?rzGFlask(g):'')}</div>`+mine.map(p=>line(p)).join('')+show.map(o=>line(of(o),o)).join('')+`</div>`;
     }).join('')||`<p class='hint'>${load?'Loading…':'Nothing found.'}</p>`)+
-    rzPager('pg',rz.pg,n)+rzRow('Your resin is not in the list?','',rzB('new','Test a new resin',1))+rzThanksHtml();
+    rzPager('pg',rz.pg,n)+rzRow('Your resin is not in the list?','',rzB('new','Test a new resin',1))+(l.some(rzBuy)?`<div class='hint rzNet'>${BUY_NOTE}</div>`:'')+rzThanksHtml();
 };
 
 /* ---- one resin, one profile of it ---- */

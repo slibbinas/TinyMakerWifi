@@ -18,9 +18,10 @@
 .rz .rzF button.on{border-color:var(--accent);color:var(--accent)}
 .rzR{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .rz .rzR .n{flex:1 1 auto;min-width:0;background:none;border:0;color:var(--text);text-align:left;font-size:15px;font-weight:600;padding:4px 0;overflow-wrap:anywhere}
+.rzNm{flex:1 1 auto;min-width:0}.rz .rzNm .n{display:inline;width:auto;margin:0}
 .rzGr{border-bottom:1px solid var(--line);padding:3px 0}.rzGr .rzR{border:0;padding:2px 0}
 .rz .rzS .n{font-size:14px;font-weight:400;padding:0 0 0 18px}.rz .rzR .n.on{color:var(--accent)}.rz .rzR button.n:hover{text-decoration:underline}.rz .rzR small{display:block;font-weight:400;font-variant-numeric:tabular-nums}
-.rz .rzS .n small{display:inline;margin-left:10px}@media(min-width:700px){.rz .rzGr>.rzR:not(.rzS) .n small{display:inline;margin-left:10px}}
+.rz .rzS .n small{display:inline;margin-left:10px}@media(min-width:700px){.rz .rzNm small{display:inline;margin-left:10px}}
 @media(max-width:480px){.rz .rzS .n{padding-left:12px}.rz .rzS .n small{display:block;margin:0}}
 .rzA{display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:0 0 auto}.rzR .rzA{gap:6px}
 .rz .rzR .rzA .b{padding:8px 12px}.rzGot{color:var(--muted);font-size:13px}
