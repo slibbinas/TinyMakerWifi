@@ -18,13 +18,16 @@
 .rzR{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .rz .rzR .n{flex:1 1 auto;min-width:0;background:none;border:0;color:var(--text);text-align:left;font-size:15px;font-weight:600;padding:4px 0;overflow-wrap:anywhere}
 .rzNm{flex:1 1 auto;min-width:0}.rz .rzNm .n{display:inline;width:auto;margin:0}
-.rzGr{border-bottom:1px solid var(--line);padding:12px 0 10px}.rz .rzGr .rzNm .n{font-size:17px;font-weight:700}.rzGr .rzR{border:0;padding:2px 0}
+.rzGr{border-bottom:1px solid var(--line);padding:5px 0}.rz .rzGr .rzNm .n{font-size:17px;font-weight:700}.rzGr .rzR{border:0;padding:2px 0}
 .rz .rzS .n{position:relative;font-size:14px;font-weight:400;padding:0 0 0 44px}
 .rz .rzS .n:not(.rzMo)::before{content:'';position:absolute;left:24px;top:.45em;width:7px;height:7px;border-radius:50%;background:var(--muted)}.rz .rzS .n.on::before{background:var(--accent)}
 .rz .rzR .n.on{color:var(--accent)}.rz .rzR button.n:hover{text-decoration:underline}.rz .rzR small{display:block;font-weight:400;font-variant-numeric:tabular-nums}
+/* The fold sign of a resin, its likes in all, and how the list is shown. */
+.rzV{display:flex;gap:8px;margin-left:auto}.rz .rzTg{flex:none;width:36px;height:36px;padding:0;background:none;border:0;border-radius:8px;color:var(--muted);display:grid;place-items:center}.rz button.rzTg:hover{background:var(--card);color:var(--text)}.rzTg svg{transition:transform .15s}.rzTg[aria-expanded=true] svg{transform:rotate(90deg)}
+.rzGr .rzHd{gap:4px}.rzUpN{color:var(--muted);font-size:14px;white-space:nowrap}.rzHd em{font-style:normal;color:var(--accent)}@media(max-width:600px){.rzV{margin-left:0;flex-basis:100%}.rz .rzHd .rzNm{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px}.rz .rzHd .rzNm .n{flex:0 0 100%;order:-2}.rz .rzHd .rzNm small{order:-1}}
 /* The whole block is the way in: it lights up under the pointer. */
 .rz [data-go]{cursor:pointer;margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:8px 8px 0 0}
-@media(hover:hover){.rz [data-go]:hover{background:var(--tile)}.rz [data-go]:hover:not(:has(.rzA button:hover,a:hover)) .n:is(button):not(.rzMo){text-decoration:underline}}
+@media(hover:hover){.rz [data-go]:hover{background:var(--tile)}.rz [data-go]:hover:not(:has(.rzA button:hover,.rzTg:hover,a:hover)) .n:is(button):not(.rzMo){text-decoration:underline}}
 /* The pointer underlines the profile, not who tested it: an underline does not enter an inline-block. */
 .rz .rzR button.n small{display:inline-block;width:100%}
 .rzNb{white-space:nowrap}.rz .rzR button.rzMo{color:var(--muted);font-size:13px}@media(min-width:700px){.rz .rzNm small{display:inline;margin-left:10px}.rz .rzNm small:not(:empty)::before{content:'- '}}

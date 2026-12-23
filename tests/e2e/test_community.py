@@ -127,6 +127,7 @@ def test_dalijimasis(namai):
     assert p.js("localStorage.getItem('tmCommunityWait')") == '["p9999999999"]'
     p.click('#resinsViewButton')
     p.wait(1200)
+    p.click('[data-a="exall"]')
     assert 'In review' in p.text('rzBody')
     p.click('#rzBody [data-a^="share:"]')
     assert 'in review already' in p.text('statusMsg')
@@ -140,6 +141,7 @@ def test_dalijimosi_zenklas(namai):
     p.page.evaluate(TESTED)
     p.click('#resinsViewButton')
     p.until("commList&&commState===''")                 # its own first read is over
+    p.click('[data-a="exall"]')
 
     def icon(where='#rzBody'):
         b = p.page.locator(where + ' [data-a^="share:"]').first
@@ -271,6 +273,7 @@ def test_patinka(namai):
     p = namai
     p.click('#resinsViewButton')
     p.until("commState===''&&commList&&commList.length===3")
+    p.click('[data-a="exall"]')
     like = p.page.locator('[data-a="like:p0000000007"]')
     see = lambda page='': (p.js("rz.page='%s';resinsDraw()" % page), p.wait(300))
     for at in ('', 'elegoo standard 2.0'):
