@@ -80,8 +80,11 @@ const rzOrig=p=>{
   const f=commFrom()[p.name],n=f?(f.id.startsWith('lib:')?f.id.slice(4):''):p.name;
   if(n){const e=(resinLib||[]).find(x=>x.name===n);return e||f?{id:'lib:'+n,by:RZ_US,name:e?e.display:'',vals:rzLib[n]||null}:null;}
   const e=(commList||[]).find(x=>x.id===f.id);
-  return {id:f.id,by:e&&e.nick||'another owner',name:e?e.display:'',vals:e?e.vals:null};
+  return {id:f.id,by:e&&e.nick||f.by||'another owner',name:e?e.display:f.name||'',vals:e?e.vals:null};
 };
+// Whose the profile is when its share is not in the list any more: still that owner's, not the user's.
+const rzGone=p=>{const o=commList&&p&&rzOrig(p);
+  return o&&!o.id.startsWith('lib:')&&![...commList,...((commMine||{}).shares||[])].some(x=>x.id===o.id)?o.by:'';};
 const rzChanged=p=>{const o=rzOrig(p);
   return !!(o&&o.vals)&&RZ_CMP.some(([a,b])=>o.vals[b]!=null&&p[a]!=null&&Math.abs(Number(o.vals[b])-Number(p[a]))>.001);};
 const rzForget=name=>{commSetFrom(name,'');};
@@ -157,7 +160,7 @@ const rzSrc=p=>{const id=p.builtin?'':rzFrom(p),lib=id.startsWith('lib:'),e=id&&
 const rzDay=t=>{const d=new Date(+t||NaN),n=x=>String(x).padStart(2,'0');return isNaN(d)?'':d.getFullYear()+'-'+n(d.getMonth()+1)+'-'+n(d.getDate());};
 const rzWho=(p,o,date)=>{                // date: the author is said above the line already
   const own=p&&p.testedBy&&(!o||p.testedBy!==RZ_US&&rzChanged(p));   // tested again here: that is what its numbers come from
-  const [who,on]=own?['tested by '+p.testedBy,p.testedOn]:!o?['','']:rzUs(o)?['tested by '+RZ_US,(o.vals||{}).tested_on||(p||{}).testedOn]:['by '+o.by,rzDay(o.e.published)];
+  const gone=!o&&!date&&rzGone(p),[who,on]=own?['tested by '+p.testedBy,p.testedOn]:!o?[gone?'by '+gone:'','']:rzUs(o)?['tested by '+RZ_US,(o.vals||{}).tested_on||(p||{}).testedOn]:['by '+o.by,rzDay(o.e.published)];
   return date&&o&&!own?on||'':who+(who&&on?', '+on:'');};
 const rzTop=(p,o)=>{const v=o&&o.vals||{};return rzEsc(resinSub(p||{layerHeight:o.lh,baseExposure:v.base_exposure,regularExposure:v.regular_exposure}));};
 const rzSub=(p,o,own,date)=>{const t=p&&rzTested(p.name),w=rzWho(p,o,date);
@@ -219,11 +222,13 @@ const rzHs=(on,all)=>{const f=l=>l.map(h=>Number(h).toFixed(2)),o=f(on);return [
 const rzOne=g=>{
   const of=o=>g.on.find(p=>rzFrom(p)===o.id),us=g.profs.filter(rzUs),mine=g.on.filter(p=>!g.profs.some(o=>of(o)===p)),by=new Map(),l=[];
   if(us.length)l.push({k:'us',t:'by '+RZ_US,l:us.map(o=>({p:of(o),o}))});
-  if(mine.length)l.push({k:'me',t:'Yours',l:mine.map(p=>({p}))});
+  const own=mine.filter(p=>!rzGone(p)),left=new Map();
+  if(own.length)l.push({k:'me',t:'Yours',l:own.map(p=>({p}))});
+  mine.forEach(p=>{const by=rzGone(p);if(by)left.set(by,[...(left.get(by)||[]),{p}]);});
   g.profs.filter(o=>!rzUs(o)).forEach(o=>{
     const k=rzAuthor(o),x=by.get(k)||{k:o.id,t:'by '+o.by,l:[],up:0};by.set(k,x);
     x.l.push({p:of(o),o});x.up+=o.up;if(o.id<x.k)x.k=o.id;});
-  l.push(...[...by.values()].sort((a,b)=>b.up-a.up));
+  l.push(...[...by.values()].sort((a,b)=>b.up-a.up),...[...left].map(([n,x])=>({k:'left:'+n,t:'by '+n,l:x})));
   l.forEach(x=>x.l.sort((a,b)=>rzLh(a)-rzLh(b)));
   const vat=x=>x.l.some(y=>y.p&&y.p.name===resinSel);
   // Open at first: the author of what is in the vat, or the first one. Decided once the lists are here.
@@ -425,7 +430,7 @@ const rzInstall=async(id,b)=>{
     [...RZ_CMP.map(x=>x[1]),'density','cal_factor','cal_fixed_ml',...(us?['tested_by','tested_on','buy_url']:[])]
       .forEach(k=>{if(o.vals[k]!=null)body.append(k,o.vals[k]);});
     await api('/api/resin-profile/save',{method:'POST',body});
-    commSetFrom(name,id);
+    commSetFrom(name,id,us?{}:{by:o.by,name:o.e.display});
     if(!us)commPost('/v1/profiles/'+id+'/installed').catch(()=>{});
     msg((to?'Replaced "':'Installed "')+display+'".');
     await loadConfig();await loadResinProfiles();

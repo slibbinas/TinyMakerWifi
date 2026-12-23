@@ -5016,6 +5016,8 @@ void handleLibSlicerFile() {
 // file store on purpose: one folder, two file types, nothing here knows what a
 // resin test is - the wizard can change without a reflash.
 //   GET  /api/lab/files            {"files":[{"name":"x.json","bytes":N}]} (.json only)
+//                                  community.json (web/parts/community.js) is not a test: left out,
+//                                  or the wizard would take a fresh card for one with tests deleted
 //   GET  /api/lab/file?name=x.jpg  the file
 //   POST /api/lab/file             multipart, the filename is the name; replaces
 //   POST /api/lab/delete?name=x    delete one
@@ -5058,7 +5060,7 @@ void handleApiLabFiles() {
     uint32_t sz = e.size();
     e.close();
     String name(nm);
-    if (isDir || !name.endsWith(".json") || !labNameOk(name)) continue;
+    if (isDir || !name.endsWith(".json") || name == "community.json" || !labNameOk(name)) continue;
     if (n++) out += ",";
     out += "{\"name\":\"" + name + "\",\"bytes\":" + String(sz) + "}";
   }
@@ -5073,7 +5075,10 @@ void handleApiLabFile() {
   String name = server.arg("name");
   if (!labNameOk(name)) { sendApiError(400, "bad name"); return; }
   if (!sdCardReady()) { sendApiError(503, "sd card unavailable"); return; }
-  File f = SD.open((String(LAB_DIR) + "/" + name).c_str());
+  String path = String(LAB_DIR) + "/" + name;
+  File f = SD.open(path.c_str());
+  // There, but not readable, is not the same as gone: a browser writes its own copy over a file that is gone.
+  if (!f && SD.exists(path.c_str())) { sendApiError(503, "sd card read failed"); return; }
   if (!f) { sendApiError(404, "not found"); return; }
   // The bytes came from a browser: never let another one guess a type for them.
   server.sendHeader("X-Content-Type-Options", "nosniff");
