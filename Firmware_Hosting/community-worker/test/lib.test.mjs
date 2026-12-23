@@ -1,7 +1,7 @@
 // node --test test/lib.test.mjs   (Windows: name the file, not the folder)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { whoNumbers, cleanValues, cleanText, isOurName, cleanNotes, cleanLab, stripJpeg, stripPng, isStl, keyOk, newId } from '../src/lib.mjs';
+import { ACTS_FROM, whoNumbers, cleanValues, cleanText, isOurName, cleanNotes, cleanLab, stripJpeg, stripPng, isStl, keyOk, newId } from '../src/lib.mjs';
 
 const GOOD = {
   layer_height: 0.05, base_exposure: 25, regular_exposure: 2.5, base_layers: 3, transition_layers: 2,
@@ -110,4 +110,9 @@ test('who: one number per printer and name', () => {
 test('nick: our own name is refused, others are not', () => {
   for (const n of ['TinyMakerWiFi', 'tiny maker wifi', 'Tiny-Maker_Wi.Fi', 'by TinyMakerWifi']) assert.equal(isOurName(n), true, n);
   for (const n of ['', 'Jonas', 'TinyMaker fan']) assert.equal(isOurName(n), false, n);
+});
+test('admin actions: none is taken twice', () => {
+  const to = { publish: 'published', reject: 'rejected', takedown: 'rejected', hide: 'hidden' };
+  for (const [act, state] of Object.entries(to)) assert.equal(ACTS_FROM[act].includes(state), false, act);
+  assert.equal(ACTS_FROM.publish.includes('withdrawn'), false);      // the owner took it back
 });

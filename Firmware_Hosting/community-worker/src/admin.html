@@ -31,6 +31,9 @@ dialog h2{margin:0 0 8px;font-size:18px;overflow-wrap:anywhere}dialog p{margin:0
 #done{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:12px 18px;border:2px solid var(--ok);border-radius:12px;background:var(--card);box-shadow:0 6px 24px rgba(0,0,0,.4);z-index:8}#done:empty{display:none}
 .seg{display:inline-flex;max-width:100%;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card)}.seg button{background:none;color:var(--muted);border-radius:999px;padding:8px 14px;min-height:36px;white-space:nowrap}.seg button[aria-pressed=true]{background:var(--accent);color:#fff}.seg b{font-weight:600;margin-left:6px;opacity:.85}@media(max-width:480px){.seg button{padding:8px 10px;font-size:14px}}
 /*HEAD_CSS*/.hd button{min-height:0}
+  .hgt{display:inline-block;border:1px solid #f07a1a;color:#f07a1a;border-radius:99px;padding:1px 10px;font-size:14px;font-weight:600;margin-left:6px;white-space:nowrap}
+  .fin{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;border-left:4px solid #3fb950;scroll-margin-top:40vh}.fin .hgt{margin:0}.fin button{margin-left:auto}
+  #ask .opt{display:flex;flex-direction:column;gap:2px;margin:0 0 12px}#ask .opt:empty{display:none}#ask .opt label{display:flex;gap:10px;align-items:center;margin:0;padding:7px 4px;cursor:pointer}#ask .opt input{width:18px;height:18px;margin:0;accent-color:#e8720c;flex:none}
 </style><script>/* before the first paint; ?theme= comes from the page that led here */
 (()=>{let t=new URLSearchParams(location.search).get('theme');try{if(t==='light'||t==='dark')localStorage.setItem('tmTheme',t);else t=localStorage.getItem('tmTheme')}catch(e){}if(t==='light'||t==='dark')document.documentElement.dataset.theme=t})();
 </script></head><body data-signed=""><div class="wrap">
@@ -38,14 +41,13 @@ dialog h2{margin:0 0 8px;font-size:18px;overflow-wrap:anywhere}dialog p{margin:0
 <div id="main" hidden>
 <h1><span id="tm"></span> TinyMaker Community - Resins</h1>
 <div class="muted sm">Look at the photos and the numbers. Publish only says that this is not junk: how good a profile is, other owners show with 👍.</div>
-  <div class="bar"><div class="seg" role="group" aria-label="Which profiles"><button data-v="pending">Waiting<b></b></button><button data-v="published">Shared<b></b></button><button data-v="off">Not published<b></b></button></div></div>
+  <div class="bar"><div class="seg" role="group" aria-label="Which profiles"><button data-v="pending">Waiting<b></b></button><button data-v="published">Published<b></b></button><button data-v="off">Not published<b></b></button></div></div>
   <div id="list"></div>
   <div class="foot sm"><span id="copied" class="muted"></span></div>
 </div>
 <div id="msg" class="err"></div>
 </div><div id="zoom"><img alt=""></div>
-<div id="done" role="status"></div>
-<dialog id="ask" aria-labelledby="askT"><h2 id="askT"></h2><p></p><textarea rows="3" maxlength="200" aria-labelledby="askT"></textarea><div><button class="sec">Cancel</button><button class="bad"></button></div></dialog>
+<dialog id="ask" aria-labelledby="askT"><h2 id="askT"></h2><p></p><div class="opt"></div><textarea rows="3" maxlength="200" aria-labelledby="askT"></textarea><div><button class="sec">Cancel</button><button class="bad"></button></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
 const TM=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' width='18' height='18' style='vertical-align:-4px;'><rect x='8' y='40' width='48' height='9' rx='3' fill='#e8720c'/><rect x='14' y='27' width='36' height='9' rx='3' fill='#e8720c' opacity='.75'/><rect x='20' y='14' width='24' height='9' rx='3' fill='#e8720c' opacity='.5'/><path d='M22 6 A14 14 0 0 1 42 6' fill='none' stroke='#4da3ff' stroke-width='5' stroke-linecap='round'/></svg>`;
@@ -55,8 +57,11 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const api=async(path,opt)=>{opt=opt||{};const r=await fetch(path,{...opt,headers:opt.body?{'Content-Type':'application/json'}:{}});
   if(r.status===404&&path==='/v1/admin/list?status=all')location.reload();   // the sign-in has run out: the page comes back with the key field
   if(!r.ok)throw new Error('HTTP '+r.status);return r};
+const WORD={pending:'waiting',published:'published'},mmOf=p=>Number(p.vals.layer_height).toFixed(2)+' mm';
 const when=t=>t?new Date(t).toISOString().slice(0,16).replace('T',' '):'';
 const blobUrl=async path=>{const r=await api(path);const u=URL.createObjectURL(await r.blob());blobs.push(u);return u};
+const part=p=>WORD[p.status]?p.status:'off';
+const tabs=l=>document.querySelectorAll('.seg button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===view);b.lastChild.textContent=l.filter(p=>part(p)===b.dataset.v).length});
 async function load(){
   $('msg').textContent='';blobs.forEach(u=>URL.revokeObjectURL(u));blobs=[];
   let d;try{d=await(await api('/v1/admin/list?status=all')).json()}
@@ -65,10 +70,10 @@ async function load(){
   await known();
   const old=!d.copied||Date.now()-d.copied>9*864e5;
   $('copied').textContent='Last copy: '+(d.copied?when(d.copied).slice(0,10):'none yet')+(d.copied&&old?', more than a week ago':'');$('copied').className=old?'err':'muted';
-  const part=p=>p.status==='pending'||p.status==='published'?p.status:'off',h=location.hash.slice(1);
+  const h=location.hash.slice(1);
   // The link in the letter leads to one profile, wherever it is by now.
   if(h&&!found){const p=d.profiles.find(p=>p.id===h);found=true;if(p)view=part(p)}
-  document.querySelectorAll('.seg button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===view);b.lastChild.textContent=d.profiles.filter(p=>part(p)===b.dataset.v).length});
+  tabs(d.profiles);
   const l=d.profiles.filter(p=>part(p)===view);
   const L=$('list');L.innerHTML=l.length?'':'<div class="muted">Nothing here.</div>';
   for(const p of l)L.appendChild(card(p));
@@ -105,52 +110,61 @@ function labBlock(l){
    +'<div>'+l.tests.map(t=>esc(t.name)+': '+(t.done?esc(t.result||'done'):'<span class="err">not done</span>')).join('<br>')+'</div>'
    +(l.notes?'<div>Notes:</div><ul>'+l.notes.map(n=>'<li>'+esc(n.key)+': '+esc(n.text)+'</li>').join('')+'</ul>':'')+'</div>';
 }
-let saidT=0;function said(t){$('done').textContent=t;clearTimeout(saidT);saidT=setTimeout(()=>{$('done').textContent=''},8000)}
 /* Asks before something that cannot be taken back, or for a reason in own words.
-   Gives true or the text; false when it was left. */
-function ask(title,text,ok,words){
+   Gives true or the text; false when it was left. With reasons: the one picked, or true for "do not tell". */
+function ask(title,text,ok,words,why){
   const d=$('ask'),t=d.querySelector('textarea'),[no,go]=d.querySelectorAll('button');
   $('askT').textContent=title;d.querySelector('p').textContent=text;go.textContent=ok;t.hidden=!words;t.value='';
+  const o=d.querySelector('.opt'),pick=()=>(o.querySelector(':checked')||{}).value;
+  o.innerHTML=why?why.map(r=>[r,r]).concat([['*','Other reason...'],['','Do not tell the sender']]).map(([v,s],i)=>'<label><input type="radio" name="why" value="'+esc(v)+'"'+(i?'':' checked')+'>'+esc(s)+'</label>').join(''):'';
+  o.onchange=()=>{words=pick()==='*';t.hidden=!words;t.oninput();if(words)t.focus()};
   t.oninput=()=>{go.disabled=words&&!t.value.trim()};t.oninput();
-  return new Promise(res=>{let r=false;d.onclose=()=>res(r);no.onclick=()=>d.close();go.onclick=()=>{r=words?t.value.trim():true;d.close()};
+  return new Promise(res=>{let r=false;d.onclose=()=>res(r);no.onclick=()=>d.close();go.onclick=()=>{r=words?t.value.trim():why?pick()||true:true;d.close()};
     d.onclick=e=>{if(e.target===d)d.close()};d.showModal();(words?t:no).focus()});
 }
+// What is left of a card after an action, until the list is opened anew. The counts follow at once.
+function finish(c,p,x){
+  const f=document.createElement('div');f.className='card fin';f.setAttribute('role','status');
+  f.innerHTML='<b>'+esc(p.display)+'</b> <span class="hgt">'+mmOf(p)+'</span> <span>✓ '+esc(x.said)+'</span>';
+  if(x.to){const b=document.createElement('button');b.className='sec';b.textContent=x.to==='off'?'See it in Not published':'See it in Published';b.onclick=()=>{view=x.to;location.hash=p.id;found=true;load()};f.appendChild(b)}
+  c.replaceWith(f);f.scrollIntoView({block:'nearest'});counts();
+}
+async function counts(){try{tabs((await(await api('/v1/admin/list?status=all')).json()).profiles)}catch(e){$('msg').textContent=e.message}}
 function card(p){
   const c=document.createElement('div');c.className='card';c.id='c-'+p.id;
   const m=p.model;
   const model=!m?'none':m.kind==='tm'?esc(m.title)+' <span class="muted">(official '+esc(m.ref)+')</span>'
     :esc(m.title)+' - '+esc(m.checks)+' <span class="muted">('+esc(m.license)+(m.kind==='community'?', from '+esc(m.ref):'')+')</span>';
-  c.innerHTML=`<div class="head"><span class="name">${esc(p.display)}, ${Number(p.vals.layer_height).toFixed(2)} mm</span><span><span class="badge ${esc(p.status)}">${esc(p.status)}</span></span></div>
+  c.innerHTML=`<div class="head"><span class="name">${esc(p.display)} <span class="hgt">${mmOf(p)}</span></span><span><span class="badge ${esc(p.status)}">${WORD[p.status]||'not published'}</span></span></div>
    <div class="muted sm">${esc(p.nick||'no nickname')} · sent ${when(p.created)} · ${esc(p.id)}${p.status==='published'?' · '+p.installs+' installs · 👍 '+p.up:''}</div>
-   ${p.reason?'<div class="sm err">Reason: '+esc(p.reason)+'</div>':''}
+   ${WORD[p.status]?'':'<div class="sm err">'+(p.reason?'The sender reads: '+esc(p.reason):'The sender was not told.')+'</div>'}
    <div class="photos"></div>
    <div class="sm"><b>Test model:</b> ${model} <span class="dl"></span></div>
    ${p.notes?'<div class="notes">'+esc(p.notes)+'</div>':''}
    ${labBlock(p.lab)}
    ${vals(p)}
-   <div class="acts"></div><div class="muted sm why"></div>`;
+   <div class="acts"></div>`;
   for(let i=0;i<p.photos;i++){const img=document.createElement('img');img.alt='Photo '+(i+1);c.querySelector('.photos').appendChild(img);
     blobUrl('/v1/photo/'+p.id+'/'+i).then(u=>{img.src=u}).catch(()=>{const t=document.createElement('span');t.className='muted sm';t.textContent='Photo missing';img.replaceWith(t)});
     img.addEventListener('click',()=>{$('zoom').firstChild.src=img.src;$('zoom').style.display='flex'})}
   if(m&&m.kind!=='tm'){const a=document.createElement('a');a.href='#';a.textContent='download STL';
     a.addEventListener('click',async e=>{e.preventDefault();const u=await blobUrl('/v1/model/'+(m.kind==='own'?p.id:m.ref));
       const t=document.createElement('a');t.href=u;t.download=p.id+'.stl';t.click()});c.querySelector('.dl').appendChild(a)}
-  const A=c.querySelector('.acts');
-  let done='';const what=p.display+', '+Number(p.vals.layer_height).toFixed(2)+' mm';
-  const btn=(t,cls,fn)=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;
-    b.addEventListener('click',async()=>{b.disabled=true;try{if(await fn()===false)b.disabled=false;else{await load();said(done+': '+what)}}catch(e){$('msg').textContent=e.message;b.disabled=false}});A.appendChild(b);return b};
-  const post=(act,body)=>{done={publish:'Published',reject:'Rejected',takedown:'Taken down',hide:'Hidden',delete:'Deleted'}[act];return api('/v1/admin/'+p.id+'/'+act,{method:'POST',body:JSON.stringify(body||{})})};
-  if(p.status!=='published')btn('Publish','',()=>post('publish'));
-  if(p.status==='pending'||p.status==='published'){
-    const down=p.status==='published',sel=document.createElement('select');sel.innerHTML=(down?['Others report that it does not print well']:[]).concat(reasons).map(r=>'<option>'+esc(r)+'</option>').join('')+'<option value="">Other...</option>';A.appendChild(sel);
-    btn(down?'Take down':'Reject','bad',async()=>{const r=sel.value||await ask((down?'Take down ':'Reject ')+what+'?','The sender reads this reason in the dashboard. Write it in English.',down?'Take down':'Reject',true);return r&&post(down?'takedown':'reject',{reason:r})});
-  }
-  if(p.status==='published'){
-    btn('Hide','sec',()=>post('hide'));
-  }
-  if(p.status==='published')c.querySelector('.why').textContent='Take down: out of the list, the sender reads the reason in the dashboard and can share again. Hide: out of the list without a reason. After both Publish brings it back. Delete: nothing is left.';
-  if(p.status==='pending')c.querySelector('.why').textContent='Publish: everybody can install it. Reject: the sender reads the reason in the dashboard and can share again; it stays in Not published. Delete: nothing is left and the sender is not told.';
-  btn('Delete','sec',async()=>await ask('Delete '+what+'?','The profile'+(p.photos?p.photos>1?' and its '+p.photos+' photos are':' and its photo are':' is')+' deleted for good. The sender is not told why'+(p.status==='published'?': to give a reason, use Take down.':p.status==='pending'?': to give a reason, use Reject.':'.'),'Delete')&&post('delete'));
+  const A=c.querySelector('.acts'),what=p.display+', '+mmOf(p);
+  // One press at a time: while an action runs, no button of the card answers. Then the card is a line
+  // that says what was done, in the same place: the next card does not slide under the finger.
+  const btn=(t,cls,busy,fn)=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;
+    b.addEventListener('click',async()=>{const x=await fn();if(!x)return;
+      const all=[...A.children];all.forEach(e=>{e.disabled=true});b.textContent=busy;$('msg').textContent='';
+      try{await api('/v1/admin/'+p.id+'/'+x.act,{method:'POST',body:JSON.stringify(x.body||{})})}
+      catch(e){if(!/409|404/.test(e.message)){$('msg').textContent=e.message;all.forEach(e=>{e.disabled=false});b.textContent=t;return}x.said='already changed in another window';x.to=''}
+      finish(c,p,x)});A.appendChild(b)};
+  const no=(verb,busy,said)=>btn(verb,'bad',busy,async()=>{const r=await ask(verb+' '+what+'?',said==='unpublished'?'It leaves the resin list of every printer. Who installed it keeps it.':'Nobody but you sees it.',verb,false,(said==='unpublished'?['Others report that it does not print well']:[]).concat(reasons));
+    return r&&(r===true?{act:'hide',said:said+', the sender is not told',to:'off'}:{act:said==='unpublished'?'takedown':'reject',body:{reason:r},said:said+', the sender reads: '+r,to:'off'})});
+  if(p.status!=='published')btn(p.status==='pending'?'Publish':'Publish again','','Publishing…',()=>({act:'publish',said:'published, everybody can install it',to:'published'}));
+  if(p.status==='pending')no('Reject','Rejecting…','rejected');
+  if(p.status==='published')no('Unpublish','Unpublishing…','unpublished');
+  btn('Delete','sec','Deleting…',async()=>await ask('Delete '+what+'?','The profile'+(p.photos?p.photos>1?' and its '+p.photos+' photos are':' and its photo are':' is')+' deleted for good. The sender is not told why'+(p.status==='published'?': to give a reason, use Unpublish.':p.status==='pending'?': to give a reason, use Reject.':'.'),'Delete')&&{act:'delete',said:'deleted for good',to:''});
   return c;
 }
 document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;load()}});
