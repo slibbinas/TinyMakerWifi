@@ -10,7 +10,9 @@
    "buy": "https://tinymakerwifi.com/r/resione-g217",
    "state": "testing",
    "by": "admin",
-   "bottle": "bottles/resione-g217-clear.png"
+   "bottle": "bottles/resione-g217-clear.png",
+   "clear": true,
+   "thick": true
   },
   {
    "slug": "resione-f69-black-flexible-rubber-like-resin",
@@ -21,7 +23,8 @@
    "buy": "https://tinymakerwifi.com/r/resione-f69",
    "state": "testing",
    "by": "admin",
-   "bottle": "bottles/resione-f69-flexible.png"
+   "bottle": "bottles/resione-f69-flexible.png",
+   "thick": true
   },
   {
    "slug": "resione-ww123-water-washable-resin",
@@ -32,7 +35,8 @@
    "buy": "https://tinymakerwifi.com/r/resione-ww123",
    "state": "queued",
    "by": "admin",
-   "bottle": "bottles/resione-ww123-crystal-purple-2.png"
+   "bottle": "bottles/resione-ww123-crystal-purple-2.png",
+   "clear": true
   },
   {
    "slug": "resione-abs-high-stiffness-tough-resin",
@@ -54,7 +58,8 @@
    "buy": "https://tinymakerwifi.com/r/resione-anti-impact",
    "state": "queued",
    "by": "admin",
-   "bottle": "bottles/resione-anti-impact-nylon-like.png"
+   "bottle": "bottles/resione-anti-impact-nylon-like.png",
+   "thick": true
   },
   {
    "slug": "resione-th-tgm-durable-miniature-resin",
