@@ -1335,7 +1335,7 @@ def test_du_irenginiai_ir_uzdarytas_vedlys(lab, printer):
     page.evaluate("()=>openView('home')")
     f.write_text(json.dumps(dict(r, rev=r['rev'] + 1, name='From the phone')), 'utf-8')
     reads = []
-    page.on('request', lambda q: '/api/lab/' in q.url and reads.append(q.method + q.url))
+    page.on('request', lambda q: '/api/lab/' in q.url and 'community.json' not in q.url and reads.append(q.method + q.url))   # that one is read once by itself
     page.evaluate("id=>{const s=labUi.test.state();s.RECS[id].name='From here';s.DIRTY[id]=1;return labUi.pull()}", r['id'])
     page.wait_for_timeout(1000)
     reads.clear()

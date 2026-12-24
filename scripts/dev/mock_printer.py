@@ -199,7 +199,7 @@ class H(BaseHTTPRequestHandler):
             have = [f.name for f in (c.root / "lib").glob("lab-*.js.gz")] if p.endswith("lab") else []
             return self.send({"ok": True, "complete": bool(have), "version": have[0][4:-6] if have else ""})
         if p == "/api/lab/files":
-            return self.send({"ok": True, "files": [{"name": f.name, "bytes": f.stat().st_size} for f in (c.root / "tmlab").glob("*.json")]})
+            return self.send({"ok": True, "files": [{"name": f.name, "bytes": f.stat().st_size} for f in (c.root / "tmlab").glob("*.json") if f.name != "community.json"]})
         if p == "/api/lab/file":
             f = c.root / "tmlab" / q.get("name", "")
             if not LAB_NAME.match(q.get("name", "")):
