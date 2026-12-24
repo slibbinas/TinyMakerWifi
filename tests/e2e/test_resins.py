@@ -50,7 +50,12 @@ def lib_route(r):
     name = r.request.url.split('?')[0].split('/')[-1]
     if name == 'manifest.json':
         return r.fulfill(json=MANIFEST, headers=CORS)
+    if '/photos/' in r.request.url:
+        return r.fulfill(body=PNG, headers=dict(CORS, **{'Content-Type': 'image/png'}))
     key = name[:-5]
+    if '/data/' in r.request.url and key in LIB_TIMES:       # the prints on tinymakerwifi.com/resin and how wide each view is
+        return r.fulfill(json={'hero': 'photos/a.png', 'heroMm': 34.8, 'tests': [{'step': 'coupon', 'lh': 0.05, 'photo': 'photos/b.png', 'mm': 33.3},
+                                                                                 {'step': 'coupon', 'lh': 0.1, 'photo': 'photos/c.png', 'mm': 33}]}, headers=CORS)
     if key in LIB_TIMES:
         lh = next(e['layerHeight'] for e in MANIFEST['profiles'] if e['name'] == key)
         return r.fulfill(json=dict(vals(lh, LIB_TIMES[key]), name=key, tested_by='TinyMakerWiFi', tested_on='2026-11-03'), headers=CORS)
@@ -343,6 +348,48 @@ def test_idiegti_ir_isinstaliuoti(namai):
     press(p, 'inst:lib:sunlu-tough')                          # no room: said at once
     p.until("document.body.innerText.includes('holds 40 resins at most')")
     assert not p.visible('#confirmModal')
+
+
+@online
+def test_nuotrauka_atsidaro_lange(namai):
+    """Paspausta nuotrauka padidėja tame pačiame puslapyje: skaičiai, rodyklės, tikras dydis, „Close“, Esc ir paspaudimas šalia; nauja kortelė neatsidaro."""
+    p = namai
+    go(p)
+    p.page.fill('#rzQ', 'sunlu')
+    p.wait(300)
+    press(p, 'open:sunlu toughness')
+    unfold(p)
+    p.until("document.querySelectorAll('#rzBody .rzAu')[0].querySelectorAll('.rzPh a').length>1")
+    ours, other = p.page.locator('#rzBody .rzAu').first.locator('.rzPh a'), p.page.locator('#rzBody .rzAu', has_text='16.0 s').locator('.rzPh a').first
+    n, tabs, say = ours.count(), len(p.page.context.pages), lambda: p.page.locator('#rzPvT').inner_text()
+    ours.first.click()
+    assert p.visible('#rzPv') and all(x in say() for x in ('Sunlu Toughness', 'by TinyMakerWiFi', 'Exposure: ', 'First layers: ', 'Photo 1 of %d' % n, 'actual size'))
+    assert p.page.locator('#rzPvT img').get_attribute('style').endswith('mm')
+    p.shot('Nuotrauka', ('#rzPv',))
+    p.click('#rzPv .n')
+    assert 'Photo 2 of %d' % n in say()
+    p.page.keyboard.press('ArrowLeft')
+    p.page.keyboard.press('ArrowLeft')                        # round the end
+    assert 'Photo %d of %d' % (n, n) in say()
+    p.js('resinsDraw()')                                      # the page below is redrawn while the photo is open
+    p.page.keyboard.press('ArrowRight')
+    assert 'Photo 1 of %d' % n in say()
+    p.page.keyboard.press('Escape')
+    for shut in ('#rzPv .x >> nth=0', '#rzPv .x.bot', None):
+        assert not p.visible('#rzPv') and p.js("document.body.style.overflow") == ''
+        ours.first.click()
+        assert p.visible('#rzPv')
+        p.click(shut) if shut else p.page.locator('#rzPv').click(position={'x': 5, 'y': 5})
+    assert not p.visible('#rzPv')
+    other.click()                                             # shared by a person: its size is not known
+    assert 'by printnerd' in say() and '16.0 s' in say() and 'actual size' not in say()
+    p.page.keyboard.press('Escape')
+    p.js("resinsGo('lib','resin 05')")                        # one photo: no arrows
+    p.page.locator('#rzBody .rzPh a').first.click()
+    assert 'by a5' in say() and 'Photo' not in say()
+    assert not p.visible('#rzPv .n')
+    p.click('#rzPv .x >> nth=0')
+    assert len(p.page.context.pages) == tabs and p.page.locator('#rzBody .rzPh').count()
 
 
 @online
