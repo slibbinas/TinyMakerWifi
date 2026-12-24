@@ -58,12 +58,13 @@ const rzLibLoad=async()=>{
   rzLibBusy=false;resinsDraw();
 };
 // Photos of our own profiles: the prints on tinymakerwifi.com/resin, at the same layer height.
-const rzPhotos={};
+const rzPhotos={},rzPhMm={};             // rzPhMm: how many millimetres wide the view of a photo is
 const rzPhotoLoad=async e=>{
   if(rzPhotos[e.name])return;rzPhotos[e.name]=[];
   try{
     const r=await fetch(RESIN_LIB_URL+'data/'+e.name.replace(/-010$/,'')+'.json',{signal:AbortSignal.timeout(10000)});if(!r.ok)return;
     const j=await r.json(),ok=p=>/^photos\/[\w.-]+$/.test(p||'');
+    const mm=(f,w)=>{if(ok(f)&&w>0)rzPhMm[RESIN_LIB_URL+f]=+w;};mm(j.hero,j.heroMm);(j.tests||[]).forEach(t=>mm(t.photo,t.mm));
     const l=(j.tests||[]).filter(t=>ok(t.photo)&&Math.abs(t.lh-e.layerHeight)<.01&&t.step!=='vat').map(t=>t.photo).reverse();
     rzPhotos[e.name]=[...new Set([...(e.layerHeight<.075&&ok(j.hero)?[j.hero]:[]),...l])].slice(0,3).map(p=>RESIN_LIB_URL+p);
     resinsDraw();
@@ -209,7 +210,9 @@ const rzTable=l=>{
   if(!l.some(x=>x.p||x.o.vals))return resinLibState==='fail'?'':`<p class='hint'>Loading…</p>`;
   return `<table class='rzT'><thead><tr><th>Layer height</th>${l.map(x=>`<th>${rzMm(rzLh(x))}</th>`).join('')}</tr></thead><tbody>`+
     RZ_ROWS.map(([n,f])=>[n,l.map(x=>cell(f,x))]).filter(([,c])=>c.some(x=>x!=='-')).map(([n,c])=>`<tr><td>${n}</td>${c.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')+`</tbody></table>`;};
-const rzPics=(ph,t)=>ph.length?`<figure class='rzPg'><figcaption>${rzEsc(t)}</figcaption><div class='rzPh'>${ph.map((u,i)=>`<a href='${rzEsc(u)}' target='_blank' rel='noopener'><img src='${rzEsc(u)}' alt='Test print ${i+1}' loading='lazy'></a>`).join('')}</div></figure>`:'';
+const rzPics=(ph,t,say)=>ph.length?`<figure class='rzPg'><figcaption>${rzEsc(t)}</figcaption><div class='rzPh'>${ph.map((u,i)=>`<a href='${rzEsc(u)}' target='_blank' rel='noopener' data-say='${rzEsc(say)}'><img src='${rzEsc(u)}' alt='Test print ${i+1}' loading='lazy'></a>`).join('')}</div></figure>`:'';
+// What stands beside an enlarged photo: the numbers of the profile it was printed with.
+const rzPhSay=(o,by)=>[by,rzMm(o.lh)+' layers',...(o.vals?RZ_ROWS.filter(([n])=>/^(Exposure|First layers|Density)$/.test(n)).map(([n,f])=>{const t=f(o.vals);return t?n+': '+t:'';}):[])].filter(Boolean).join('\n');
 const RZ_AU=5;                         // authors shown before "Show all"
 // The list is folded, one line a resin. What was folded or unfolded by hand goes first (rz.ex); a search unfolds what it found.
 const rzOpenG=g=>rz.ex[g.id]??(!!rz.q.trim()||rz.all);
@@ -234,7 +237,7 @@ const rzOne=g=>{
   // Open at first: the author of what is in the vat, or the first one. Decided once the lists are here.
   const first=rz.first||(l.find(vat)||l[0]||{}).k;if(resinLib&&commList)rz.first=first;
   us.forEach(o=>rzPhotoLoad(o.e));
-  const pics=x=>x.l.filter(y=>y.o).map(({o})=>rzPics(rzUs(o)?rzPhotos[o.e.name]||[]:Array.from({length:o.e.photos|0},(_,i)=>commPhoto(o.id,i)),rzMm(o.lh))).join('');
+  const pics=x=>x.l.filter(y=>y.o).map(({o})=>rzPics(rzUs(o)?rzPhotos[o.e.name]||[]:Array.from({length:o.e.photos|0},(_,i)=>commPhoto(o.id,i)),rzMm(o.lh),rzPhSay(o,x.t))).join('');
   const line=({p,o})=>{const s=p&&commShareOf(p.name);
     return `<div class='rzR rzS'><span class='n${p&&p.name===resinSel?' on':''}'>${rzOn(p)}${rzTop(p,o)}<small>${rzSub(p,o,!o&&p.display!==g.name?p.display:'',true)}${s&&s.status==='rejected'&&s.reason?`<br><span class='rzNo'>Reason: ${rzEsc(s.reason)}</span>`:''}</small></span><span class='rzA'>${rzActs(p,o)}</span></div>`;};
   const more=x=>{const c=x.l.filter(y=>y.o&&!rzUs(y.o)).map(y=>y.o),same=c.every(o=>o.e.notes===c[0].e.notes);
@@ -436,6 +439,35 @@ const rzInstall=async(id,b)=>{
     await loadConfig();await loadResinProfiles();
   }finally{rzHtml='';resinsDraw();}
 };
+
+/* ---- a photo, enlarged over the page ---- */
+// The arrows go through all photos of the same author. What is shown is taken at the press: the page below may be redrawn.
+let rzPv=null;
+const rzPvShow=i=>{const v=rzPv,n=v.n=(i+v.set.length)%v.set.length,x=v.set[n],mm=rzPhMm[x.u];
+  $('rzPv').scrollTop=0;$('rzPvI').src=x.u;
+  $('rzPvT').innerHTML=`<b>${rzEsc(v.name)}</b>${x.say.map(t=>`<span>${rzEsc(t)}</span>`).join('')}${v.set.length>1?`<span>Photo ${n+1} of ${v.set.length}</span>`:''}${mm&&mm<72?`<img src='${rzEsc(x.u)}' alt='' style='width:${mm}mm'><small>&asymp; actual size</small>`:''}`;};
+const rzPvClose=()=>{if(!rzPv)return;const u=rzPv.set[rzPv.n].u;rzPv=null;$('rzPv').classList.add('hidden');$('rzPvI').removeAttribute('src');document.body.style.overflow='';
+  const a=[...document.querySelectorAll('#rzBody .rzPh a')].find(x=>x.href===u);if(a)a.focus({preventScroll:true});};
+const rzPvOpen=a=>{
+  if(!$('rzPv')){const m=document.createElement('div'),x=c=>`<button type='button' class='x${c}'>&#10005; Close</button>`;m.id='rzPv';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label','Photo');
+    m.innerHTML=x('')+`<button type='button' class='p' aria-label='Previous photo'>&#8249;</button><button type='button' class='n' aria-label='Next photo'>&#8250;</button><img id='rzPvI' alt='Test print'><div id='rzPvT'></div>`+x(' bot');
+    let sx=null,swiped=false;const vp=window.visualViewport,zoomed=()=>!!vp&&vp.scale>1.02;
+    if(vp)vp.addEventListener('resize',()=>{m.style.touchAction=zoomed()?'auto':'';});   // pinched: a finger moves the photo, not to the next one
+    m.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.matches('.x'))rzPvShow(rzPv.n+(b.matches('.p')?-1:1));else if(b||(!swiped&&!e.target.closest('img')))rzPvClose();swiped=false;});
+    m.addEventListener('touchstart',e=>{sx=e.touches.length===1&&!zoomed()?e.touches[0].clientX:null;swiped=false;},{passive:true});
+    m.addEventListener('touchend',e=>{const d=sx==null?0:e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(d)>45&&rzPv&&rzPv.set.length>1){swiped=true;setTimeout(()=>swiped=false,400);rzPvShow(rzPv.n+(d<0?1:-1));}});
+    document.body.appendChild(m);}
+  const l=[...a.closest('.rzAu').querySelectorAll('.rzPh a')],h=document.querySelector('#rzBody h2');
+  rzPv={n:0,name:h?h.firstChild.textContent:'',set:l.map(x=>({u:x.href,say:x.dataset.say.split('\n')}))};
+  $('rzPv').classList.remove('hidden');$('rzPv').classList.toggle('one',l.length<2);document.body.style.overflow='hidden';rzPvShow(l.indexOf(a));$('rzPv').querySelector('.x').focus();};
+$('rzBody').addEventListener('click',e=>{const a=e.target.closest('.rzPh a[data-say]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();rzPvOpen(a);});
+document.addEventListener('keydown',e=>{
+  if(!rzPv||e.altKey||e.ctrlKey||e.metaKey)return;
+  const d={ArrowLeft:-1,ArrowRight:1}[e.key];
+  if(e.key==='Escape')rzPvClose();else if(d)rzPvShow(rzPv.n+d);
+  else if(e.key==='Tab'){const b=[...$('rzPv').querySelectorAll('button')].filter(x=>x.offsetWidth);b[(b.indexOf(document.activeElement)+(e.shiftKey?-1:1)+b.length)%b.length].focus();}
+  else return;
+  e.preventDefault();e.stopImmediatePropagation();},true);
 
 /* ---- small windows ---- */
 const rzModal=h=>{let m=$('rzModal');
