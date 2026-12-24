@@ -131,8 +131,11 @@ class Lab:
         self.go('begin')
 
     def start(self, test):
-        if not self.has('[data-open=%s]' % test):                    # "... is done. Next: ..."
+        if not self.has('[data-open=%s], [data-past=%s]' % (test, test)):      # "... is done. Next: ..."
             self.page.locator('#labHost [data-go=all]').last.click()
+        row = self.page.locator('#labHost [data-past=%s]' % test)
+        if row.count() and row.get_attribute('aria-expanded') == 'false':    # done: Repeat is inside its row
+            row.click()
         self.page.locator('#labHost [data-open=%s]' % test).click()
 
     def print_(self):
@@ -1678,6 +1681,47 @@ def labs(lab):
     lab.page.goto('http://127.0.0.1:%d/' % lab.srv.server_port)
     lab.page.wait_for_function('typeof labGo==="function"')
     return lab
+
+
+def test_praeiti_testai(lab, rz, printer, tmp_path):
+    """A test that is done unfolds in the list: every print, what was answered, its note and photos; Repeat is there."""
+    page, tests = rz.page, rz.page.locator('#rzTests')
+    rz.page.evaluate("labGo({fresh:true,name:'Past resin'})")
+    page.wait_for_selector('#labHost #nm')
+    rz.go('begin')
+    rz.go('ask')
+    rz.yes()
+    rz.go('stripdone')
+    rz.answer(bar='6')
+    page.locator('#labHost #ph').set_input_files(photo(tmp_path / 'a.jpg'))
+    page.locator('#labHost figure').wait_for()
+    page.locator('#labHost #nt').fill('Edges <b>soft</b>')
+    rz.go('eval')
+    page.evaluate("""()=>{const{S}=labUi.test.state(),p=(base,six)=>({t:14,base,model:'base',a:{fell:'no',six,nine:'push'},ph:[],note:'',at:Date.UTC(2026,11,21,12)});
+      S.bases=[p(25,'push'),p(18,'soft')];S.res.base={st:'done',t:14,base:18,model:'base',a:{},ph:[],note:''}}""")
+    rz.go('all')
+    strip, base = tests.locator('[data-past=strip]'), tests.locator('[data-past=base]')
+    base.wait_for()
+    assert tests.locator('.dt').count() == 0 and tests.get_by_text('Repeat').count() == 0
+    strip.click()
+    d = tests.locator('.dt')
+    assert 'Strip no. 6' in d.inner_text() and 'Edges <b>soft</b>' in d.inner_text()
+    page.wait_for_function("()=>{const i=document.querySelector('#rzTests').querySelector('*')?.shadowRoot||document.querySelector('#rzTests').shadowRoot;return i.querySelector('.dt img').naturalWidth>0}")
+    d.locator('[data-big]').click()
+    big = tests.locator('dialog.bigp')
+    assert big.is_visible() and 'Strips, Strip no. 6' in big.inner_text()
+    big.get_by_text('Close').click()
+    big.wait_for(state='detached')
+    base.click()                                                     # one at a time
+    assert d.count() == 1 and d.locator('.tr').count() == 2 and d.locator('.tr', has_text='18 s').locator('text=chosen').count() == 1
+    assert 'Held tight' in d.inner_text() and 'weaker than before' in d.inner_text() and 'chosen' not in d.locator('.tr').first.inner_text()
+    page.wait_for_timeout(1500)                                      # the list redraws by itself and stays unfolded
+    assert d.count() == 1
+    base.click()
+    assert d.count() == 0
+    base.click()
+    d.locator('[data-open=base]').click()
+    rz.see('First layers')
 
 
 def runs(lab):

@@ -138,7 +138,7 @@ function addPhoto(id,blob){const name=id+'-p'+uid()+'.jpg',p={name,blob,up:false
 const photo=p=>`<img data-ph="${p.n}" alt="">`;
 const photoBlob=async n=>{if(PH[n])return PH[n].blob;const r=await fetch('/api/lab/file?name='+n);if(!r.ok)throw new Error('HTTP '+r.status);const blob=await r.blob();PH[n]={name:n,blob,up:true};put('ph',PH[n]);return blob};
 /* Photos of other devices sit on the card; while it prints they stay blank. */
-async function fillPhotos(){for(const i of root.querySelectorAll('img[data-ph]')){const n=i.dataset.ph;try{if(!urls[n])urls[n]=URL.createObjectURL(await photoBlob(n));i.src=urls[n]}catch(e){i.title='The photo is on the printer, readable when it is free'}}}
+async function fillPhotos(at=root){for(const i of at.querySelectorAll('img[data-ph]')){const n=i.dataset.ph;try{if(!urls[n])urls[n]=URL.createObjectURL(await photoBlob(n));i.src=urls[n]}catch(e){i.title='The photo is on the printer, readable when it is free'}}}
 
 async function loadStore(){await openDb();
  for(const x of await all('rec')||[]){SREV[x.id]=x.srev;SENT[x.id]=x.sent;if(x.dirty)DIRTY[x.id]=1;if(x.id==='settings')SET={...SET,...x.rec};else RECS[x.id]=tidy(x.rec)}

@@ -25,6 +25,7 @@ function wire(){
   if(d.resin)return resume(RECS[d.resin]);
   if(d.fig){S.fig=d.fig;save();return draw()}
   if(d.dec){S.dec=d.dec;save();return draw()}
+  if(lookAt(d,root,draw))return;
   if(pickTest(d))return;
   if(d.skip||d.unskip)return draw();
   if(d.type){readForm();S.type=d.type;preset();save();return draw()}
