@@ -32,7 +32,7 @@ Pagal nutylėjimą modulis imamas iš `C:\PIO-build\ghp-wt\lib`, o jei jo nėra 
 
 Ataskaita - `tests/e2e/ataskaita/index.html`, `run.ps1` ją atidaro pats. Joje kiekvienam atvejui: ką tikrino, kodėl nepraėjo, naršyklės klaidos ir paskutinė vaizdo nuotrauka šalia ankstesnio paleidimo nuotraukos („buvo“ ir „dabar“, skirtingų taškų dalis). Nuotraukų palyginimas tik akims: sprendžia matavimai.
 
-GitHub: darbas `e2e` ([.github/workflows/e2e.yml](../../.github/workflows/e2e.yml)) bėga PR, keičiančiam pultą, ir prideda ataskaitą prie paleidimo. Kol kas jis sujungimo nestabdo.
+GitHub: darbas `e2e` ([.github/workflows/e2e.yml](../../.github/workflows/e2e.yml)) bėga PR, keičiančiam pultą, trimis lygiagrečiomis dalimis (`--dalis 1/3`, `2/3`, `3/3` - kas trečias atvejis; kartu tai visas rinkinys), ir prie paleidimo prideda kiekvienos dalies ataskaitą. Kol kas jis sujungimo nestabdo.
 
 ## Taisyklės rašant atvejus
 
