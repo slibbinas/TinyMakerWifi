@@ -44,6 +44,8 @@ def pytest_addoption(parser):
     parser.addoption('--headed', action='store_true', help='show the browser window')
     parser.addoption('--repo', default=str(REPO), help='stendas: checkout whose dashboard is tested '
                      '(e.g. the slicer worktree C:/PIO-build/exp2-wt); default: this one')
+    parser.addoption('--dalis', default='1/1', help='K/N: only every N-th case, counted from the K-th; '
+                     'parts 1/N ... N/N together are the whole suite (CI runs them side by side)')
 
 
 def level(config):
@@ -244,7 +246,22 @@ def modeliai(tmp_path_factory):
 
 # ---------- which cases run where ----------
 
+def part(config):
+    k, n = (int(x) for x in config.getoption('--dalis').split('/'))
+    if not 1 <= k <= n:
+        raise pytest.UsageError('--dalis K/N: K has to be from 1 to N')
+    return k, n
+
+
+@pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config, items):
+    # Every N-th case, not whole files: the slow ones sit next to each other, so
+    # this way the parts take about the same time and a new case needs no upkeep.
+    k, n = part(config)
+    rest = [it for i, it in enumerate(items) if i % n != k - 1]
+    items[:] = items[k - 1::n]
+    if rest:
+        config.hook.pytest_deselected(items=rest)
     lv = level(config)
     for it in items:
         if lv != 'stendas' and it.get_closest_marker('stendas'):
@@ -271,6 +288,8 @@ def pytest_configure(config):
         REPORT.meta['pultas'] = git_head(Path(config.getoption('--repo')))
         REPORT.meta['modulio aplankas'] = config.getoption('--lib') or (
             str(LOCAL_LIB) if LOCAL_LIB.is_dir() else 'internetas')
+    if part(config)[1] > 1:
+        REPORT.meta['dalis'] = config.getoption('--dalis')
     if config.option.keyword:
         # A partial run (run.ps1 -Tik) overwrites the same report: say so in it.
         REPORT.meta['tik atvejai'] = config.option.keyword
