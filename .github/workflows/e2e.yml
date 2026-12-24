@@ -33,6 +33,12 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The whole suite takes about 28 minutes in one go, so three machines run a
+    # third of the cases each (tests/e2e/conftest.py, --dalis).
+    strategy:
+      fail-fast: false
+      matrix:
+        dalis: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
 
@@ -49,12 +55,12 @@ jobs:
       # No local module folder here: the dashboard fetches the slicer module it
       # asks for from GitHub Pages, exactly as a printer with internet does.
       - name: Run the suite
-        run: python -m pytest tests/e2e -q -p no:cacheprovider -W ignore
+        run: python -m pytest tests/e2e -q -p no:cacheprovider -W ignore --dalis ${{ matrix.dalis }}/3
 
       - name: Attach the report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-ataskaita
+          name: e2e-ataskaita-${{ matrix.dalis }}
           path: tests/e2e/ataskaita/
           if-no-files-found: ignore
