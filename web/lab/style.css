@@ -79,3 +79,6 @@ dialog.bigp{width:min(860px,calc(100vw - 24px));padding:12px}.bigp img{width:100
 button.dn.on,button.dn:hover,.dn.a{background:var(--accent)}.dn.b{background:#2f7fd0}.dn.in{position:static;transform:none;display:inline-block;width:22px;height:22px;line-height:18px;font-size:12px;vertical-align:1px}
 .dpop{position:absolute;z-index:3;width:min(300px,92%);padding:9px 11px;background:#141416;color:#e8e8ea;border:1px solid var(--accent);border-radius:8px;font-size:14px;line-height:1.4;box-shadow:0 6px 18px rgba(0,0,0,.5)}.dpop[hidden]{display:none}.dpop .mut{color:#9a9aa2}
 .alt{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+button.lnk{min-height:0;min-width:0;padding:0;background:none;border:0;border-radius:0;color:var(--link);font:inherit;font-weight:400;text-decoration:underline;cursor:pointer}.bk{margin:14px 0 0}.bk .lnk{font-size:14px}
+.mbox{border:1px solid var(--line2);border-radius:10px;padding:12px 14px 14px;margin-top:16px}.mbox h3{margin:0 0 6px}.mbox .alt{margin-bottom:0}.row.pk{align-items:center}.row.pk select{flex:1 1 220px;width:auto;min-width:0;margin:0}
+.mod.flat>div{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;width:100%}.mod.flat p{margin:0}.mod.flat p.sm{color:var(--muted)}.mod.flat p.sm{margin-left:auto}
