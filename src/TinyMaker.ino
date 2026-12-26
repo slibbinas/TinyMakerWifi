@@ -1217,6 +1217,11 @@ float Transition_Exposure ;
 // SD card instance
 SdFat SD;
 
+// File System Variables
+char foldersel_long[101]; // Buffer for long folder names
+String foldersel;         // Selected folder name (display version)
+String printBlockMsg;     // why prepareSelectedPrintPreview() refused a model (for the web start reply)
+int layer_counter;        // Total number of layers
 File root;                // Root directory object
 
 // Forget the mounted volume without closing it: SdFat's close() first writes whatever
@@ -1236,6 +1241,7 @@ bool sdMount() {
   sdDrop();
   return false;
 }
+
 String DirAndFile;        // Full path helper
 String FileName;          // Current file name
 
