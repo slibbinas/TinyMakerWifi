@@ -373,3 +373,25 @@ def test_puslapiai_nemirga_pazymejus(namai):
     p.shot('Po Next / Prev', ('#sdSection',))
     kartai = p.js("window.__pg")
     assert kartai <= 12, 'sąrašas persipiešė %s kartų per 3 paspaudimus' % kartai
+
+
+def test_kortele_pametusi_kontakta(namai):
+    """Printeriui pranešus, kad SD kortelė buvo pametusi kontaktą, viršuje lieka perspėjimas, kol
+    paspaudžiama „OK“; tas pats dingimas po perkrovimo neberodomas, o naujas - vėl."""
+    p = namai
+    assert not p.visible('#sdBanner')
+    # EXCEPTION: a card cannot be made to lose contact from the page, so the loss is
+    # written into the printer's own status answers.
+    p.js("""(()=>{window.__lost=61001;const f=window.fetch;window.fetch=async(u,o)=>{const r=await f(u,o);
+      if(!String(u&&u.url||u).includes('/api/status'))return r;
+      return new Response(JSON.stringify({...await r.json(),sdLostAt:__lost}),{status:r.status,headers:{'Content-Type':'application/json'}})};return 0})()""")
+    p.until("!document.getElementById('sdBanner').classList.contains('hidden')")
+    p.shot('Kortelė buvo pametusi kontaktą', ('#sdBanner',))
+    a, b = (p.page.locator(x).bounding_box() for x in ('#sdBanner strong', '#sdBannerOk'))
+    assert b['x'] > a['x'] + a['width']         # wide window: the button stands beside the text
+    p.click('#sdBannerOk')
+    assert not p.visible('#sdBanner')
+    p.wait(2500)                                # the next status still carries the same loss
+    assert not p.visible('#sdBanner')
+    p.js("__lost=95003")
+    p.until("!document.getElementById('sdBanner').classList.contains('hidden')")

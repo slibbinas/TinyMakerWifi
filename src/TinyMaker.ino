@@ -210,6 +210,9 @@ int sdJobDone = 0, sdJobTotal = 0;  // 0/0 = no count available for this job
 // dashboard reloads its SD list. Defined here (not Network.ino) because
 // Folder.ino bumps it too and precedes Network.ino in the .ino concatenation.
 uint32_t sdRev = 0;
+// When the card last lost contact and was mounted again (millis, never 0); 0 = not
+// since boot. The dashboard shows its warning once per value.
+uint32_t sdLostAt = 0;
 
 // --- Power-loss resume (checkpoint file logic in Resume.ino) ---
 // Data parsed from /tinymaker-resume.txt by resumeLoad(); defined here so the

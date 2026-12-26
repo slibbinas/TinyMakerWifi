@@ -229,6 +229,11 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     Press here to jump to the <b>Dry run</b> switch.</div>
 </section>
 
+<section id='sdBanner' class='card banner rz hidden'>
+  <strong>The SD card lost contact.</strong>
+  <div>It is connected again. Check that the card sits firmly, and copy your files off it: losing contact while writing can damage them.</div>
+  <div class='rzA'><button id='sdBannerOk' type='button' class='button narrow'>OK</button></div>
+</section>
 <section id='testBanner' class='card banner rz hidden'></section>
 <section id='shareBanner' class='card banner rz hidden'></section>
 
@@ -2834,6 +2839,7 @@ const applyStatus=s=>{
     // dashboard upload is UI-locked only - the slicer endpoint stays open
     syncUploadGate();
     show('dryRunBanner',!!s.dryRun);
+    show('sdBanner',!!s.sdLostAt&&localStorage.getItem('tmSdLostSeen')!==String(s.sdLostAt));
     // 0-33: the boot resume prompt is up on the printer - offer the same three
     // answers here (valid until someone touches the printer's buttons).
     const rp=s.resumePending;
@@ -7252,6 +7258,7 @@ $('restoreButton').addEventListener('click',()=>$('restoreFile').click());
 $('restoreSdButton').addEventListener('click',async()=>{if(!await uiConfirm('Restore all settings from the SD card backup? Current settings will be overwritten.',{danger:true}))return;try{await api('/api/config/restore/sd',{method:'POST'});msg('Settings restored from SD backup.');await refreshAfterSettingsSwap();refreshStatus();}catch(e){msg(e.message,true);}});
 $('restoreFile').addEventListener('change',async()=>{const f=$('restoreFile').files[0];$('restoreFile').value='';if(!f)return;if(!await uiConfirm('Restore all settings from '+f.name+'? Current settings will be overwritten.',{danger:true}))return;try{const t=await f.text();await api('/api/config/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:t});msg('Settings restored from backup.');await refreshAfterSettingsSwap();refreshStatus();}catch(e){msg(e.message,true);}});
 /* Banneris nieko nejungia - tik parodo, KUR yra vienintelis jungiklis. */
+$('sdBannerOk').addEventListener('click',()=>{localStorage.setItem('tmSdLostSeen',String(statusData.sdLostAt));show('sdBanner',false);});
 $('dryRunBanner').addEventListener('click',()=>{
   const w=$('dryRunToggle'); if(!w)return;
   w.scrollIntoView({behavior:'smooth',block:'center'});

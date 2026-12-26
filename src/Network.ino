@@ -179,11 +179,19 @@ void PNGDraw(PNGDRAW *pDraw);
 // HTTP upload handlers
 // ===================================================================================
 
+// Opening "/" does not touch the card: SdFat answers from the volume it mounted
+// earlier, so it succeeds with the card gone. Hence the question to the card itself
+// (its CSD register): a card that lost contact or power does not answer it, and is
+// mounted again here - as the printer's own Print menu always did. Never while busy:
+// a print or an unpack owns the bus and its open files.
 bool sdCardReady() {
+  static bool lost = false;   // stays set until a mount succeeds, however many tries it takes
   File cardRoot = SD.open("/");
   if (cardRoot) {
     cardRoot.close();
-    return true;
+    csd_t csd;
+    if (printerBusy() || SD.card()->readCSD(&csd)) return true;
+    lost = true;
   }
 
   if (!SD.begin(SDCS, SD_SCK_MHZ(16))) return false;
@@ -191,6 +199,12 @@ bool sdCardReady() {
   cardRoot = SD.open("/");
   if (!cardRoot) return false;
   cardRoot.close();
+  if (lost) {
+    lost = false;
+    sdLostAt = millis() | 1;
+    sdRev++;
+    DBGLN("SD card lost contact, mounted again");
+  }
   return true;
 }
 
@@ -3207,6 +3221,8 @@ void handleApiStatus() {
   out += busy ? String("Locked") : (sdReady ? String("Ready") : String("Missing"));
   out += "\",\"sdRev\":";   // 0-28: SD content revision (numeric, no quotes)
   out += String(sdRev);
+  out += ",\"sdLostAt\":";
+  out += String(sdLostAt);
   out += ",\"lifetimePrintSecs\":";
   out += String(totalPrintSecs);
   out += ",\"printsOk\":";           // 1.0.0 K8: finished real prints

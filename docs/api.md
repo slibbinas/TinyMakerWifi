@@ -79,6 +79,7 @@ Key `/api/status` fields (additive; ignore unknowns):
 | `liveN`, `liveCaptured` | the live 3D stack (P-live, 0.17): how many silhouette slots the running print has, and how many are captured so far - both `0` when idle. A client with no local slices fetches `/api/live/slices?since=<captured>` whenever `liveCaptured` grows |
 | `resumePending` | `null`, or an object naming the interrupted `model` while the boot resume prompt is on the printer's screen (0-33) - the only window in which `/api/resume/*` is accepted |
 | `sdRev` | SD content revision - bumps on any out-of-band SD change (upload/delete/boot-anim); a client reloads its file list when this changes (0-28) |
+| `sdLostAt` | uptime in ms when the SD card last stopped answering and was mounted again, `0` = not since boot. A new value means a new loss: worth telling the user, since a loose card loses files when it happens during a write |
 | `freeHeap`, `minFreeHeap`, `maxAllocHeap`, `uptimeSecs` | runtime diagnostics (heap + uptime) |
 
 ## Models & SD
