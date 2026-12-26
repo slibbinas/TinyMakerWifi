@@ -179,36 +179,28 @@ void PNGDraw(PNGDRAW *pDraw);
 // HTTP upload handlers
 // ===================================================================================
 
-// Opening "/" does not touch the card: SdFat answers from the volume it mounted
-// earlier, so it succeeds with the card gone. Hence the question to the card itself
+// SdFat calls the volume open from the moment it was mounted, card or no card, and
+// opening "/" does not touch it either. Hence the question to the card itself
 // (its CSD register, twice - one glitch is not a loss): a card that lost contact or
 // power does not answer it, and is mounted again here - as the printer's own Print
 // menu always did. A mounted card is left alone while busy: a print or an unpack owns
 // the bus and its open files.
 // lost stays set until a mount succeeds. A failed SD.begin() leaves the old volume
 // behind with the card type cleared, and SdFat then turns block numbers into byte
-// addresses: a card that answers again must not be used before a full mount. Hence
-// the emptied working directory: every SD.open/remove/rename fails until then, the
-// printer's own menus included. Emptied, not closed: close() would first write what the
-// dead card left in the cache, and the card in the slot may be another one by now.
+// addresses: a card that answers again must not be used before a full mount, so
+// the dead one is dropped (sdDrop) and every SD.open/remove/rename fails until then,
+// the printer's own menus included.
 bool sdCardReady() {
   static bool lost = false;
-  File cardRoot = SD.open("/");
-  if (cardRoot) {
-    cardRoot.close();
+  if (SD.vwd()->isOpen()) {
     if (printerBusy()) return true;
     csd_t csd;
     SdSpiCard *card = SD.card();
     if (!lost && card->type() && (card->readCSD(&csd) || card->readCSD(&csd))) return true;
     lost = true;
-    *SD.vwd() = FatFile();
   }
 
-  if (!SD.begin(SDCS, SD_SCK_MHZ(16))) return false;
-
-  cardRoot = SD.open("/");
-  if (!cardRoot) return false;
-  cardRoot.close();
+  if (!sdMount()) return false;
   if (lost) {
     lost = false;
     sdLostAt = millis() | 1;

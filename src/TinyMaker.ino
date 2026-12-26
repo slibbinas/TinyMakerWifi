@@ -1217,12 +1217,25 @@ float Transition_Exposure ;
 // SD card instance
 SdFat SD;
 
-// File System Variables
-char foldersel_long[101]; // Buffer for long folder names
-String foldersel;         // Selected folder name (display version)
-String printBlockMsg;     // why prepareSelectedPrintPreview() refused a model (for the web start reply)
-int layer_counter;        // Total number of layers
 File root;                // Root directory object
+
+// Forget the mounted volume without closing it: SdFat's close() first writes whatever
+// block an interrupted write left in the cache, and by now the card may be another one.
+void sdDrop() {
+  *SD.vwd() = FatFile();
+  root = File();
+}
+
+// The only way to mount the card. After a failure nothing opens until it succeeds.
+bool sdMount() {
+  sdDrop();
+  if (SD.begin(SDCS, SD_SCK_MHZ(16))) {
+    root = SD.open("/");   // the printer may be showing its model list right now
+    return true;
+  }
+  sdDrop();
+  return false;
+}
 String DirAndFile;        // Full path helper
 String FileName;          // Current file name
 
@@ -2059,7 +2072,7 @@ void setup() {
   // SD Card Initialization / SD 卡初始化
   // -----------------------------------------------------------------------------------
   // Initialize SD card using the dedicated Chip Select pin and a safe SPI frequency (16MHz) 
-  if (SD.begin(SDCS, SD_SCK_MHZ(16))) {
+  if (sdMount()) {
     cleanupManagedSdTemps();
   }
     
@@ -2675,8 +2688,7 @@ void loop() {
     if (resumeStartPrint && screen != 111) resumeStartPrint = false;
     switch (screen) {
       case 1:
-      if (SD.begin(SDCS, SD_SCK_MHZ(16))){
-        root = SD.open("/");
+      if (sdMount()){
         screen11();
         counter = 0;
         folderDown(root);                        
@@ -3545,8 +3557,7 @@ void loop() {
         break;
       
       case 12:
-      if (SD.begin(SDCS, SD_SCK_MHZ(16))){
-        root = SD.open("/");
+      if (sdMount()){
         screen11();
         counter = 0;
         folderDown(root);                        
