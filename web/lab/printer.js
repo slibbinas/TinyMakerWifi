@@ -76,7 +76,7 @@ async function startPrint(plain){
  try{
   if(!await setProfile(o)){done();return}
   if(wb)await B.api('/api/vat/weight',{method:'POST',body:form({grams:nf(wb)})}).catch(()=>{});   // after the profile: the printer counts with its density
-  S.cur={t:S.t,base:S.base,model:T[S.step].model||S.step,a:S.step==='mini'?{fig:S.fig}:S.step==='rest'?{s:String(S.wait)}:{},ph:[],note:'',at:Date.now(),...(wb?{w:{b:wb,a:'',raw:0}}:{})};
+  S.cur={t:S.t,base:S.base,model:T[S.step].model||S.step,a:S.step==='mini'?{fig:S.fig}:S.step==='rest'?{s:String(S.wait)}:T[S.step].model==='town'&&model!==MODELS.town.card?{mdl:'own'}:{},ph:[],note:'',at:Date.now(),...(wb?{w:{b:wb,a:'',raw:0}}:{})};
   S.run={model,at:Date.now(),lp:(s.lastPrint&&s.lastPrint.at)||0,seen:false,ended:''};S.scr='run';makeActive(S);await flush();
   const url=f=>'/api/print/start?name='+encodeURIComponent(model)+(f?'&force=1':'');
   let r=null;await ours();try{r=await B.api(url(0),{method:'POST'},15000)}catch(e){if(!await started(model))throw e}

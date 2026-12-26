@@ -24,7 +24,7 @@ function sayRun(ph,id){
 const doRun=ph=>ph==='printing'||ph==='answer'&&['run','ended'].includes(S.scr)?'Open':({answer:'Answer',ready:'Continue'})[ph]||'See the result';
 /* While its model is in the slicer the line on the dashboard says what to press there. */
 const sayFlow=()=>{const m=modelOf(flow.key);return cards().includes(m.card)?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer'};
-const COL={strip:'Strips',base:'First layers',rest:'Wait',time:'Time',town:'Town',fine:'Fine cube',det:'Detail',walls:'Walls',bend:'Bending',clip:'Clip',pull:'Stretching',steps:'Clarity',tall:'0.10 mm',grey:'Grey edges',mini:'Figure'};
+const COL={strip:'Strips',base:'First layers',rest:'Wait',time:'Time',town:'Fine details',fine:'Fine cube',det:'Detail',walls:'Walls',bend:'Bending',clip:'Clip',pull:'Stretching',steps:'Clarity',tall:'0.10 mm',grey:'Grey edges',mini:'Figure'};
 /* The tests of one resin in the order of its list, for the table of Resin labs: [id, short name, state]. */
 const planOf=()=>{const l=ORD.filter(fits),n=next();return[...l.filter(must),...l.filter(id=>!must(id))].map(id=>[id,COL[id],st(id)==='todo'?(!S.sel[id]?'off':id===n?'next':'todo'):st(id)])};
 const runOf=r=>as(r,()=>{const p=sum(r),clash=!!CLASH[r.id],ph=clash?'answer':phase(),id=atStep(),fl=!clash&&!!flow&&flow.id===r.id;return{id:r.id,name:nm(r),from:r.from,also:r.also&&r.found&&tall().ok?r.also:'',slug:r.slug,state:stateOf(r),why:r.why,done:p.n,total:p.k.length,plan:planOf(),on:p.on,saved:r.saved&&ph==='finished',ph,...(ph==='printing'?{pct:pct(r)}:{}),step:id?T[id].n:'',text:clash?'changed on another device too, choose which answers stay':fl?sayFlow():sayRun(ph,id),action:clash?'Choose':fl?'Back to the test':doRun(ph),last:r.upd}});
@@ -68,7 +68,7 @@ async function activate(id){
  if(!await claim())throw new Error('The printer is being prepared for a test. Try again in a moment.');
  try{await takeCount().catch(()=>{});await useOwn(r)}finally{starting=false}
  if(over(r))r.saved=false;makeActive(r);sayRuns();if(S&&seen())draw();await flush().catch(()=>{})}
-/* Whose model is this? Of the active test only: {id, name, step, fig}, else null. Town serves two
+/* Whose model is this? Of the active test only: {id, name, step, fig}, else null. Fine details serves two
    tests: the one that is open or next goes first. */
 function ownerOf(name){const r=active();if(!r||!name)return null;
  return as(r,()=>{const own=k=>cardModel(k)===name||modelOf(k).card===name,at=atStep(),l=[at,...route().filter(id=>st(id)==='todo'),...ORD.filter(fits)].filter(id=>id&&id!=='strip');

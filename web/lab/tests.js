@@ -14,7 +14,7 @@ const T={
  base:{n:'First layers',d:'Does it stick to the plate',et:1,must:1,raw:1,img:'base',q:'How short can the first layers be and still hold the pads tight?',time:'about 1 h',how:['Take the plate out and push each handle sideways, at the top, with one finger: first the 6 mm, then the 9 mm','Note how hard you had to push. A pad that goes with almost no push holds too weakly']},
  rest:{n:'Wait',d:'Pause before each layer',et:1,must:1,raw:1,img:'rest',q:'Does the resin need a moment to settle before each layer?',time:'about 45 min',how:['Wash and dry both pieces','Look along their sides against a light: the straight ones and the S-shaped cut, not the top'],out:a=>a.s==='1'?'Wait 1 s':'No wait needed'},
  time:{n:'Time',d:'The exact time per layer',et:1,must:1,img:'cube',model:'cube',q:'What is the shortest time with the cube still flat?',time:'2 h each, usually 3-4 cubes'},
- town:{n:'Town',d:'AmeraLabs coupon, small details with that time',et:1,must:1,img:'town',model:'town',q:'Do thin parts survive at this time?',time:'about 1 h 50 min'},
+ town:{n:'Fine details',d:'Small details with that time',et:1,must:1,img:'detf',model:'town',q:'Do thin parts survive at this time?',time:'about 1 h 30 min'},
  fine:{n:'Fine cube',d:'The thinnest details',et:2,img:'fine',q:'Does the resin survive washing and drying?',time:'about 1 h 50 min',how:['Look at it right after taking it off','Wash it the same way as the big cube, and look again','Look once more when it is dry'],
   f:[{k:'crack',t:'When did you first see a crack or a broken beam?',o:[['none','Intact','never'],['off','Right off the plate',''],['wash','After washing',''],['dry','After drying','']]}],
   out:a=>({none:'Good for very thin parts too',off:'Not for parts this thin',wash:'The time is right, washing is the problem: wash shorter',dry:'The time is right, drying is the problem'})[a.crack],
@@ -34,8 +34,8 @@ const T={
  steps:{n:'Clear steps',d:'How clear it stays',et:3,raw:1,img:'steps',q:'How thick can a part be and still look clear?',time:'about 50 min',how:['Wash it and let it dry, do not cure it yet','Lay its flat side on white paper with small print and look through each step','Photograph it on that paper','To compare exposures, print it again with another time: every result stays'],
   f:[{k:'read',t:'Thickest step you can still read through, mm',o:mmo(['1','2','4','6','8']).concat([['no','None','']])},{k:'yellow',t:'From which step does it look yellow, mm',o:mmo(['1','2','4','6','8']).concat([['no','Not yellow','']])}],
   out:a=>(a.read==='no'?'Text not readable through any step':'Text readable through '+a.read+' mm')+(a.yellow==='no'?', not yellow':', yellow from '+a.yellow+' mm'),later:()=>[7,30],laterN:'Clear steps: is it more yellow'},
- tall:{n:'Town at 0.10 mm',d:'The time for thicker layers',et:4,img:'town',q:'Is the time worked out for thicker layers right?',time:'about 1 h',how:['The same Town, only the layers are twice as thick','Wash and dry it, and judge it before curing'],
-  f:[{k:'v',t:'How did it turn out?',o:[['ok','Well','thin parts fine, windows open'],['clog','Windows filled in','thin parts fine'],['thin','Thin parts broke','or bent: the layer is too soft'],['off','Came off the plate','says nothing about the time']]}],out:a=>({ok:'0.10 mm works',clog:'0.10 mm works, small windows fill in',thin:'0.10 mm: thin parts break, needs longer',off:'0.10 mm: came off the plate, repeat'})[a.v]},
+ tall:{n:'Fine details at 0.10 mm',d:'The time for thicker layers',et:4,img:'detf',q:'Is the time worked out for thicker layers right?',time:'about 1 h',how:['The same part as in Fine details, only the layers are twice as thick','Wash and dry it, and judge it before curing'],
+  f:[{k:'v',t:'How did it turn out?',o:[['ok','Well','thin parts fine, openings open'],['clog','Openings filled in','thin parts fine'],['thin','Thin parts broke','or bent: the layer is too soft'],['off','Came off the plate','says nothing about the time']]}],out:a=>({ok:'0.10 mm works',clog:'0.10 mm works, small openings fill in',thin:'0.10 mm: thin parts break, needs longer',off:'0.10 mm: came off the plate, repeat'})[a.v]},
  grey:{n:'Grey edges',d:'Which grey pixels cure',et:4,img:'grey',q:'From which shade of grey does the resin start to cure? Only small, detailed models need it.',time:'about 17 min',out:a=>a.no?'No grey pixels, as the label says':'Grey threshold '+greyOf(+a.m)},
  mini:{n:'Complex figure',d:'A real, complex thing',et:4,img:()=>FIG[S.fig||suggest().k].img,q:'Can the resin print a real, complex thing?',time:'4-5 h',pick:'1 of 3 figures, you choose at the start, ',how:['Wash and dry it','Look at the thin places and the faces','Photograph it: a good figure becomes the cover of this resin'],
   f:[{k:'ok',t:'How did it turn out?',o:[['yes','Well','good enough to show'],['part','With flaws','some parts broke or filled in'],['no','It failed','the cube stays on the cover']]}],out:a=>FIG[a.fig].n+': '+({yes:'it worked',part:'with flaws',no:'it failed'})[a.ok]}};
@@ -44,7 +44,7 @@ const FIG={kolona:{n:'Column of people',lv:'Easiest',d:'For dark resins: the sha
  bokstas:{n:'Tower of Agony',lv:'Medium',d:'Faces, fingers, folds. The one resins are compared on',img:'mini',by:'Naqash Afzal',url:'https://makerworld.com/en/models/3101093'},
  apolonas:{n:'Apollo and Daphne',lv:'Hardest',d:'Thin leaves. For when the Tower already works',img:'apolonas',by:'Andrew (apmcrory)',cc:1,url:'https://sketchfab.com/3d-models/berninis-apollo-and-daphne-baroque-57333014332a49f4b3346bc73ef7fc16'}};
 const STAGES={1:['Time','required for every resin'],2:['Fine detail','picked by resin type'],3:['Material','picked by resin type'],4:['Finale','optional']};
-const TXT={inside:{open:'inside open',part:'inside partly filled',clog:'inside filled'},bottom:{flat:'bottom flat',bow:'bottom bent'},thin:{ok:'thin parts fine',broken:'thin parts break'},win:{open:'windows open',clog:'windows filled'}};
+const TXT={inside:{open:'inside open',part:'inside partly filled',clog:'inside filled'},bottom:{flat:'bottom flat',bow:'bottom bent'},thin:{ok:'thin parts fine',broken:'thin parts break'},win:{open:'openings open',clog:'openings filled'}};
 function suggest(){const ok=S.figs.filter(f=>f.a.ok==='yes').map(f=>f.a.fig),fine=S.res.fine&&S.res.fine.a&&S.res.fine.a.crack;
  if(ok.includes('bokstas'))return{k:'apolonas',w:'The Tower already worked, the hardest one is next.'};
  if(fine==='off'||S.figs.some(f=>f.a.fig==='bokstas'&&f.a.ok==='no'))return{k:'kolona',w:fine==='off'?'The beams of the fine cube broke, so start with the easiest one.':'The Tower failed, try an easier one.'};
@@ -57,11 +57,11 @@ const must=id=>!!T[id].must&&!(S.known&&(id==='strip'||id==='base'))&&!(id==='ba
 const preset=()=>{S.sel={};ORD.forEach(id=>S.sel[id]=must(id)||TYPES[S.type].on.includes(id)||(id==='fine'&&S.ww&&S.type!=='flex')||(['steps','tall'].includes(id)&&S.clear));S.sel.grey=S.sel.mini};
 /* The type with what comes on top of it, in words. */
 const kindTx=r=>TYPES[r.type].n+(r.clear?', clear':'')+(r.ww?', water-washable':'')+(r.thick?', thick':'');
-/* The 0.10 mm profile of a resin tested at 0.05 mm: worked out, until Town has been printed
+/* The 0.10 mm profile of a resin tested at 0.05 mm: worked out, until Fine details has been printed
    with it. S.tall = the time tried or suggested after a try; a new 0.05 mm time clears it. */
 const tall=()=>{const t=S.tall||r1(clamp(S.found*RULES.tall,RULES.limits.time)),r=S.res.tall;
  return{t,base:S.base,bl:Math.max(1,Math.round(S.bl/2)),lh:.1,own:props(),ok:!!r&&r.st==='done'&&['ok','clog'].includes(r.a.v)&&Math.abs(r.t-t)<.05}};
-const tallNote=o=>o.ok?'checked with Town':'calculated, not printed';
+const tallNote=o=>o.ok?'checked with Fine details':'calculated, not printed';
 /* What the test on the screen prints with. */
 const setup=()=>S.step==='tall'?{...tall(),t:S.t}:{t:S.t,base:S.base,bl:S.bl,lh:S.lh,own:S.step==='grey'?{...props(),grey_threshold:0}:S.step==='rest'?{...props(),pre_exposure_wait:S.wait}:props()};
 const route=()=>ORD.filter(id=>fits(id)&&S.sel[id]);
@@ -71,24 +71,41 @@ const st=id=>S.res[id]?S.res[id].st:'todo',next=()=>route().find(id=>st(id)==='t
    file: our own STL on gh-pages (lab/models/<file>.stl.gz), card: the name the slicer gets.
    zip: ready layers (lab/models/<card>.zip): a slicer cannot make shades of grey.
    sup 'no' = flat on the plate, printed as it stands; 'regular' = lifted on supports with
-   a raft. Town and the figures are not ours: the user brings the file. */
+   a raft. The figures are not ours: the user brings the file. Fine details is printed flat, and
+   lifted only in a clear resin, where the long light of the first layers reaches the details. */
 const LIFT={sup:'regular',raft:'3',place:'lift'},FLAT={sup:'no',raft:'0',place:'auto'};
 const MODELS={
  base:{file:'TM_padai',card:'TMLab-pads',...FLAT},rest:{file:'TM_laukimas',card:'TMLab-wait-S',...FLAT},grey:{zip:1,card:'TMLab-grey-edges'},
  time:{file:'TM_test_S16',card:'TMLab-cube',...LIFT},fine:{file:'TM_test_Dmax20',card:'TMLab-fine-cube',...LIFT},
- town:{card:'TMLab-town',size:30,by:'AmeraLabs',url:'https://ameralabs.com/blog/town-calibration-part/',...LIFT},
+ town:{file:'TM_smulkmenos',card:'TMLab-details',alt:'https://ameralabs.com/blog/town-calibration-part/'},
  det:{file:'TM_detales',card:'TMLab-detail',...FLAT},walls:{file:'TM_sieneles',card:'TMLab-walls',...FLAT},
  bend:{file:'TM_lenkimas',card:'TMLab-bending',...FLAT},clip:{file:'TM_spaustukas',card:'TMLab-clip',...FLAT},
  pull:{file:'TM_tempimas',card:'TMLab-stretch',...FLAT},steps:{file:'TM_laipteliai',card:'TMLab-clear-steps',...FLAT}};
 const modelKey=()=>S.step==='mini'?'mini-'+S.fig:S.step==='tall'?'town':S.step;
-const modelOf=key=>key.startsWith('mini-')?{card:'TMLab-'+{kolona:'column',bokstas:'tower',apolonas:'apollo'}[key.slice(5)],by:FIG[key.slice(5)].by,url:FIG[key.slice(5)].url,...LIFT}:MODELS[key];
+const modelOf=key=>key.startsWith('mini-')?{card:'TMLab-'+{kolona:'column',bokstas:'tower',apolonas:'apollo'}[key.slice(5)],by:FIG[key.slice(5)].by,url:FIG[key.slice(5)].url,...LIFT}:key==='town'?{...MODELS.town,...(S.clear?LIFT:FLAT)}:MODELS[key];
+/* ---------- THE DETAILS PART ----------
+   [no., name, sizes, what to look at, view f|b, x %, y % on that picture, group]. Group a: thin parts,
+   b: openings - the two answers that move the time. The rest only shows what the resin can do. */
+const DET=[
+ [1,'Checkerboard','1 mm squares','Raised and sunk squares should be the same size. Sunk ones smaller: the time is too long. Raised ones smaller: too short.','f',71.2,55.4,'b'],
+ [2,'Slots','0.13 - 1.02 mm wide','Count the open slots, from the widest. The longer the time, the fewer stay open.','f',26,43.3,'b'],
+ [3,'Ridges','0.13 - 1.02 mm thick','Count the whole ridges, from the thickest. Thin ones missing or wavy: the time is too short. The bar above them should not sag.','f',46.6,49,'a'],
+ [4,'Low openings','0.1 - 1.0 mm tall','Count the ones you can see through. Low ones closed: light cures through the layers above.','f',36.3,58.5,'b'],
+ [5,'Leaning posts','0.2 - 0.64 mm thick, 1 - 4 mm long','The film bends them at every lift. Count the thicknesses where all four stand straight.','f',22.6,21.4,'a'],
+ [6,'Cross in a ring','two 0.5 mm bars','The bars should be round and whole, with no skin in the corners where they cross.','f',88.2,40.9,'a'],
+ [7,'Mast','a wide plate and a needle','A tall thin part with a plate on top. The plate should be flat, the needle should be there.','f',48.6,16.3,'a'],
+ [8,'Letters on a leaning wall','raised and sunk','Raised letters thick and sunk ones narrow: too long. The other way round: too short. Steps across the wall are layers on the overhang.','b',17,43.5,''],
+ [9,'Dots','0.26 - 1.02 mm, square and round','The smallest dot that is there is the smallest detail this resin holds on the screen.','f',79.8,13.7,''],
+ [10,'Shallow pads','0.05 - 0.20 mm deep','Count the pads you can see or feel with a fingernail: the shallowest surface detail.','b',68.9,71.5,''],
+ [11,'Narrow gaps','0.26 - 1.02 mm wide','After washing they should be empty to the bottom. Resin left inside: wash longer, or the resin is too thick for such gaps.','b',49.5,77.6,''],
+ [12,'Leaning blades','15, 30, 45 and 60 degrees','Look at the underside of each. Rough or sagging from some angle on: that is how far this resin overhangs.','f',64.5,34.6,'']];
 
 /* ---------- WHAT THE TESTS MEASURED ----------
    Always worked out from the answers, never stored: fixing an answer fixes the number. */
 const nf=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:0};
 const dens=()=>S.dens||(S.own.density||1.1).toFixed(2);
 const densOk=()=>nf(dens())>=USE.density[0]&&nf(dens())<=USE.density[1];
-/* Weighed prints: Town and one of another size. Rubber has no detail plate in its path. */
+/* Weighed prints: Fine details and one of another size. Rubber has no detail plate in its path. */
 const second=()=>S.type==='flex'&&!S.sel.det?'pull':'det';
 const weighs=id=>id==='town'||id===second();
 const lastOf=id=>{if(id==='town')return S.prints.filter(p=>p.model==='town'&&p.w).at(-1);const r=S.res[id];return r&&(r.st==='wait'?r.cur:r)};
