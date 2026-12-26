@@ -210,6 +210,9 @@ int sdJobDone = 0, sdJobTotal = 0;  // 0/0 = no count available for this job
 // dashboard reloads its SD list. Defined here (not Network.ino) because
 // Folder.ino bumps it too and precedes Network.ino in the .ino concatenation.
 uint32_t sdRev = 0;
+// When the card last lost contact and was mounted again (millis, never 0); 0 = not
+// since boot. The dashboard shows its warning once per value.
+uint32_t sdLostAt = 0;
 
 // --- Power-loss resume (checkpoint file logic in Resume.ino) ---
 // Data parsed from /tinymaker-resume.txt by resumeLoad(); defined here so the
@@ -1220,6 +1223,25 @@ String foldersel;         // Selected folder name (display version)
 String printBlockMsg;     // why prepareSelectedPrintPreview() refused a model (for the web start reply)
 int layer_counter;        // Total number of layers
 File root;                // Root directory object
+
+// Forget the mounted volume without closing it: SdFat's close() first writes whatever
+// block an interrupted write left in the cache, and by now the card may be another one.
+void sdDrop() {
+  *SD.vwd() = FatFile();
+  root = File();
+}
+
+// The only way to mount the card. After a failure nothing opens until it succeeds.
+bool sdMount() {
+  sdDrop();
+  if (SD.begin(SDCS, SD_SCK_MHZ(16))) {
+    root = SD.open("/");   // the printer may be showing its model list right now
+    return true;
+  }
+  sdDrop();
+  return false;
+}
+
 String DirAndFile;        // Full path helper
 String FileName;          // Current file name
 
@@ -2056,7 +2078,7 @@ void setup() {
   // SD Card Initialization / SD 卡初始化
   // -----------------------------------------------------------------------------------
   // Initialize SD card using the dedicated Chip Select pin and a safe SPI frequency (16MHz) 
-  if (SD.begin(SDCS, SD_SCK_MHZ(16))) {
+  if (sdMount()) {
     cleanupManagedSdTemps();
   }
     
@@ -2672,8 +2694,7 @@ void loop() {
     if (resumeStartPrint && screen != 111) resumeStartPrint = false;
     switch (screen) {
       case 1:
-      if (SD.begin(SDCS, SD_SCK_MHZ(16))){
-        root = SD.open("/");
+      if (sdMount()){
         screen11();
         counter = 0;
         folderDown(root);                        
@@ -2784,6 +2805,22 @@ void loop() {
           if (!screen111Checked()) break;
         }
 
+        #if ENABLE_NETWORK
+        // The last moment the card can be mounted again: once busy it is left alone,
+        // and a print on a dead mount exposes nothing.
+        if (!sdCardReady()) {
+          bool wasResume = resumeStartPrint;
+          startFromResin = false; webStartPrint = false; resumeStartPrint = false;
+          resinWarnAccepted = false; refillAsked = false;
+          if (wasResume) {        // the plate still stands in the vat: back to the prompt
+            netMessage("SD card lost", "Check the card");
+            delay(2500);
+            screenResumePrompt();
+          } else screen12();
+          break;
+        }
+        #endif
+
         resinWarnAccepted = false;
         refillAsked = false;      // re-ask on the next print
         startFromResin = false;   // consume the resin-screen Start request
@@ -2824,7 +2861,7 @@ void loop() {
         #if ENABLE_NETWORK
         // 0-19: snapshot the model preview into RAM while the SD is still
         // free - once the print loop owns the bus, browsers get this copy.
-        capturePreviewCache(30 * 1024, true);
+        capturePreviewCache(30 * 1024);
         #endif
         // A print started from the web reaches here with the screen possibly
         // blanked by the UI timeout - and blanked it would stay: the wake
@@ -3526,8 +3563,7 @@ void loop() {
         break;
       
       case 12:
-      if (SD.begin(SDCS, SD_SCK_MHZ(16))){
-        root = SD.open("/");
+      if (sdMount()){
         screen11();
         counter = 0;
         folderDown(root);                        
