@@ -181,16 +181,22 @@ void PNGDraw(PNGDRAW *pDraw);
 
 // Opening "/" does not touch the card: SdFat answers from the volume it mounted
 // earlier, so it succeeds with the card gone. Hence the question to the card itself
-// (its CSD register): a card that lost contact or power does not answer it, and is
-// mounted again here - as the printer's own Print menu always did. Never while busy:
-// a print or an unpack owns the bus and its open files.
+// (its CSD register, twice - one glitch is not a loss): a card that lost contact or
+// power does not answer it, and is mounted again here - as the printer's own Print
+// menu always did. A mounted card is left alone while busy: a print or an unpack owns
+// the bus and its open files.
+// lost stays set until a mount succeeds. A failed SD.begin() leaves the old volume
+// behind with the card type cleared, and SdFat then turns block numbers into byte
+// addresses: a card that answers again must not be used before a full mount.
 bool sdCardReady() {
-  static bool lost = false;   // stays set until a mount succeeds, however many tries it takes
+  static bool lost = false;
   File cardRoot = SD.open("/");
   if (cardRoot) {
     cardRoot.close();
+    if (printerBusy()) return true;
     csd_t csd;
-    if (printerBusy() || SD.card()->readCSD(&csd)) return true;
+    SdSpiCard *card = SD.card();
+    if (!lost && card->type() && (card->readCSD(&csd) || card->readCSD(&csd))) return true;
     lost = true;
   }
 

@@ -384,7 +384,7 @@ def test_kortele_pametusi_kontakta(namai):
     # written into the printer's own status answers.
     p.js("""(()=>{window.__lost=61001;const f=window.fetch;window.fetch=async(u,o)=>{const r=await f(u,o);
       if(!String(u&&u.url||u).includes('/api/status'))return r;
-      return new Response(JSON.stringify({...await r.json(),sdLostAt:__lost}),{status:r.status,headers:{'Content-Type':'application/json'}})};return 0})()""")
+      return new Response(JSON.stringify({...await r.json(),sdLostAt:__lost,...(window.__gone?{sdReady:false,sdText:'Missing'}:{})}),{status:r.status,headers:{'Content-Type':'application/json'}})};return 0})()""")
     p.until("!document.getElementById('sdBanner').classList.contains('hidden')")
     p.shot('Kortelė buvo pametusi kontaktą', ('#sdBanner',))
     a, b = (p.page.locator(x).bounding_box() for x in ('#sdBanner strong', '#sdBannerOk'))
@@ -395,3 +395,5 @@ def test_kortele_pametusi_kontakta(namai):
     assert not p.visible('#sdBanner')
     p.js("__lost=95003")
     p.until("!document.getElementById('sdBanner').classList.contains('hidden')")
+    p.js("window.__gone=1")                     # gone again: "connected again" would be a lie
+    p.until("document.getElementById('sdBanner').classList.contains('hidden')")

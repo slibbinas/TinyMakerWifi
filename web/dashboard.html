@@ -2839,7 +2839,7 @@ const applyStatus=s=>{
     // dashboard upload is UI-locked only - the slicer endpoint stays open
     syncUploadGate();
     show('dryRunBanner',!!s.dryRun);
-    show('sdBanner',!!s.sdLostAt&&localStorage.getItem('tmSdLostSeen')!==String(s.sdLostAt));
+    show('sdBanner',!!s.sdLostAt&&s.sdText!=='Missing'&&localStorage.getItem('tmSdLostSeen')!==String(s.sdLostAt));
     // 0-33: the boot resume prompt is up on the printer - offer the same three
     // answers here (valid until someone touches the printer's buttons).
     const rp=s.resumePending;

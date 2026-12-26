@@ -2787,6 +2787,22 @@ void loop() {
           if (!screen111Checked()) break;
         }
 
+        #if ENABLE_NETWORK
+        // The last moment the card can be mounted again: once busy it is left alone,
+        // and a print on a dead mount exposes nothing.
+        if (!sdCardReady()) {
+          bool wasResume = resumeStartPrint;
+          startFromResin = false; webStartPrint = false; resumeStartPrint = false;
+          resinWarnAccepted = false; refillAsked = false;
+          if (wasResume) {        // the plate still stands in the vat: back to the prompt
+            netMessage("SD card lost", "Check the card");
+            delay(2500);
+            screenResumePrompt();
+          } else screen12();
+          break;
+        }
+        #endif
+
         resinWarnAccepted = false;
         refillAsked = false;      // re-ask on the next print
         startFromResin = false;   // consume the resin-screen Start request
