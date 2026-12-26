@@ -187,9 +187,10 @@ void PNGDraw(PNGDRAW *pDraw);
 // the bus and its open files.
 // lost stays set until a mount succeeds. A failed SD.begin() leaves the old volume
 // behind with the card type cleared, and SdFat then turns block numbers into byte
-// addresses: a card that answers again must not be used before a full mount. Closing
-// the working directory makes every SD.open/remove/rename fail until then, the
-// printer's own menus included.
+// addresses: a card that answers again must not be used before a full mount. Hence
+// the emptied working directory: every SD.open/remove/rename fails until then, the
+// printer's own menus included. Emptied, not closed: close() would first write what the
+// dead card left in the cache, and the card in the slot may be another one by now.
 bool sdCardReady() {
   static bool lost = false;
   File cardRoot = SD.open("/");
@@ -200,12 +201,10 @@ bool sdCardReady() {
     SdSpiCard *card = SD.card();
     if (!lost && card->type() && (card->readCSD(&csd) || card->readCSD(&csd))) return true;
     lost = true;
+    *SD.vwd() = FatFile();
   }
 
-  if (!SD.begin(SDCS, SD_SCK_MHZ(16))) {
-    SD.vwd()->close();
-    return false;
-  }
+  if (!SD.begin(SDCS, SD_SCK_MHZ(16))) return false;
 
   cardRoot = SD.open("/");
   if (!cardRoot) return false;
