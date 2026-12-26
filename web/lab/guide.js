@@ -29,10 +29,10 @@ const GUIDE=[
  how:['Wash and dry the cube, judge it before curing','Look right through it: are the channels open','Look from the side at the half that had supports'],
  see:[['Channels filled in, bottom flat','Too long: shorter.'],['Bottom bent','Too short: longer, or back to the last flat cube.'],['Channels open, bottom flat','Found.'],['Channels filled in and bottom bent','Not about time. Check the resin, the film, the room temperature and the washing.']],
  u:'The layer time of the profile and of every later print.'},
-{id:'town',e:1,n:'Town',w:'Always',t:'about 1 h 50 min',
- p:['The cube is solid, real models have thin parts. Town has spokes, frames and small windows, so it checks that the time found also works for thin shapes.'],
- how:['Wash and dry it, judge it before curing','Look at the wheel and the frame at the ends, then at the windows in the middle'],
- see:[['Thin parts fine, windows open','The time is confirmed.'],['Thin parts broken or bent','Too short: half a step longer, then Town again.'],['Thin parts fine, windows filled in','It works. You may accept it or try half a step shorter.']],
+{id:'town',e:1,n:'Fine details',w:'Always',t:'about 1 h 30 min',
+ p:['The cube is solid, real models have thin parts. This part has thin posts, ridges, slots and low openings, so it checks that the time found also works for thin shapes. In a clear resin it is printed lifted on supports, in the rest flat on the plate. AmeraLabs Town can be printed in its place.'],
+ how:['Wash and dry it, judge it before curing','Look at the thin parts first: the posts, the ridges, the cross and the mast. Then at the openings: the slots, the low openings and the checkerboard'],
+ see:[['Thin parts fine, openings open','The time is confirmed.'],['Thin parts broken or bent','Too short: half a step longer, then Fine details again.'],['Thin parts fine, openings filled in','It works. You may accept it or try half a step shorter.']],
  u:'Confirms the layer time. With a scale it is also the first of two prints that measure resin use.'},
 {id:'fine',e:2,n:'Fine cube',w:'Suggested for standard and water-washable resin, not for rubber',t:'about 1 h 50 min',
  p:['Very thin beams can be printed well and still crack later, while washing or drying. This cube shows at which moment that happens, so you know what to change.'],
@@ -69,7 +69,7 @@ const GUIDE=[
  how:['Wash it and let it dry, do not cure it yet','Lay it on white paper with small print and look through each step','Photograph it on that paper'],
  see:[['The thickest step you can read through','Thicker parts of this resin will look cloudy.'],['The first step that looks yellow','Keep clear parts thinner than this.']],
  u:'A note in the result. Print it again with another time to compare.'},
-{id:'tall',e:4,n:'Town at 0.10 mm',w:'Suggested for clear resin, optional for the rest',t:'about 1 h',
+{id:'tall',e:4,n:'Fine details at 0.10 mm',w:'Suggested for clear resin, optional for the rest',t:'about 1 h',
  p:['With 0.10 mm layers a print takes about half the time. The wizard works out their layer time from the one you found: 1.35 times longer. This print checks whether that is right for your resin.'],
  how:['Wash and dry it, judge it before curing'],
  see:[['Looks well','The 0.10 mm profile is marked as checked.'],['Thin parts broke','Needs more time, the wizard adds some.'],['Came off the plate','Says nothing about the time, repeat.']],
@@ -86,7 +86,7 @@ const GUIDE=[
  u:'The photo of the result.'}];
 const GWEIGH={id:'weigh',n:'Weighing the resin',
  p:['The printer counts only the volume of the model. Some resin also stays on the part, on the plate and on the film, so a real print takes more. Two weighed prints of different size teach the printer how much more.'],
- how:['Before Town fill the vat to its line and put it on a scale, without the plate. The wizard works out the density from the weight','Not filled to the line? Press that link: the saved density is used','After the print let the plate drip and weigh the vat again','Do the same with the Detail plate, or with Stretching for rubber'],
+ how:['Before Fine details fill the vat to its line and put it on a scale, without the plate. The wizard works out the density from the weight','Not filled to the line? Press that link: the saved density is used','After the print let the plate drip and weigh the vat again','Do the same with the Detail plate, or with Stretching for rubber'],
  see:[['Only one print weighed','A rough number.'],['Both weighed','An exact one.'],['Resin added during the print','Leave the weight empty.']],
  u:'The profile. The printer then shows the real resin use.'};
 const GAFTER=['When the result is ready','Save the profile and pick it under Settings, Resin when you print with this resin. The result says which numbers were measured and which are usual values.'];

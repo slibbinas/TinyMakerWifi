@@ -52,7 +52,7 @@ def printer(tmp_path, pages):
     install(srv, pages)
     png = io.BytesIO()
     Image.new('L', (320, 240)).save(png, 'PNG')
-    for name in ('TMLab-pads', 'TMLab-wait-S', 'TMLab-cube', 'TMLab-town', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
+    for name in ('TMLab-pads', 'TMLab-wait-S', 'TMLab-cube', 'TMLab-details', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
                  'TMLab-clear-steps', 'TMLab-tower', 'my-own-model'):
         with zipfile.ZipFile(tmp_path / 'card' / 'models' / (name + '.zip'), 'w') as z:
             for i in range(25):
@@ -185,7 +185,7 @@ def photo(path, size=(2400, 1800)):
 
 
 def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
-    """Empty table -> strips -> four cubes -> Town -> type tests -> figure -> verdict -> profile and ZIP."""
+    """Empty table -> strips -> four cubes -> Details -> type tests -> figure -> verdict -> profile and ZIP."""
     assert lab.page.locator('#labHost [data-resin]').count() == 0          # a new user starts empty
     lab.new(clear=True)
     lab.strips()
@@ -206,8 +206,19 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
         lab.page.locator('#labHost [data-adv="0"]').click()
     assert 'found 7.7 s' in lab.text()                               # the answer of the real resin this came from
     lab.start('town')
+    h = lab.page.locator('#labHost')                                 # the part with its numbers: tap one, read about it
+    assert h.locator('button.dn').count() == 12 and '1. Checkerboard' in h.locator('.dpop:visible').inner_text()
+    h.locator('[data-dn="5"]').click()
+    assert '5. Leaning posts' in h.locator('.dpop:visible').inner_text()
+    h.locator('[data-dv=b]').click()
+    assert h.locator('.dpop:visible').count() == 0 and h.locator('[data-dn="5"]').is_hidden()
+    h.locator('[data-dn="10"]').click()
+    assert '10. Shallow pads' in h.locator('.dpop:visible').inner_text()
+    h.locator('[data-dn="10"]').click()
+    assert h.locator('.dpop:visible').count() == 0
     lab.print_()
-    lab.judge('Town')
+    lab.judge('Details')
+    assert h.locator('.dfg span.dn.a').count() == 4 and h.locator('.dfg span.dn.b').count() == 3 and h.locator('h3 .dn.in').count() == 7
     lab.answer(stick='yes', thin='ok', win='open')
     lab.go('eval')
     lab.page.locator('#labHost [data-adv="0"]').click()
@@ -235,7 +246,7 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     assert '10.4 s' in lab.text() and '0.10 mm layers, first 2 at 35 s' in lab.text()
     for t, v in ((10.4, 'thin'), (11.8, 'ok')):
         lab.print_()
-        lab.judge('Town at 0.10 mm')
+        lab.judge('Details at 0.10 mm')
         p = printer.card.p['profiles']['tinymakerlab']
         assert (p['regularExposure'], p['layerHeight'], p['baseLayers']) == (t, .1, 2)
         lab.answer(v=v)
@@ -260,7 +271,7 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     assert lab.page.locator('#labHost [data-dec]').count() == 0      # publishing is for the author of the resin page only
     lab.page.evaluate("()=>{labUi.test.state().SET.owner=true;labUi.test.draw()}")
     lab.page.locator('#labHost [data-dec=yes]').click()
-    assert '11.8 s, first layers 35 s × 2 - checked with Town' in lab.text()
+    assert '11.8 s, first layers 35 s × 2 - checked with Fine details' in lab.text()
     lab.go('save')
     lab.go('pset')
     lab.page.locator('#labHost dialog', has_text='Saved: 0.05 mm and 0.10 mm.').wait_for()
@@ -283,7 +294,7 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     ph = [n for n in z.namelist() if n.startswith('photos/')]
     assert len(ph) == 2 and max(Image.open(io.BytesIO(z.read(ph[0]))).size) == 1600
     assert json.loads(z.read('profile.json'))['regular_exposure'] == 7.7
-    assert json.loads(z.read('profile-0.10mm.json'))['status'] == 'checked with Town'
+    assert json.loads(z.read('profile-0.10mm.json'))['status'] == 'checked with Fine details'
     # nothing but the test profile and the final one was ever written, and never a config form
     posts = {(x['path'], x['form'].get('name')) for x in printer.card.log if 'profile/save' in x['path']}
     assert posts == {('/api/resin-profile/save', 'tinymakerlab'), ('/api/resin-profile/save', 'test-resin'),
@@ -511,7 +522,7 @@ def test_derva_is_printerio(lab, printer):
     lab.page.locator('#labHost [data-adv="0"]').click()
     lab.start('town')
     lab.print_()
-    lab.judge('Town')
+    lab.judge('Details')
     lab.answer(stick='yes', thin='ok', win='open')
     lab.go('eval')
     lab.page.locator('#labHost [data-adv="0"]').click()
@@ -671,7 +682,8 @@ def test_visi_ekranai_telefone(browser, printer):
 
 
 @pytest.mark.skipif(not GHP.is_dir() or not STLS.is_dir(), reason="needs the published slicer module and the model files")
-@pytest.mark.parametrize('test,name,sup', [('base', 'TMLab-pads', 'no'), ('rest', 'TMLab-wait-S', 'no'), ('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no')])
+@pytest.mark.parametrize('test,name,sup', [('base', 'TMLab-pads', 'no'), ('rest', 'TMLab-wait-S', 'no'), ('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no'),
+                                           ('town', 'TMLab-details', 'no'), ('townc', 'TMLab-details', 'regular')])
 def test_pjaustymas(browser, tmp_path, test, name, sup):
     """The wizard hands its model to the dashboard's slicer, the user sends it, the test is ready to print."""
     out = tmp_path / 'ghp'
@@ -679,11 +691,14 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     srv = mock_printer.serve(tmp_path / 'card', layer_ms=5, pages=[out, GHP])
     install(srv, out)
     x = Lab(browser, srv)
-    x.new('Sliced', 'std', False, test == 'steps', test == 'rest')
+    lifted, test = test == 'townc', test.rstrip('c')                # Details: flat on the plate, lifted only in a clear resin
+    x.new('Sliced', 'std', False, test == 'steps' or lifted, test == 'rest')
     x.strips(base=test != 'base')
     if test not in ('base', 'rest', 'time'):
-        x.page.evaluate("()=>{const{S}=labUi.test.state();S.found=7.7;S.res.time={st:'done',t:7.7,a:{},ph:[]};S.res.town={st:'done',t:7.7,a:{},ph:[]}}")
+        x.page.evaluate("t=>{const{S}=labUi.test.state();S.found=7.7;S.res.time={st:'done',t:7.7,a:{},ph:[]};if(t!=='town')S.res.town={st:'done',t:7.7,a:{},ph:[]}}", test)
     x.start(test)
+    if test == 'town':
+        assert ('lifted on supports' if lifted else 'flat on the plate') in x.text() and 'Prefer AmeraLabs Town?' in x.text()
     assert x.page.locator('#labHost [data-go=ask]').is_disabled()
     x.go('slice')
     x.page.wait_for_selector('#slicerSend:not([disabled])', timeout=180000)
@@ -695,7 +710,10 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     assert x.page.locator('#labHost [data-go=ask]').is_enabled()
     n = srv.card.models()[name]
     print(name, n, 'layers')
-    assert n * .05 == pytest.approx({'base': 8, 'rest': 8, 'time': 21.2, 'det': 6.5, 'steps': 8}[test], abs=.4)
+    if lifted:
+        assert n * .05 > 20                                          # 18.6 mm of the part, the supports and the raft under it
+    else:
+        assert n * .05 == pytest.approx({'base': 8, 'rest': 8, 'time': 21.2, 'det': 6.5, 'steps': 8, 'town': 18.6}[test], abs=.4)
     assert x.errors == []
     x.ctx.close()
     srv.shutdown()
@@ -1232,7 +1250,7 @@ def test_dalijimosi_duomenys(lab, printer, tmp_path):
     assert [p[:2] for p in x['photos']] == [[True, 'image/jpeg']] * 6 and all(p[3] <= 1600 for p in x['photos'])
     assert x['notes'] == 'Time: corners <b>fine</b>' and x['lab']['notes'] is None and x['model'] == 'TM_test_S16'
     t = {k['key']: k for k in x['lab']['tests']}
-    assert t['time']['done'] and t['time']['result'] and t['town'] == dict(key='town', name='Town', done=False)
+    assert t['time']['done'] and t['time']['result'] and t['town'] == dict(key='town', name='Fine details', done=False)
     assert x['lab']['v'] == (REPO / 'web' / 'lab' / 'VERSION').read_text().strip() and '<' not in json.dumps(x['lab'])
     assert page.evaluate("labUi.test.state().S.name") == '' and not [q for q in printer.card.log[before:] if q.get('form')]
     printer.card.p['profiles']['shared']['regularExposure'] += 1     # the numbers were changed since
@@ -1447,7 +1465,7 @@ def test_pirmu_sluoksniu_taisykles(lab):
 
 
 def test_pilki_krastai_ir_sverimas(lab, printer):
-    """Town weighed, the grey print sent by itself and printed with every grey pixel, the plate weighed: all of it in the profile."""
+    """Details weighed, the grey print sent by itself and printed with every grey pixel, the plate weighed: all of it in the profile."""
     lab.new('Weighed', 'tough')
     lab.settle_time()
     lab.start('town')
@@ -1457,7 +1475,7 @@ def test_pilki_krastai_ir_sverimas(lab, printer):
     lab.weigh(now='74,4')
     assert '16.2 ml' in lab.text() and 'the usual 1.10 g/ml' in lab.text()
     lab.print_()
-    lab.judge('Town')
+    lab.judge('Details')
     assert [x['form'] for x in printer.card.log if x['path'] == '/api/vat/weight'] == [{'grams': '74.4'}]
     lab.page.wait_for_timeout(2500)                                  # the count is read before the user's resin goes back
     assert printer.card.p['selected'] == 'fast' and printer.card.p['raw'] == -1
@@ -1475,7 +1493,7 @@ def test_pilki_krastai_ir_sverimas(lab, printer):
     lab.start('det')
     assert lab.page.locator('#labHost [data-w=now]').input_value() == ''        # not known to be filled to the line
     lab.go('notfull')
-    assert lab.page.locator('#labHost [data-w=now]').input_value() == '71.7'    # nothing printed since Town
+    assert lab.page.locator('#labHost [data-w=now]').input_value() == '71.7'    # nothing printed since Details
     lab.print_()
     lab.judge('Detail plate')
     assert printer.card.p['profiles']['tinymakerlab']['greyThreshold'] == 144
@@ -1780,7 +1798,7 @@ def test_labs_viena_aktyvi(labs, printer):
 
 
 def test_labs_sverimas_ir_rezultatas(labs, printer):
-    """Town with the vat filled to its line: the density comes from the weight. The result changes the resin only when told to."""
+    """Details with the vat filled to its line: the density comes from the weight. The result changes the resin only when told to."""
     lab, page, p = labs, labs.page, printer.card.p
     labs_new(lab, 'Alpha')
     rid = runs(lab)['Alpha']['id']
@@ -1803,9 +1821,9 @@ def test_labs_sverimas_ir_rezultatas(labs, printer):
     assert 'printing' in err(lab, "activate('')") and 'printing now' in err(lab, "postpone('%s')" % rid)
     assert p['profiles']['tinymakerlab']['density'] == 1.123
     page.evaluate('i=>labGo({id:i})', rid)
-    lab.see('Town is printing')
+    lab.see('Details are printing')
     printer.card.layer = .01
-    lab.judge('Town')
+    lab.judge('Details')
     page.wait_for_function("labUi.test.state().S.cur.w.raw>0", timeout=15000)
     lab.weigh(a='70.7')
     assert '= 12.6 ml left' in lab.text() and 'Before the print: 73.4 g = 15.0 ml.' in lab.text()
@@ -1888,23 +1906,23 @@ def test_labs_modelis_is_saraso(labs, printer):
     labs_new(lab, 'Alpha')
     rid = runs(lab)['Alpha']['id']
     page.evaluate('loadFiles()')
-    assert m('TMLab-town') == dict(id=rid, name='Alpha', step='town') and m('my-own-model') is None
-    page.evaluate('w=>labGo(w)', m('TMLab-town'))                    # no time yet: the list says what is next
+    assert m('TMLab-details') == dict(id=rid, name='Alpha', step='town') and m('my-own-model') is None
+    page.evaluate('w=>labGo(w)', m('TMLab-details'))                    # no time yet: the list says what is next
     page.locator('#labHost [data-test=strip] [data-open]').wait_for()
     lab.settle_time()
     page.evaluate("labUi.test.state().SET.models.town='my-own-model'")
-    assert m('my-own-model')['step'] == 'town'                       # the user's own file for Town
+    assert m('my-own-model')['step'] == 'town'                       # the user's own file for Details
     page.evaluate('w=>labGo(w)', m('my-own-model'))
     page.locator('#labHost [data-w=now]').wait_for()
     page.evaluate("()=>{const{S}=labUi.test.state();S.res.town={...S.res.time};S.sel.tall=true;S.scr='path';labUi.test.draw()}")
-    assert m('TMLab-town')['step'] == 'tall' and m('TMLab-tower') == dict(id=rid, name='Alpha', step='mini', fig='bokstas')
+    assert m('TMLab-details')['step'] == 'tall' and m('TMLab-tower') == dict(id=rid, name='Alpha', step='mini', fig='bokstas')
     page.evaluate("w=>labGo({...w,fig:'kolona'})", m('TMLab-tower'))
     page.locator('#labHost [data-fig=kolona][aria-pressed=true]').wait_for()
     page.evaluate("()=>{const{S}=labUi.test.state();S.step='det';S.cur={t:7.8,base:35,model:'det',a:{},ph:[],note:'',at:1};S.scr='eval'}")
     page.evaluate('w=>labGo(w)', m('TMLab-tower'))                   # the plate waits for answers: that first
     lab.judge('Detail plate')
     page.evaluate("()=>{const{S}=labUi.test.state();S.cur=null;S.scr='path';return labUi.activate('')}")
-    assert m('TMLab-town') is None                                   # paused: nobody's
+    assert m('TMLab-details') is None                                   # paused: nobody's
     assert lab.errors == []
 
 

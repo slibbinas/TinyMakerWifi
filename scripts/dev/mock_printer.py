@@ -43,7 +43,7 @@ FIELDS = {  # form field -> (JSON field, low, high, decimals)
     "fast_lift_feedrate": ("fastLiftFeedrate", 20, 50, 0), "drop_back_feedrate": ("dropBackFeedrate", 20, 50, 0),
     "grey_threshold": ("greyThreshold", 0, 255, 0), "pre_exposure_wait": ("preExposureWait", 0, 10, 1),
     "density": ("density", .8, 2, 3), "cal_factor": ("calFactor", .5, 2, 3), "cal_fixed_ml": ("calFixedMl", 0, 5, 2)}
-RAW = {"TMLab-town": 1.43, "TMLab-detail": 2.40, "TMLab-stretch": .60}   # ml, what the printer counts
+RAW = {"TMLab-details": 1.43, "TMLab-detail": 2.40, "TMLab-stretch": .60}   # ml, what the printer counts
 FAST = {"layerHeight": .05, "baseExposure": 18, "regularExposure": 8.0, "baseLayers": 4, "transitionLayers": 5,
         "slowLiftDistance": 1, "fastLiftDistance": 2, "slowLiftFeedrate": 40, "fastLiftFeedrate": 50,
         "dropBackFeedrate": 50, "greyThreshold": 144, "preExposureWait": 0, "density": 1.157, "calFactor": 1.01,

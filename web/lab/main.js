@@ -14,7 +14,8 @@ function picked(e){const t=e.target;
 let leaving=false;
 async function leave(x){if(leaving)return;leaving=true;x.disabled=true;x.textContent='Adding the photo...';while(adding)await adding;leaving=false;GO[x.dataset.go]()}
 function wire(){
- root.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;const d=x.dataset;
+ root.addEventListener('click',e=>{const x=e.target.closest('button');if(!x){if(e.target.closest('.dfg'))detShut();return}const d=x.dataset;
+  if(d.dn)return detPop(x);if(d.dv)return detView(d.dv);
   if(d.ans!==undefined)return close(+d.ans);
   if(d.go)return adding?leave(x):GO[d.go]();
   if(d.help)return help(d.help);
