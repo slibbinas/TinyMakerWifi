@@ -179,18 +179,34 @@ void PNGDraw(PNGDRAW *pDraw);
 // HTTP upload handlers
 // ===================================================================================
 
+// SdFat calls the volume open from the moment it was mounted, card or no card, and
+// opening "/" does not touch it either. Hence the question to the card itself
+// (its CSD register, twice - one glitch is not a loss): a card that lost contact or
+// power does not answer it, and is mounted again here - as the printer's own Print
+// menu always did. A mounted card is left alone while busy: a print or an unpack owns
+// the bus and its open files.
+// lost stays set until a mount succeeds. A failed SD.begin() leaves the old volume
+// behind with the card type cleared, and SdFat then turns block numbers into byte
+// addresses: a card that answers again must not be used before a full mount, so
+// the dead one is dropped (sdDrop) and every SD.open/remove/rename fails until then,
+// the printer's own menus included.
 bool sdCardReady() {
-  File cardRoot = SD.open("/");
-  if (cardRoot) {
-    cardRoot.close();
-    return true;
+  static bool lost = false;
+  if (SD.vwd()->isOpen()) {
+    if (printerBusy()) return true;
+    csd_t csd;
+    SdSpiCard *card = SD.card();
+    if (!lost && card->type() && (card->readCSD(&csd) || card->readCSD(&csd))) return true;
+    lost = true;
   }
 
-  if (!SD.begin(SDCS, SD_SCK_MHZ(16))) return false;
-
-  cardRoot = SD.open("/");
-  if (!cardRoot) return false;
-  cardRoot.close();
+  if (!sdMount()) return false;
+  if (lost) {
+    lost = false;
+    sdLostAt = millis() | 1;
+    sdRev++;
+    DBGLN("SD card lost contact, mounted again");
+  }
   return true;
 }
 
@@ -538,9 +554,9 @@ void freePreviewCache() {
 // slackBytes: contiguous-heap reserve required on top of the file size (print
 // start: 30 KB, plenty idle-ish; the mid-print re-capture after a notify uses
 // 16 KB - enough for the ~12 KB status-JSON String, the largest remaining
-// mid-print allocation). allowSdInit: print start may re-init a failed SD
-// (sdCardReady -> SD.begin); mid-print must not re-init the shared VSPI bus -
-// if the card errored, SD.open below just fails and the cache stays empty.
+// mid-print allocation). Never mounts the card: the print start has just checked it,
+// and mid-print the shared VSPI bus must be left alone - if the card errored, SD.open
+// below just fails and the cache stays empty.
 // The saved 3D render does not depend on the layer height: the dashboard draws
 // the model from the source slices, so the same picture is right whatever resin
 // is loaded. Prefer the file rendered at this height, but take the other one
@@ -556,9 +572,8 @@ File openModelRender(const String &name) {
   return f;   // invalid = neither exists
 }
 
-void capturePreviewCache(size_t slackBytes, bool allowSdInit) {
+void capturePreviewCache(size_t slackBytes) {
   freePreviewCache();
-  if (allowSdInit && !sdCardReady()) return;
   String name = String(foldersel_long);
   if (!name.length()) return;
   // Same pick as the serve path below: either saved render (the picture does
@@ -3207,6 +3222,8 @@ void handleApiStatus() {
   out += busy ? String("Locked") : (sdReady ? String("Ready") : String("Missing"));
   out += "\",\"sdRev\":";   // 0-28: SD content revision (numeric, no quotes)
   out += String(sdRev);
+  out += ",\"sdLostAt\":";
+  out += String(sdLostAt);
   out += ",\"lifetimePrintSecs\":";
   out += String(totalPrintSecs);
   out += ",\"printsOk\":";           // 1.0.0 K8: finished real prints

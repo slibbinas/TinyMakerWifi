@@ -58,6 +58,7 @@
 .rzW{border-left:4px solid var(--accent);background:var(--tile);padding:9px 12px;border-radius:6px;font-size:14px;margin:0 0 10px}
 .rz .rzNo{color:var(--warncol)}.rz .rzYes{color:#7ee09a}
 .rz.banner a{font-weight:700;white-space:nowrap}.rz.banner .rzA{margin-top:10px}.rz.banner .rzR .rzA{margin-top:0}
+@media(min-width:700px){.rz.banner:not(.hidden):has(>.rzA:not(.rzEnds)){display:grid;grid-template-columns:1fr auto;column-gap:20px;align-items:center}.rz.banner>.rzA:not(.rzEnds){grid-column:2;grid-row:1/span 2;margin-top:0}}
 .rzOkB{border-color:#3fb950;background:#16281b}.rzOkB strong{color:#7ee09a}
 [data-theme=light] .rzOkB{background:#e8f7ec}[data-theme=light] .rzOkB strong,[data-theme=light] .rz .rzYes,[data-theme=light] .rz.banner .rzYes{color:#1a7f37}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .rzOkB{background:#e8f7ec}:root:not([data-theme=dark]) .rzOkB strong,:root:not([data-theme=dark]) .rzYes{color:#1a7f37}}
