@@ -95,7 +95,7 @@ const DET=[
  [6,'Cross in a ring','two 0.5 mm bars','The bars should be round and whole, with no skin in the corners where they cross.','f',88.2,40.9,'a'],
  [7,'Mast','a wide plate and a needle','A tall thin part with a plate on top. The plate should be flat, the needle should be there.','f',48.6,16.3,'a'],
  [8,'Letters on a leaning wall','raised and sunk','Raised letters thick and sunk ones narrow: too long. The other way round: too short. Steps across the wall are layers on the overhang.','b',17,43.5,''],
- [9,'Dots','0.26 - 1.02 mm, square and round','The smallest dot that is there is the smallest detail this resin holds on the screen.','f',79.8,13.7,''],
+ [9,'Dots','0.26 - 1.02 mm, square and round','The smallest dot that is there is the smallest detail this resin holds on the screen.','f',78,27,''],
  [10,'Shallow pads','0.05 - 0.20 mm deep','Count the pads you can see or feel with a fingernail: the shallowest surface detail.','b',68.9,71.5,''],
  [11,'Narrow gaps','0.26 - 1.02 mm wide','After washing they should be empty to the bottom. Resin left inside: wash longer, or the resin is too thick for such gaps.','b',49.5,77.6,''],
  [12,'Leaning blades','15, 30, 45 and 60 degrees','Look at the underside of each. Rough or sagging from some angle on: that is how far this resin overhangs.','f',64.5,34.6,'']];

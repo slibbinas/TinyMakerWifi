@@ -15,13 +15,13 @@ const greySvg=(n,m)=>artSvg(330,150,'art wide',Array.from({length:16},(_,i)=>{co
    two groups the answers are about, front view. */
 const detDot=(d,tag)=>`<${tag} class="dn ${tag==='span'?d[7]:d[0]===1?'on':''}" ${tag==='button'?`data-dn="${d[0]}" aria-label="${d[0]}. ${d[1]}"`:''} style="left:${d[5]}%;top:${d[6]}%">${d[0]}</${tag}>`;
 const detTx=d=>`<b>${d[0]}. ${d[1]}</b> <span class="mut">${d[2]}</span><br>${d[3]}`;
-const detFig=all=>all?`<div class="dh"><h3>12 checks in one print</h3><span><button data-dv="f">Front</button><button class="sec" data-dv="b">Back</button></span></div>${['f','b'].map(v=>`<div class="dfg" data-v="${v}" ${v==='b'?'hidden':''}><img src="${v==='f'?IMG.detf:IMG.detb}" alt="The part from the ${v==='f'?'front':'back'}">${DET.filter(d=>d[4]===v).map(d=>detDot(d,'button')).join('')}<div class="dpop" ${v==='f'?'style="right:6px;bottom:6px"':'hidden'}>${v==='f'?detTx(DET[0]):''}</div></div>`).join('')}<p class="sm mut">Tap a number to see what it shows.</p>`
+const detFig=all=>all?`<h3>12 checks in one print</h3><div class="dw"><span class="dsw"><button data-dv="f">Front</button><button class="sec" data-dv="b">Back</button></span>${['f','b'].map(v=>`<div class="dfg" data-v="${v}" ${v==='b'?'hidden':''}><img src="${v==='f'?IMG.detf:IMG.detb}" alt="The part from the ${v==='f'?'front':'back'}">${DET.filter(d=>d[4]===v).map(d=>detDot(d,'button')).join('')}<div class="dpop" ${v==='f'?'style="right:6px;bottom:6px"':'hidden'}>${v==='f'?detTx(DET[0]):''}</div></div>`).join('')}</div><p class="sm mut">Tap a number to see what it shows.</p>`
  :`<div class="dfg"><img src="${IMG.detf}" alt="">${DET.filter(d=>d[7]).map(d=>detDot(d,'span')).join('')}</div>`;
 const detIn=g=>DET.filter(d=>d[7]===g).map(d=>`<span class="dn in ${g}">${d[0]}</span>`).join(' ');
 const detShut=()=>root.querySelectorAll('.dpop').forEach(p=>p.hidden=true)||root.querySelectorAll('.dn.on').forEach(b=>b.classList.remove('on'));
 function detView(v){detShut();root.querySelectorAll('.dfg[data-v]').forEach(f=>f.hidden=f.dataset.v!==v);root.querySelectorAll('[data-dv]').forEach(b=>b.classList.toggle('sec',b.dataset.dv!==v))}
 function detPop(b){const f=b.parentNode,p=f.querySelector('.dpop'),was=b.classList.contains('on')&&!p.hidden;detShut();if(was)return;const d=DET[b.dataset.dn-1];b.classList.add('on');p.innerHTML=detTx(d);p.hidden=false;
- p.style.right=p.style.bottom='';p.style.left=Math.max(6,Math.min(f.clientWidth-p.offsetWidth-6,b.offsetLeft-p.offsetWidth/2))+'px';p.style.top=(b.offsetTop<f.clientHeight*.62?f.clientHeight-p.offsetHeight-6:6)+'px'}
+ p.style.right=p.style.bottom='';p.style.left=Math.max(6,Math.min(f.clientWidth-p.offsetWidth-6,b.offsetLeft-p.offsetWidth/2))+'px';p.style.top=(b.offsetTop<f.clientHeight*.62?f.clientHeight-p.offsetHeight-6:40)+'px'}
 const art=id=>`<img src="${IMG[val(T[id].img)]}" alt="${T[id].n}">`;
 /* ---- weighing the vat ----
    S.wb: the vat as it stands now, {g, k: the last print then, full: filled to the line}; worth
