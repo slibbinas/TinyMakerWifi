@@ -14,7 +14,7 @@ const RULES={
  baseAdd:5,        // GUESS: did not stick -> first layers this much longer, s
  baseUp:{easy:1.4,fell:1.8},   // GUESS: a pad went with no push / fell off -> first layers this many times longer
  baseDown:.7,      // GUESS: both pads held tight -> first layers this many times shorter
- townStep:.5,      // GUESS: Town broke or filled in -> this share of a step
+ townStep:.5,      // GUESS: Fine details broke or filled in -> this share of a step
  tall:1.35,        // a 0.10 mm layer needs this many times the 0.05 mm time, and half the first layers
  limits:{time:[1,30],base:[5,60],layers:[1,8]}};   // what the firmware accepts
 const clamp=(v,[a,b])=>Math.min(b,Math.max(a,v));
@@ -26,13 +26,13 @@ function advise(prints,center){
   const p=prints[prints.length-1],stuck=prints.filter(x=>x.a.stick==='yes'),cubes=stuck.filter(x=>x.model==='cube'),Z=r1(center*RULES.step);
   const flats=cubes.filter(x=>x.a.bottom==='flat').map(x=>x.t),lows=stuck.filter(x=>x.a.bottom==='bow'||x.a.thin==='broken').map(x=>x.t);
   const best=flats.length?Math.min(...flats):null,low=lows.length?Math.max(...lows):null;
-  const town=t=>'Town at '+f1(t)+' s',cube=t=>'Cube at '+f1(t)+' s',take=t=>'Take '+f1(t)+' s';
+  const town=t=>'Fine details at '+f1(t)+' s',cube=t=>'Cube at '+f1(t)+' s',take=t=>'Take '+f1(t)+' s';
   const found=t=>'Time found: '+f1(t)+' s';
   if(p.a.stick==='no'){const b=clamp(p.base+RULES.baseAdd,RULES.limits.base);return{h:'First make it stick',why:'The print did not stay on the plate, so it says nothing about the layer time. The time stays the same, only the first layers get longer.'+(b===p.base?' '+'The first layers are already at the longest the printer allows: check that the plate is level and clean.':''),go:[{l:'Repeat, first layers '+b+' s',t:p.t,base:b}]}}
   if(p.model==='town'){
-    if(p.a.thin==='broken'){const n=r1(p.t+Z*RULES.townStep);return{h:f1(p.t)+' s is too short for thin parts',why:'Broken or bent thin parts mean the layer is too soft. Half a step longer, then Town again.',go:[{l:town(n),t:n}]}}
-    if(p.a.win==='clog'){const n=r1(p.t-Z*RULES.townStep),can=n>=RULES.minTime&&(low===null||n>low+.5);return{h:f1(p.t)+' s works, but the small windows filled in',why:'The thin parts are fine. A shorter time would open the windows, '+(can?'but then the bottom or the thin parts may start to bend.':low===null?'but there is nowhere shorter to go.':'but '+f1(low)+' s was already too short.'),go:[{l:'Accept '+f1(p.t)+' s',end:1,t:p.t}].concat(can?[{l:town(n),t:n,sec:1}]:[])}}
-    return{h:'Time confirmed: '+f1(p.t)+' s',why:'Thin parts are fine, windows are open. All further tests print with this time.',go:[{l:'Continue',end:1,t:p.t}]}}
+    if(p.a.thin==='broken'){const n=r1(p.t+Z*RULES.townStep);return{h:f1(p.t)+' s is too short for thin parts',why:'Broken or bent thin parts mean the layer is too soft. Half a step longer, then Fine details again.',go:[{l:town(n),t:n}]}}
+    if(p.a.win==='clog'){const n=r1(p.t-Z*RULES.townStep),can=n>=RULES.minTime&&(low===null||n>low+.5);return{h:f1(p.t)+' s works, but the small openings filled in',why:'The thin parts are fine. A shorter time would open them, '+(can?'but then the bottom or the thin parts may start to bend.':low===null?'but there is nowhere shorter to go.':'but '+f1(low)+' s was already too short.'),go:[{l:'Accept '+f1(p.t)+' s',end:1,t:p.t}].concat(can?[{l:town(n),t:n,sec:1}]:[])}}
+    return{h:'Time confirmed: '+f1(p.t)+' s',why:'Thin parts are fine, openings are open. All further tests print with this time.',go:[{l:'Continue',end:1,t:p.t}]}}
   if(p.a.bottom==='bow'&&p.a.inside==='clog')return{h:'The time stays as it is',why:'The inside is filled in (too long) and the bottom is bent (too short). Time alone will not fix that. Check that the resin is stirred, the film is not stretched, the room is not cold, and the cube was washed well.',go:[{l:'Repeat at '+f1(p.t)+' s',t:p.t}]};
   const mid=best!==null&&low!==null&&best-low>RULES.midGap?r1((best+low)/2):null,midBtn=mid!==null?[{l:'Try the middle too, '+f1(mid)+' s',t:mid,sec:1}]:[];
   if(p.a.bottom==='bow'){
