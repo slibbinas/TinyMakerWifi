@@ -121,7 +121,7 @@ void telegramNotify(const String &text) {
   // alokacija (~12 KB statuso JSON String). Best-effort - didziausi renderiai (~70 KB)
   // vis tiek gali netilpti; tada miniatiura 409'ina iki spaudinio pabaigos.
   if (hadPreview && printerBusy() && !print_canceled && !homing_canceled)
-    capturePreviewCache(12 * 1024, false);
+    capturePreviewCache(12 * 1024);
 }
 
 void tgNotifyFinished() {

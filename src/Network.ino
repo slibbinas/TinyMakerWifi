@@ -187,7 +187,9 @@ void PNGDraw(PNGDRAW *pDraw);
 // the bus and its open files.
 // lost stays set until a mount succeeds. A failed SD.begin() leaves the old volume
 // behind with the card type cleared, and SdFat then turns block numbers into byte
-// addresses: a card that answers again must not be used before a full mount.
+// addresses: a card that answers again must not be used before a full mount. Closing
+// the working directory makes every SD.open/remove/rename fail until then, the
+// printer's own menus included.
 bool sdCardReady() {
   static bool lost = false;
   File cardRoot = SD.open("/");
@@ -200,7 +202,10 @@ bool sdCardReady() {
     lost = true;
   }
 
-  if (!SD.begin(SDCS, SD_SCK_MHZ(16))) return false;
+  if (!SD.begin(SDCS, SD_SCK_MHZ(16))) {
+    SD.vwd()->close();
+    return false;
+  }
 
   cardRoot = SD.open("/");
   if (!cardRoot) return false;
@@ -558,9 +563,9 @@ void freePreviewCache() {
 // slackBytes: contiguous-heap reserve required on top of the file size (print
 // start: 30 KB, plenty idle-ish; the mid-print re-capture after a notify uses
 // 16 KB - enough for the ~12 KB status-JSON String, the largest remaining
-// mid-print allocation). allowSdInit: print start may re-init a failed SD
-// (sdCardReady -> SD.begin); mid-print must not re-init the shared VSPI bus -
-// if the card errored, SD.open below just fails and the cache stays empty.
+// mid-print allocation). Never mounts the card: the print start has just checked it,
+// and mid-print the shared VSPI bus must be left alone - if the card errored, SD.open
+// below just fails and the cache stays empty.
 // The saved 3D render does not depend on the layer height: the dashboard draws
 // the model from the source slices, so the same picture is right whatever resin
 // is loaded. Prefer the file rendered at this height, but take the other one
@@ -576,9 +581,8 @@ File openModelRender(const String &name) {
   return f;   // invalid = neither exists
 }
 
-void capturePreviewCache(size_t slackBytes, bool allowSdInit) {
+void capturePreviewCache(size_t slackBytes) {
   freePreviewCache();
-  if (allowSdInit && !sdCardReady()) return;
   String name = String(foldersel_long);
   if (!name.length()) return;
   // Same pick as the serve path below: either saved render (the picture does
