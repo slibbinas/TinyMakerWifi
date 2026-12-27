@@ -1615,20 +1615,27 @@ const fmtUp = (s) => s == null || !(s >= 0) ? ''
   : s < 120 ? `${s} s` : s < 7200 ? `${Math.round(s / 60)} min`
   : s < 172800 ? `${(s / 3600).toFixed(1)} h` : `${Math.round(s / 86400)} d`;
 
-// Recap tiles over the last 7 days: serious resets (panic, watchdog, brownout) against
-// the 7 days before, devices hit, top cause, top version.
-const SERIOUS = new Set(['crash (panic)', 'watchdog', 'brownout (power dip)']);
+// Recap tiles over the last 7 days: serious resets against the 7 days before, devices
+// hit, top cause, top version. Serious = panic, watchdog, or power lost while a job was
+// running (a brownout or power-on with the job's layer or time). A brownout while idle
+// is the person's supply, not ours: still drawn in the charts, not counted here.
+const POWER_LOST = 'power lost printing';
+const seriousCause = (r) => {
+  if (r.reason === 'crash (panic)' || r.reason === 'watchdog') return r.reason;
+  if ((r.reason === 'brownout (power dip)' || r.reason === 'power-on') && (r.layer > 0 || r.epoch > 0)) return POWER_LOST;
+  return '';
+};
 const crashTiles = (recs, unit) => {
   const now = Date.now(), D = 864e5, age = (r) => now - Date.parse(r.at);
-  const s7 = recs.filter((r) => age(r) < 7 * D && SERIOUS.has(r.reason));
-  const sp = recs.filter((r) => age(r) >= 7 * D && age(r) < 14 * D && SERIOUS.has(r.reason));
+  const s7 = recs.filter((r) => age(r) < 7 * D && seriousCause(r));
+  const sp = recs.filter((r) => age(r) >= 7 * D && age(r) < 14 * D && seriousCause(r));
   const d = s7.length - sp.length;
   const top = (key) => {
     const c = {};
     for (const r of s7) c[key(r)] = (c[key(r)] || 0) + 1;
     return Object.entries(c).sort((a, b) => b[1] - a[1])[0];
   };
-  const tc = top((r) => r.reason), tv = top((r) => r.version);
+  const tc = top(seriousCause), tv = top((r) => r.version);
   const tile = (n, l, c) => `<div class="kpi"><div class="n${c ? ' ' + c : ''}">${n}</div><div class="l">${l}</div></div>`;
   return '<div class="cards">' +
     tile(s7.length, `serious resets, 7 d (${d > 0 ? '+' : ''}${d} vs previous 7 d)`, s7.length ? 'bad' : '') +
