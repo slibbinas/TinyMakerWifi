@@ -52,7 +52,7 @@ def printer(tmp_path, pages):
     install(srv, pages)
     png = io.BytesIO()
     Image.new('L', (320, 240)).save(png, 'PNG')
-    for name in ('TMLab-pads', 'TMLab-wait-S', 'TMLab-cube', 'TMLab-details', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
+    for name in ('TMLab-pads', 'TMLab-wait-S', 'TMLab-cube', 'TMLab-details2', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
                  'TMLab-clear-steps', 'TMLab-tower', 'my-own-model'):
         with zipfile.ZipFile(tmp_path / 'card' / 'models' / (name + '.zip'), 'w') as z:
             for i in range(25):
@@ -207,7 +207,7 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     assert 'found 7.7 s' in lab.text()                               # the answer of the real resin this came from
     lab.start('town')
     h = lab.page.locator('#labHost')                                 # the part with its numbers: tap one, read about it
-    assert h.locator('button.dn').count() == 12 and '1. Checkerboard' in h.locator('.dpop:visible').inner_text()
+    assert h.locator('button.dn').count() == 13 and '1. Checkerboard' in h.locator('.dpop:visible').inner_text()
     h.locator('[data-dn="5"]').click()
     assert '5. Leaning posts' in h.locator('.dpop:visible').inner_text()
     h.locator('[data-dv=b]').click()
@@ -683,7 +683,7 @@ def test_visi_ekranai_telefone(browser, printer):
 
 @pytest.mark.skipif(not GHP.is_dir() or not STLS.is_dir(), reason="needs the published slicer module and the model files")
 @pytest.mark.parametrize('test,name,sup', [('base', 'TMLab-pads', 'no'), ('rest', 'TMLab-wait-S', 'no'), ('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no'),
-                                           ('town', 'TMLab-details', 'no'), ('townc', 'TMLab-details', 'regular')])
+                                           ('town', 'TMLab-details2', 'no'), ('townc', 'TMLab-details2', 'regular')])
 def test_pjaustymas(browser, tmp_path, test, name, sup):
     """The wizard hands its model to the dashboard's slicer, the user sends it, the test is ready to print."""
     out = tmp_path / 'ghp'
@@ -1906,8 +1906,8 @@ def test_labs_modelis_is_saraso(labs, printer):
     labs_new(lab, 'Alpha')
     rid = runs(lab)['Alpha']['id']
     page.evaluate('loadFiles()')
-    assert m('TMLab-details') == dict(id=rid, name='Alpha', step='town') and m('my-own-model') is None
-    page.evaluate('w=>labGo(w)', m('TMLab-details'))                    # no time yet: the list says what is next
+    assert m('TMLab-details2') == dict(id=rid, name='Alpha', step='town') and m('my-own-model') is None
+    page.evaluate('w=>labGo(w)', m('TMLab-details2'))                    # no time yet: the list says what is next
     page.locator('#labHost [data-test=strip] [data-open]').wait_for()
     lab.settle_time()
     page.evaluate("labUi.test.state().SET.models.town='my-own-model'")
@@ -1915,14 +1915,14 @@ def test_labs_modelis_is_saraso(labs, printer):
     page.evaluate('w=>labGo(w)', m('my-own-model'))
     page.locator('#labHost [data-w=now]').wait_for()
     page.evaluate("()=>{const{S}=labUi.test.state();S.res.town={...S.res.time};S.sel.tall=true;S.scr='path';labUi.test.draw()}")
-    assert m('TMLab-details')['step'] == 'tall' and m('TMLab-tower') == dict(id=rid, name='Alpha', step='mini', fig='bokstas')
+    assert m('TMLab-details2')['step'] == 'tall' and m('TMLab-tower') == dict(id=rid, name='Alpha', step='mini', fig='bokstas')
     page.evaluate("w=>labGo({...w,fig:'kolona'})", m('TMLab-tower'))
     page.locator('#labHost [data-fig=kolona][aria-pressed=true]').wait_for()
     page.evaluate("()=>{const{S}=labUi.test.state();S.step='det';S.cur={t:7.8,base:35,model:'det',a:{},ph:[],note:'',at:1};S.scr='eval'}")
     page.evaluate('w=>labGo(w)', m('TMLab-tower'))                   # the plate waits for answers: that first
     lab.judge('Detail plate')
     page.evaluate("()=>{const{S}=labUi.test.state();S.cur=null;S.scr='path';return labUi.activate('')}")
-    assert m('TMLab-details') is None                                   # paused: nobody's
+    assert m('TMLab-details2') is None                                   # paused: nobody's
     assert lab.errors == []
 
 

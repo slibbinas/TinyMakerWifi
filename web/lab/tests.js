@@ -77,7 +77,7 @@ const LIFT={sup:'regular',raft:'3',place:'lift'},FLAT={sup:'no',raft:'0',place:'
 const MODELS={
  base:{file:'TM_padai',card:'TMLab-pads',...FLAT},rest:{file:'TM_laukimas',card:'TMLab-wait-S',...FLAT},grey:{zip:1,card:'TMLab-grey-edges'},
  time:{file:'TM_test_S16',card:'TMLab-cube',...LIFT},fine:{file:'TM_test_Dmax20',card:'TMLab-fine-cube',...LIFT},
- town:{file:'TM_smulkmenos',card:'TMLab-details',alt:'https://ameralabs.com/blog/town-calibration-part/'},
+ town:{file:'TM_smulkmenos2',card:'TMLab-details2',alt:'https://ameralabs.com/blog/town-calibration-part/'},
  det:{file:'TM_detales',card:'TMLab-detail',...FLAT},walls:{file:'TM_sieneles',card:'TMLab-walls',...FLAT},
  bend:{file:'TM_lenkimas',card:'TMLab-bending',...FLAT},clip:{file:'TM_spaustukas',card:'TMLab-clip',...FLAT},
  pull:{file:'TM_tempimas',card:'TMLab-stretch',...FLAT},steps:{file:'TM_laipteliai',card:'TMLab-clear-steps',...FLAT}};
@@ -87,18 +87,19 @@ const modelOf=key=>key.startsWith('mini-')?{card:'TMLab-'+{kolona:'column',bokst
    [no., name, sizes, what to look at, view f|b, x %, y % on that picture, group]. Group a: thin parts,
    b: openings - the two answers that move the time. The rest only shows what the resin can do. */
 const DET=[
- [1,'Checkerboard','1 mm squares','Raised and sunk squares should be the same size. Sunk ones smaller: the time is too long. Raised ones smaller: too short.','f',71.2,55.4,'b'],
- [2,'Slots','0.13 - 1.02 mm wide','Count the open slots, from the widest. The longer the time, the fewer stay open.','f',26,43.3,'b'],
- [3,'Ridges','0.13 - 1.02 mm thick','Count the whole ridges, from the thickest. Thin ones missing or wavy: the time is too short. The bar above them should not sag.','f',46.6,49,'a'],
- [4,'Low openings','0.1 - 1.0 mm tall','Count the ones you can see through. Low ones closed: light cures through the layers above.','f',36.3,58.5,'b'],
- [5,'Leaning posts','0.2 - 0.64 mm thick, 1 - 4 mm long','The film bends them at every lift. Count the thicknesses where all four stand straight.','f',22.6,21.4,'a'],
- [6,'Cross in a ring','two 0.5 mm bars','The bars should be round and whole, with no skin in the corners where they cross.','f',88.2,40.9,'a'],
- [7,'Mast','a wide plate and a needle','A tall thin part with a plate on top. The plate should be flat, the needle should be there.','f',48.6,16.3,'a'],
- [8,'Letters on a leaning wall','raised and sunk','Raised letters thick and sunk ones narrow: too long. The other way round: too short. Steps across the wall are layers on the overhang.','b',17,43.5,''],
- [9,'Dots','0.26 - 1.02 mm, square and round','The smallest dot that is there is the smallest detail this resin holds on the screen.','f',78,27,''],
- [10,'Shallow pads','0.05 - 0.20 mm deep','Count the pads you can see or feel with a fingernail: the shallowest surface detail.','b',68.9,71.5,''],
- [11,'Narrow gaps','0.26 - 1.02 mm wide','After washing they should be empty to the bottom. Resin left inside: wash longer, or the resin is too thick for such gaps.','b',49.5,77.6,''],
- [12,'Leaning blades','15, 30, 45 and 60 degrees','Look at the underside of each. Rough or sagging from some angle on: that is how far this resin overhangs.','f',64.5,34.6,'']];
+ [1,'Checkerboard','1 mm squares','Raised and sunk squares should be the same size. Sunk ones smaller: the time is too long. Raised ones smaller: too short.','f',69.3,52.8,'b'],
+ [2,'Slots','0.13 - 1.02 mm wide','Count the open slots, from the widest. The longer the time, the fewer stay open.','f',20.7,39.9,'b'],
+ [3,'Ridges','0.13 - 1.02 mm thick','Count the whole ridges, from the thickest. Thin ones missing or wavy: the time is too short. The bar above them should not sag.','f',42.8,45.9,'a'],
+ [4,'Low openings','0.1 - 1.0 mm tall','Count the ones you can see through. Low ones closed: light cures through the layers above.','f',31.8,56.1,'b'],
+ [5,'Leaning posts','0.26 - 0.64 mm thick, 1 - 4 mm long','The film bends them at every lift. Count the thicknesses where all four stand straight.','f',17,16.4,'a'],
+ [6,'Cross in a ring','two 0.5 mm bars','The bars should be round and whole, with no skin in the corners where they cross.','f',87.7,37.2,'a'],
+ [7,'Mast','a wide plate and a needle','A tall thin part with a plate on top. The plate should be flat, the needle should be there.','f',44.9,10.9,'a'],
+ [8,'Letters on a leaning wall','raised and sunk','Raised letters thick and sunk ones narrow: too long. The other way round: too short. Steps across the wall are layers on the overhang.','b',25.9,43.7,''],
+ [9,'Dots','0.26 - 1.02 mm, square and round','The smallest dot that is there is the smallest detail this resin holds on the screen.','b',27.9,29.2,''],
+ [10,'Shallow pads','0.05 - 0.20 mm deep','Count the pads you can see or feel with a fingernail: the shallowest surface detail.','b',73.7,68.7,''],
+ [11,'Narrow gaps','0.26 - 1.02 mm wide','After washing they should be empty to the bottom. Resin left inside: wash longer, or the resin is too thick for such gaps.','b',48.5,76.5,''],
+ [12,'Leaning blades','15, 30, 45 and 60 degrees','Look at the underside of each. Rough or sagging from some angle on: that is how far this resin overhangs.','f',62.1,30.5,''],
+ [13,'Lattice','0.38 mm bars, 0.89 mm gaps','Look through it from the back and from above. Gaps filled or skinned over: the time is too long. Bars broken: too short.','b',25.4,70.4,'']];
 
 /* ---------- WHAT THE TESTS MEASURED ----------
    Always worked out from the answers, never stored: fixing an answer fixes the number. */
