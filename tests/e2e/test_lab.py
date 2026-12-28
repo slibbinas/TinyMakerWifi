@@ -52,7 +52,7 @@ def printer(tmp_path, pages):
     install(srv, pages)
     png = io.BytesIO()
     Image.new('L', (320, 240)).save(png, 'PNG')
-    for name in ('TMLab-pads', 'TMLab-wait-S', 'TMLab-cube', 'TMLab-details', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
+    for name in ('TMLab-pads', 'TMLab-wait-S', 'TMLab-cube', 'TMLab-details2', 'TMLab-fine-cube', 'TMLab-detail', 'TMLab-bending', 'TMLab-clip', 'TMLab-walls', 'TMLab-stretch',
                  'TMLab-clear-steps', 'TMLab-tower', 'my-own-model'):
         with zipfile.ZipFile(tmp_path / 'card' / 'models' / (name + '.zip'), 'w') as z:
             for i in range(25):
@@ -207,7 +207,7 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     assert 'found 7.7 s' in lab.text()                               # the answer of the real resin this came from
     lab.start('town')
     h = lab.page.locator('#labHost')                                 # the part with its numbers: tap one, read about it
-    assert h.locator('button.dn').count() == 12 and '1. Checkerboard' in h.locator('.dpop:visible').inner_text()
+    assert h.locator('button.dn').count() == 13 and '1. Checkerboard' in h.locator('.dpop:visible').inner_text()
     h.locator('[data-dn="5"]').click()
     assert '5. Leaning posts' in h.locator('.dpop:visible').inner_text()
     h.locator('[data-dv=b]').click()
@@ -218,8 +218,12 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     assert h.locator('.dpop:visible').count() == 0
     lab.print_()
     lab.judge('Details')
-    assert h.locator('.dfg span.dn.a').count() == 4 and h.locator('.dfg span.dn.b').count() == 3 and h.locator('h3 .dn.in').count() == 7
-    lab.answer(stick='yes', thin='ok', win='open')
+    assert h.locator('.dfi .dn.a').count() == 5 and h.locator('.dfi .dn.b').count() == 4 and h.locator('.dfi .dn.ab').count() == 1
+    h.locator('h3 .dn.in[data-dn="13"]').first.click()               # a number at the question turns the picture to its side
+    assert h.locator('.dfg[data-v=b]').is_visible() and '13. Lattice' in h.locator('.dtx').inner_text()
+    lab.answer(stick='yes')                                          # an answer does not turn it back
+    assert h.locator('.dfg[data-v=b]').is_visible()
+    lab.answer(stick='yes', thin='ok', win='open', feel='firm')
     lab.go('eval')
     lab.page.locator('#labHost [data-adv="0"]').click()
     for test, kv, wait in (('fine', dict(crack='none'), 0), ('det', dict(gap='0.3', beam='0.7'), 0), ('bend', dict(mm='1.0', deg='90'), 1), ('steps', dict(read='4', yellow='6'), 0)):
@@ -523,7 +527,7 @@ def test_derva_is_printerio(lab, printer):
     lab.start('town')
     lab.print_()
     lab.judge('Details')
-    lab.answer(stick='yes', thin='ok', win='open')
+    lab.answer(stick='yes', thin='ok', win='open', feel='firm')
     lab.go('eval')
     lab.page.locator('#labHost [data-adv="0"]').click()
     lab.go('done')
@@ -613,14 +617,81 @@ def test_kita_kortele_nieko_neistrina(lab, printer):
 def test_laiko_taisykles(lab):
     """The rule table: what the wizard says after each set of answers."""
     got = lab.page.evaluate("""() => {const u=labUi.test,c=(t,inside,bottom)=>({t,base:35,model:'cube',a:{stick:'yes',inside,bottom}}),
-      town=(t,thin,win)=>({t,base:35,model:'town',a:{stick:'yes',thin,win}}),no=(t,base)=>({t,base,model:'cube',a:{stick:'no'}}),
+      town=(t,thin,win,feel)=>({t,base:35,model:'town',a:{stick:'yes',thin,win,...(feel?{feel}:{})}}),no=(t,base)=>({t,base,model:'cube',a:{stick:'no'}}),
       g=(...p)=>u.advise(p,14).go.map(x=>[x.t,x.base||0,!!x.end]);
       return{start:u.stripStart(14,6),clog:g(c(11.9,'clog','flat')),open:g(c(9.8,'open','flat')),bow:g(c(5.6,'part','bow')),
         found:g(c(9.8,'clog','flat'),c(5.6,'open','bow')),both:g(c(8,'clog','bow')),stick:g(no(9.8,35)),stickMax:g(no(9.8,60)),
-        broken:g(town(7.7,'broken','open')),win:g(town(7.7,'ok','clog')),ok:g(town(7.7,'ok','open'))}}""")
+        broken:g(town(7.7,'broken','open')),win:g(town(7.7,'ok','clog')),ok:g(town(7.7,'ok','open')),
+        lim:g(town(7.7,'lim','lim','firm')),soft:g(town(3.5,'lim','lim','soft')),limit:g(town(3.5,'lim','clog','soft')),torn:g(town(3.5,'broken','clog','firm')),
+        full:g(c(8.7,'clog','flat'),town(7.7,'broken','open','firm')),floor:g(town(2,'ok','clog','firm')),
+        two:g(town(3.5,'lim','lim','soft'),town(4.6,'lim','clog','firm')),second:g(town(3.5,'lim','lim','soft'),town(4.6,'lim','lim','firm')),
+        same:g(town(3.5,'lim','lim','soft'),town(3.5,'lim','lim','soft'))}}""")
     assert got == {'start': 11.9, 'clog': [[9.8, 0, False], [11.9, 0, True]], 'open': [[9.8, 0, True]], 'bow': [[7.7, 0, False]],
                    'found': [[9.8, 0, True], [7.7, 0, False]], 'both': [[8, 0, False]], 'stick': [[9.8, 40, False]], 'stickMax': [[9.8, 60, False]],
-                   'broken': [[8.8, 0, False]], 'win': [[7.7, 0, True], [6.7, 0, False]], 'ok': [[7.7, 0, True]]}
+                   'broken': [[8.8, 0, False]], 'win': [[6.7, 0, False], [7.7, 0, True]], 'ok': [[7.7, 0, True]],
+                   'lim': [[7.7, 0, True]], 'soft': [[3.5, 0, True], [4.6, 0, False]], 'limit': [[3.5, 0, True]], 'torn': [[3.5, 0, True], [4.6, 0, False]],
+                   'full': [[7.7, 0, True]], 'floor': [[2, 0, True]],                          # nowhere longer, nowhere shorter
+                   'two': [[3.5, 0, True], [4.6, 0, True]], 'second': [[4.6, 0, True]], 'same': [[3.5, 0, True], [4.6, 0, False]]}
+
+
+def test_smulkmenos_du_spaudiniai(lab, tmp_path):
+    """Fine details, clear and soft: two ways with their price, a second print, then both side by side."""
+    lab.new(clear=True)
+    lab.settle_time(3.5)
+    h = lab.page.locator('#labHost')
+    lab.start('town')
+    lab.print_()
+    lab.judge('Details')
+    lab.answer(stick='yes', thin='lim', win='lim')
+    assert h.locator('#evb').is_disabled()                           # how it feels is asked too
+    lab.answer(feel='soft')
+    h.locator('#ph').set_input_files(photo(tmp_path / 'a.jpg'))
+    lab.page.wait_for_selector('#labHost .ph img[src^="blob:"]')
+    lab.go('eval')
+    assert '3.5 s works, but the part is too soft' in lab.text() and 'may warp' in lab.text() and 'may close' in lab.text()
+    assert h.locator('.two [data-adv]').all_inner_texts() == ['Accept 3.5 s', 'Fine details at 4.6 s']
+    h.locator('[data-adv="1"]').click()
+    lab.print_()
+    lab.judge('2nd and last')
+    lab.answer(stick='yes', thin='lim', win='clog', feel='firm')
+    lab.go('eval')
+    lab.see('Two prints, choose one')
+    lab.page.wait_for_selector('#labHost .cmp img[src^="blob:"]')
+    assert 'Wider ones closed' in h.locator('.cmp').inner_text() and 'Too soft' in h.locator('.cmp').inner_text()
+    assert h.locator('.two [data-adv]').all_inner_texts() == ['Take 3.5 s', 'Take 4.6 s']
+    h.locator('[data-adv="0"]').click()
+    s = lab.page.evaluate("()=>{const{S}=labUi.test.state();return[S.found,S.res.town.st,S.res.town.t]}")
+    assert s == [3.5, 'done', 3.5]
+
+
+def test_smulkmenos_senas_irasas(lab):
+    """A print judged with 0.3.10 is not printed again: its answers, note and weights stay, only the new question is asked."""
+    lab.new(clear=True)
+    lab.settle_time(3.5)
+    lab.start('town')
+    lab.page.evaluate("""()=>{const{S}=labUi.test.state();S.step='town';S.scr='advice';S.t=3.5;
+      S.prints=[{t:3.5,base:18,model:'town',a:{stick:'yes',thin:'broken',win:'clog'},ph:[],note:'3 - two walls missing',at:5,w:{b:'73.2',a:'71.8',raw:1.25}}];labUi.test.draw()}""")
+    assert 'Time alone will not fix both' in lab.text()
+    lab.go('back')
+    h = lab.page.locator('#labHost')
+    assert h.locator('#nt').input_value() == '3 - two walls missing' and h.locator('[data-w=a]').input_value() == '71.8'
+    assert h.locator('.opt[aria-pressed=true]').count() == 3 and h.locator('#evb').is_disabled()
+    lab.answer(thin='lim', win='lim', feel='soft')
+    lab.go('eval')
+    assert '3.5 s works, but the part is too soft' in lab.text()
+
+
+def test_smulkmenu_paveikslelis_per_visa_ploti(lab):
+    """The grey block is as wide as the answers, the part stands in its middle; a phone does not scroll sideways."""
+    lab.new()
+    lab.settle_time()
+    lab.start('town')
+    lab.page.evaluate("()=>{const{S}=labUi.test.state();S.step='town';S.cur={t:7.8,base:35,model:'town',a:{stick:'yes'},ph:[],note:''};S.scr='eval';labUi.test.draw()}")
+    for w in (1200, 375):
+        lab.page.set_viewport_size({'width': w, 'height': 900})
+        o, g, i, over = lab.page.evaluate("""()=>{const r=document.querySelector('#labHost').shadowRoot,b=s=>{const x=r.querySelector(s).getBoundingClientRect();return[x.left,x.right]};
+          return[b('.opts'),b('.dfg'),b('.dfi'),document.documentElement.scrollWidth-innerWidth]}""")
+        assert abs(o[0] - g[0]) < 1 and abs(o[1] - g[1]) < 1 and abs((i[0] + i[1]) - (g[0] + g[1])) < 1 and over <= 0
 
 
 def test_modulis_is_korteles(lab, printer):
@@ -683,7 +754,7 @@ def test_visi_ekranai_telefone(browser, printer):
 
 @pytest.mark.skipif(not GHP.is_dir() or not STLS.is_dir(), reason="needs the published slicer module and the model files")
 @pytest.mark.parametrize('test,name,sup', [('base', 'TMLab-pads', 'no'), ('rest', 'TMLab-wait-S', 'no'), ('time', 'TMLab-cube', 'regular'), ('det', 'TMLab-detail', 'no'), ('steps', 'TMLab-clear-steps', 'no'),
-                                           ('town', 'TMLab-details', 'no'), ('townc', 'TMLab-details', 'regular')])
+                                           ('town', 'TMLab-details2', 'no'), ('townc', 'TMLab-details2', 'regular')])
 def test_pjaustymas(browser, tmp_path, test, name, sup):
     """The wizard hands its model to the dashboard's slicer, the user sends it, the test is ready to print."""
     out = tmp_path / 'ghp'
@@ -1485,7 +1556,7 @@ def test_pilki_krastai_ir_sverimas(lab, printer):
     assert 'Too far apart' in lab.text()
     lab.weigh(a='71.7')
     assert re.search(r'2\.7 g\s.*1\.10 g/ml\s.*2\.45 ml\s.*1\.43 ml', lab.text(), re.S)
-    lab.answer(stick='yes', thin='ok', win='open')
+    lab.answer(stick='yes', thin='ok', win='open', feel='firm')
     assert lab.page.locator('#labHost [data-w=a]').input_value() == '71.7'
     lab.go('eval')
     lab.adv()
@@ -1828,7 +1899,7 @@ def test_labs_sverimas_ir_rezultatas(labs, printer):
     lab.weigh(a='70.7')
     assert '= 12.6 ml left' in lab.text() and 'Before the print: 73.4 g = 15.0 ml.' in lab.text()
     assert re.search(r'2\.7 g\s.*1\.12 g/ml\s.*2\.40 ml\s.*1\.43 ml', lab.text(), re.S)
-    lab.answer(stick='yes', thin='ok', win='open')
+    lab.answer(stick='yes', thin='ok', win='open', feel='firm')
     lab.go('eval')
     lab.adv()
     lab.go('all')
@@ -1906,8 +1977,8 @@ def test_labs_modelis_is_saraso(labs, printer):
     labs_new(lab, 'Alpha')
     rid = runs(lab)['Alpha']['id']
     page.evaluate('loadFiles()')
-    assert m('TMLab-details') == dict(id=rid, name='Alpha', step='town') and m('my-own-model') is None
-    page.evaluate('w=>labGo(w)', m('TMLab-details'))                    # no time yet: the list says what is next
+    assert m('TMLab-details2') == dict(id=rid, name='Alpha', step='town') and m('my-own-model') is None
+    page.evaluate('w=>labGo(w)', m('TMLab-details2'))                    # no time yet: the list says what is next
     page.locator('#labHost [data-test=strip] [data-open]').wait_for()
     lab.settle_time()
     page.evaluate("labUi.test.state().SET.models.town='my-own-model'")
@@ -1915,14 +1986,14 @@ def test_labs_modelis_is_saraso(labs, printer):
     page.evaluate('w=>labGo(w)', m('my-own-model'))
     page.locator('#labHost [data-w=now]').wait_for()
     page.evaluate("()=>{const{S}=labUi.test.state();S.res.town={...S.res.time};S.sel.tall=true;S.scr='path';labUi.test.draw()}")
-    assert m('TMLab-details')['step'] == 'tall' and m('TMLab-tower') == dict(id=rid, name='Alpha', step='mini', fig='bokstas')
+    assert m('TMLab-details2')['step'] == 'tall' and m('TMLab-tower') == dict(id=rid, name='Alpha', step='mini', fig='bokstas')
     page.evaluate("w=>labGo({...w,fig:'kolona'})", m('TMLab-tower'))
     page.locator('#labHost [data-fig=kolona][aria-pressed=true]').wait_for()
     page.evaluate("()=>{const{S}=labUi.test.state();S.step='det';S.cur={t:7.8,base:35,model:'det',a:{},ph:[],note:'',at:1};S.scr='eval'}")
     page.evaluate('w=>labGo(w)', m('TMLab-tower'))                   # the plate waits for answers: that first
     lab.judge('Detail plate')
     page.evaluate("()=>{const{S}=labUi.test.state();S.cur=null;S.scr='path';return labUi.activate('')}")
-    assert m('TMLab-details') is None                                   # paused: nobody's
+    assert m('TMLab-details2') is None                                   # paused: nobody's
     assert lab.errors == []
 
 

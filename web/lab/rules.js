@@ -4,6 +4,7 @@
    - stripsBelow, step: checked on ONE resin so far (a clear water-washable one,
      11.9 -> 9.8 -> 7.7 -> 5.6 s, right answer 7.7 s);
    - tall: printed with two opaque resins, for clear ones still a guess;
+   - three pixels, 0.38 mm: what the screen must print, measured with one resin (Tough74);
    - baseAdd, baseUp, baseDown, townStep: guesses, never checked. */
 const RULES={
  bars:[.4,.55,.7,.85,1,1.15,1.35,1.6],  // the printer's strip test, share of the centre (Interface.ino expTestBarSecs)
@@ -20,8 +21,11 @@ const RULES={
 const clamp=(v,[a,b])=>Math.min(b,Math.max(a,v));
 const stripStart=(center,bar)=>r1(clamp(center*RULES.bars[Math.max(0,bar-1-RULES.stripsBelow)],RULES.limits.time));
 
-/* prints: [{t, base, model:'cube'|'town', a:{stick,inside,bottom,thin,win}}], the last one is judged.
-   Returns the heading, the reason and the buttons: {l, t, base?, end?, sec?}. */
+/* prints: [{t, base, model:'cube'|'town', a:{stick,inside,bottom,thin,win,feel}}], the last one is judged.
+   Returns the heading, the reason and the buttons: {l, t, base?, end?, sec?, ls: what you gain and lose}.
+   Fine details - thin: ok | lim (only what is under 3 screen pixels is missing) | broken; win: open |
+   lim | clog; feel: firm | soft (records from 0.3.10 and older have none). Two prints of it at most:
+   the second is confirmed, or shown next to the first one (cmp) to choose from. */
 function advise(prints,center){
   const p=prints[prints.length-1],stuck=prints.filter(x=>x.a.stick==='yes'),cubes=stuck.filter(x=>x.model==='cube'),Z=r1(center*RULES.step);
   const flats=cubes.filter(x=>x.a.bottom==='flat').map(x=>x.t),lows=stuck.filter(x=>x.a.bottom==='bow'||x.a.thin==='broken').map(x=>x.t);
@@ -30,9 +34,19 @@ function advise(prints,center){
   const found=t=>'Time found: '+f1(t)+' s';
   if(p.a.stick==='no'){const b=clamp(p.base+RULES.baseAdd,RULES.limits.base);return{h:'First make it stick',why:'The print did not stay on the plate, so it says nothing about the layer time. The time stays the same, only the first layers get longer.'+(b===p.base?' '+'The first layers are already at the longest the printer allows: check that the plate is level and clean.':''),go:[{l:'Repeat, first layers '+b+' s',t:p.t,base:b}]}}
   if(p.model==='town'){
-    if(p.a.thin==='broken'){const n=r1(p.t+Z*RULES.townStep);return{h:f1(p.t)+' s is too short for thin parts',why:'Broken or bent thin parts mean the layer is too soft. Half a step longer, then Fine details again.',go:[{l:town(n),t:n}]}}
-    if(p.a.win==='clog'){const n=r1(p.t-Z*RULES.townStep),can=n>=RULES.minTime&&(low===null||n>low+.5);return{h:f1(p.t)+' s works, but the small openings filled in',why:'The thin parts are fine. A shorter time would open them, '+(can?'but then the bottom or the thin parts may start to bend.':low===null?'but there is nowhere shorter to go.':'but '+f1(low)+' s was already too short.'),go:[{l:'Accept '+f1(p.t)+' s',end:1,t:p.t}].concat(can?[{l:town(n),t:n,sec:1}]:[])}}
-    return{h:'Time confirmed: '+f1(p.t)+' s',why:'Thin parts are fine, openings are open. All further tests print with this time.',go:[{l:'Continue',end:1,t:p.t}]}}
+    const X=f1(p.t),bad=p.a.thin==='broken',clog=p.a.win==='clog',soft=p.a.feel==='soft',end=[{l:'Accept '+X+' s',end:1,t:p.t}];
+    if(!bad&&!clog&&!soft)return{h:'Time confirmed: '+X+' s',why:'Everything this screen can print is there. All further tests print with this time.',go:[{l:'Continue',end:1,t:p.t}]};
+    const fine='Finer openings, cleaner arches.',firm='A firmer part, thin ends hold better.',thick='The smallest openings may close, arches grow thicker.',warp='Too soft: large or tall parts may warp while printing.',bend='A softer part, thin ends may bend.',ask='No time is best at both. Choose what matters more for your prints:';
+    const other=stuck.filter(x=>x.model==='town'&&f1(x.t)!==X).at(-1);
+    if(other){const[a,z]=[other,p].sort((x,y)=>x.t-y.t);return{h:'Two prints, choose one',why:'Neither is perfect. A third one would not show anything new: this is the limit of the resin on this screen.',cmp:[a,z],go:[{l:take(a.t),end:1,t:a.t,ls:[fine,a.a.feel==='soft'?warp:bend]},{l:take(z.t),end:1,t:z.t,ls:[firm,thick]}]}}
+    const half=Z*RULES.townStep,up=r1(p.t+half),dn=r1(p.t-half),full=stuck.filter(x=>x.t>p.t&&(x.a.inside==='clog'||x.a.win==='clog')).map(x=>x.t),hi=full.length?Math.min(...full):null;
+    const canUp=up<=RULES.limits.time[1]&&(hi===null||up<hi),noUp=' There is nowhere longer to go'+(hi===null?'.':': '+f1(hi)+' s already filled the openings in.');
+    if(bad&&clog)return{h:'Time alone will not fix both',why:'Thin parts are missing (too short) and openings are filled in (too long). First check that the resin is stirred, the part is washed well, the film is not stretched and the room is not cold.'+(canUp?'':noUp),ask:canUp?ask:'',go:canUp?[{...end[0],ls:[fine,'Thin parts stay weak.']},{l:town(up),t:up,sec:1,ls:[firm,thick]}]:end};
+    if(bad)return{h:X+' s is too short for thin parts',why:'Parts that this screen can print are missing or bent, and the openings are fine.'+(canUp?' Half a step longer, then Fine details again.':noUp),go:canUp?[{l:town(up),t:up}]:end};
+    if(clog&&soft)return{h:X+' s is as good as it gets',why:'Openings are filled in, which asks for a shorter time, but the part is already too soft for that. This is the limit of the resin on this screen, common with clear resins.',go:end};
+    if(clog){if(dn>=RULES.minTime&&(low===null||dn>low+.5))return{h:X+' s is too long for the openings',why:'The thin parts are fine and the part is firm, so there is room to go shorter.',ask,go:[{l:town(dn),t:dn,ls:[fine,bend]},{...end[0],sec:1,ls:[firm,thick]}]};
+      return{h:X+' s is as good as it gets',why:'Openings are filled in, '+(low===null?'but there is nowhere shorter to go.':'but '+f1(low)+' s was already too short.'),go:end}}
+    return{h:X+' s works, but the part is too soft',why:'Everything this screen can print is there. A shorter time would only make it softer, so it is not offered.'+(canUp?'':noUp),ask:canUp?ask:'',go:canUp?[{...end[0],ls:[fine,warp]},{l:town(up),t:up,sec:1,ls:[firm,thick]}]:end}}
   if(p.a.bottom==='bow'&&p.a.inside==='clog')return{h:'The time stays as it is',why:'The inside is filled in (too long) and the bottom is bent (too short). Time alone will not fix that. Check that the resin is stirred, the film is not stretched, the room is not cold, and the cube was washed well.',go:[{l:'Repeat at '+f1(p.t)+' s',t:p.t}]};
   const mid=best!==null&&low!==null&&best-low>RULES.midGap?r1((best+low)/2):null,midBtn=mid!==null?[{l:'Try the middle too, '+f1(mid)+' s',t:mid,sec:1}]:[];
   if(p.a.bottom==='bow'){
