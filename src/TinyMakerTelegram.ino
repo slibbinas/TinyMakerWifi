@@ -161,8 +161,14 @@ void tgNotifyLowResinSoon(float ml, int minsToStop) {
 
 void tgNotifyCanceled() {
   if (!tgEnabled && !waEnabled && !dcEnabled) return;
+  // The travel limit without an endstop ends here too - say so, or the phone reads
+  // a stuck printer as a Stop somebody pressed.
+  if (homingFailed) {
+    telegramNotify("Print canceled: homing error. Check for an old part left on the plate.");
+    return;
+  }
   uint32_t secs = printStartMs ? (millis() - printStartMs) / 1000UL : 0;
-  String msg = "Print canceled";
+  String msg = "Print canceled by user";
   // current_layer 0 = canceled during homing, before any layer - skip x/y.
   if (current_layer > 0 && layer_counter > 0)
     msg += " at layer " + String(current_layer) + "/" + String(layer_counter);
