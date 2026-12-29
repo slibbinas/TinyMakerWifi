@@ -395,7 +395,12 @@ def test_pasirinkus_eiluciu_nemazeja(namai):
       return b(document.getElementById('sdSection'))-b(k)})()""") <= 1
     p.js("filesNav(1)")
     p.wait(900)
+    p.shot('Kitas puslapis', ('#sdSection',))
     assert p.js(eiles) == pries
+    # No selected row here, so no room is kept for its buttons: less than one row stays empty.
+    assert p.js("""(()=>{const l=document.getElementById('filesList'),b=e=>e.getBoundingClientRect();
+      return b(document.getElementById('sdUsageBox')).top-b(l.querySelector('.pager')).bottom
+        <b(l.querySelectorAll('.file')[1]).height})()""")
 
 
 @pytest.mark.parametrize('kiek', [11, 12])
