@@ -1917,6 +1917,8 @@ String configJson() {
   out += "]";
   out += ",\"askRefill\":";
   out += askRefillEnabled ? "true" : "false";
+  out += ",\"evenLight\":";
+  out += evenLightEnabled ? "true" : "false";
   out += ",\"previewFlip\":";
   out += previewFlip ? "true" : "false";
   out += ",\"uiTimeoutSecs\":";
@@ -2045,6 +2047,7 @@ void applyConfigRequest() {
   // the form gets cleared by it.
   slicerModuleOn = formCheck("slicer_on", slicerModuleOn);
   askRefillEnabled = formCheck("ask_refill", askRefillEnabled);
+  evenLightEnabled = formCheck("even_light", evenLightEnabled);
   previewFlip = formCheck("preview_flip", previewFlip);
   uiTimeoutSecs = formLong("ui_timeout", uiTimeoutSecs, 0, 3600);
   /* Dry run yra REZIMAS, ne formos nustatymas: ji jungia atskiras
@@ -3312,6 +3315,8 @@ void handleApiStatus() {
   out += webDashboardRuntimeEnabled() ? "true" : "false";
   out += ",\"askRefill\":";
   out += askRefillEnabled ? "true" : "false";
+  out += ",\"evenLight\":";
+  out += evenLightEnabled ? "true" : "false";
   out += ",\"vatRemainingMl\":";
   out += String(vatRemaining(), 1);
   out += ",\"vatText\":\"";

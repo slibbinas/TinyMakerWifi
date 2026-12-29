@@ -50,6 +50,38 @@ static void zoneBlankStep(int k) {
                      ZONE_SQ, ZONE_SQ, BLACK);
 }
 
+// Even light (trial build): how much of the exposure each of the 5 x 4 places needs,
+// in percent, counted on this printer's zone test of 2026-12-29 (part in the hand,
+// arrow up). The weakest place gets the whole time; the others go black sooner.
+static const uint8_t evenPct[4][5] = {
+  {100, 70, 60, 70, 83},
+  { 83, 50, 50, 50, 60},
+  { 83, 50, 50, 50, 50},
+  {100, 60, 60, 60, 83}};
+static const int EVEN_MIN_PCT = 50, EVEN_CELL = 8;   // 8 px = 1 mm: no visible zone borders
+
+// Percent at a mask pixel: bilinear between the centres of the places, flat outside them.
+static int evenPctAt(int mx, int my) {
+  const int x = mx, y = gfx1->height() - 1 - my;     // the mask is mirrored top to bottom
+  const int hw = (3 * ZONE_PITCH + ZONE_SQ) / 2, hh = (ZONE_PITCH + ZONE_SQ) / 2;
+  int c = 0, r = 0;
+  while (c < 3 && x >= zoneX[c + 1] + hw) c++;
+  while (r < 2 && y >= zoneY[r + 1] + hh) r++;
+  const float u = constrain((float)(x - zoneX[c] - hw) / (zoneX[c + 1] - zoneX[c]), 0.0f, 1.0f);
+  const float v = constrain((float)(y - zoneY[r] - hh) / (zoneY[r + 1] - zoneY[r]), 0.0f, 1.0f);
+  return lroundf((evenPct[r][c] * (1 - u) + evenPct[r][c + 1] * u) * (1 - v) +
+                 (evenPct[r + 1][c] * (1 - u) + evenPct[r + 1][c + 1] * u) * v);
+}
+
+// Black out the cells whose time ran out between two moments of the exposure.
+static void evenBlank(int fromPct, int toPct) {
+  for (int y = 0; y < gfx1->height(); y += EVEN_CELL)
+    for (int x = 0; x < gfx1->width(); x += EVEN_CELL) {
+      const int p = evenPctAt(x + EVEN_CELL / 2, y + EVEN_CELL / 2);
+      if (p > fromPct && p <= toPct) gfx1->fillRect(x, y, EVEN_CELL, EVEN_CELL, BLACK);
+    }
+}
+
 /**
  * @brief Turn On LED (Exposure)
  * Controls the UV LED exposure for the current layer.
@@ -75,6 +107,9 @@ void turn_on_LED(){
   const bool zoneTest = zoneTestModel();
   const bool zoneLadder = zoneTest && current_layer > ZONE_PLATE_LAYERS;
   if (zoneTest) ExposureMillis = zoneLadder ? zoneStepMs[0] : Base_Exposure * 1000L;
+  // Even light: regular layers only, the first ones keep their full time for adhesion.
+  const bool evenLight = evenLightEnabled && !zoneTest && current_layer > Base_Layer + Transition_Layer;
+  int evenDone = EVEN_MIN_PCT - 1;    // percent of the exposure already blacked out
   int zoneNext = ZONE_STEPS - 1;      // next square to go black; 0 stays lit to the end
 
   // Wait before exposure (resin profile, V 12-08): the plate has settled at the
@@ -138,9 +173,15 @@ void turn_on_LED(){
     if (zoneLadder && lit) {
       while (zoneNext > 0 && millis() - litAt >= zoneStepMs[zoneNext]) zoneBlankStep(zoneNext--);
     }
+    if (evenLight && lit && expMs > 0) {
+      const int pct = min(99UL, (millis() - litAt) * 100UL / expMs);
+      if (pct > evenDone) { evenBlank(evenDone, pct); evenDone = pct; }
+    }
     // A page being sent blocks this loop, over weak WiFi for seconds, and would
-    // lengthen a square's exposure: the zone test serves no HTTP while it is lit.
-    const bool zoneQuiet = zoneLadder && lit;
+    // lengthen a square's exposure: the zone test serves no HTTP while it is lit,
+    // even light none from 1 s before the first place goes black.
+    const bool zoneQuiet = lit && (zoneLadder ||
+      (evenLight && millis() - litAt + 1000UL >= expMs * EVEN_MIN_PCT / 100));
 
     // Service HTTP while the LED burns. The exposure counts wall time, so
     // this costs it nothing - but without it the dashboard stalled until the

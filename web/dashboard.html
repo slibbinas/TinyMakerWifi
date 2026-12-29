@@ -766,6 +766,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     <label><span>Idle screen timeout (s, 0=off)</span><input name='ui_timeout' id='cfgUiTimeout' type='number' min='0' max='3600' step='5'></label>
     <label class='check'><input name='low_resin_pause' id='cfgLowResinPause' type='checkbox' value='1'><span>Low resin stop (mid-print)</span></label>
     <label class='check'><input name='ask_refill' id='cfgAskRefill' type='checkbox' value='1'><span>Ask refill before print</span></label>
+    <label class='check'><input name='even_light' id='cfgEvenLight' type='checkbox' value='1'><span>Even light (trial)</span></label>
     <label class='check'><input name='resume_enabled' id='cfgResumeEnabled' type='checkbox' value='1'><span>Resume after power loss</span></label>
     <label class='check'><input name='resume_precise' id='cfgResumePrecise' type='checkbox' value='1'><span>Precise resume checkpoints (finer recovery, more SD writes)</span></label>
   </div>
@@ -6642,7 +6643,7 @@ const loadConfig=async()=>{loadWifiSaved();
      else          {bg=bdg('off','not calibrated');
                       st='estimates are raw geometry';}
      $('calState').innerHTML=st;
-     const slot=$('calBadgeSlot'); if(slot)slot.innerHTML=bg;} $('cfgLowResinPause').checked=!!c.lowResinPause; $('cfgAskRefill').checked=!!c.askRefill;
+     const slot=$('calBadgeSlot'); if(slot)slot.innerHTML=bg;} $('cfgLowResinPause').checked=!!c.lowResinPause; $('cfgAskRefill').checked=!!c.askRefill;$('cfgEvenLight').checked=!!c.evenLight;
      /* `previewFlip` nebeskaitom: „as printed" isimtas (V 08-14). Printeryje laukas dar
         yra, bet pultas juo nebesiremia ir formoje jo nebesiuncia. */
      $('cfgResumeEnabled').checked=!!c.resumeEnabled; $('cfgResumePrecise').checked=!!c.resumePrecise; $('cfgUiTimeout').value=c.uiTimeoutSecs; setDryRunButton(!!c.dryRun); $('cfgWifiEnabled').checked=!!c.wifiEnabled; $('cfgWebDashboardEnabled').checked=!!c.webDashboardEnabled; $('cfgBootUpdateCheck').checked=!!c.bootUpdateCheck; $('cfgStatsPing').checked=!!c.statsPing;
