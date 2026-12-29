@@ -43,13 +43,6 @@ static bool zoneTestModel() {
   return layer_counter == ZONE_LAYERS && String(foldersel_long).startsWith("TMLab-zonos");
 }
 
-static void zoneBlankStep(int k) {
-  for (int r = 0; r < 4; r++)
-    for (int c = 0; c < 5; c++)
-      gfx1->fillRect(zoneX[c] + (k % 4) * ZONE_PITCH, gfx1->height() - ZONE_SQ - zoneY[r] - (k / 4) * ZONE_PITCH,
-                     ZONE_SQ, ZONE_SQ, BLACK);
-}
-
 // Even light (trial build): how much of the exposure each of the 5 x 4 places needs,
 // in percent, counted on this printer's zone test of 2026-12-29 (part in the hand,
 // arrow up). The weakest place gets the whole time; the others go black sooner.
@@ -82,6 +75,21 @@ static void evenBlank(int fromPct, int toPct) {
     }
 }
 
+// Zone test: black out the squares whose time ran out between two moments of the exposure.
+// With even light on, a square's time is shortened by its place, so the test shows
+// whether the map works: every place should then keep about the same number of squares.
+static void zoneBlank(long fromMs, long toMs) {
+  for (int r = 0; r < 4; r++)
+    for (int c = 0; c < 5; c++)
+      for (int k = 0; k < ZONE_STEPS; k++) {
+        const int x = zoneX[c] + (k % 4) * ZONE_PITCH;
+        const int y = gfx1->height() - ZONE_SQ - zoneY[r] - (k / 4) * ZONE_PITCH;
+        const int pct = evenLightEnabled ? evenPctAt(x + ZONE_SQ / 2, y + ZONE_SQ / 2) : 100;
+        const long ms = (long)zoneStepMs[k] * pct / 100;
+        if (ms > fromMs && ms <= toMs) gfx1->fillRect(x, y, ZONE_SQ, ZONE_SQ, BLACK);
+      }
+}
+
 /**
  * @brief Turn On LED (Exposure)
  * Controls the UV LED exposure for the current layer.
@@ -110,7 +118,7 @@ void turn_on_LED(){
   // Even light: regular layers only, the first ones keep their full time for adhesion.
   const bool evenLight = evenLightEnabled && !zoneTest && current_layer > Base_Layer + Transition_Layer;
   int evenDone = EVEN_MIN_PCT - 1;    // percent of the exposure already blacked out
-  int zoneNext = ZONE_STEPS - 1;      // next square to go black; 0 stays lit to the end
+  long zoneDone = 0;                  // ms of the exposure already blacked out
 
   // Wait before exposure (resin profile, V 12-08): the plate has settled at the
   // layer height; a thick resin gets time to flow back under it before the light
@@ -171,7 +179,8 @@ void turn_on_LED(){
     }
 
     if (zoneLadder && lit) {
-      while (zoneNext > 0 && millis() - litAt >= zoneStepMs[zoneNext]) zoneBlankStep(zoneNext--);
+      const long ms = millis() - litAt;
+      if (ms > zoneDone) { zoneBlank(zoneDone, ms); zoneDone = ms; }
     }
     if (evenLight && lit && expMs > 0) {
       const int pct = min(99UL, (millis() - litAt) * 100UL / expMs);
