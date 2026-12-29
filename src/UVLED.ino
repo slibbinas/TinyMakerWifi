@@ -29,6 +29,27 @@ void uvLedDisarmSafetyOff() {
   if (uvOffTimer) esp_timer_stop(uvOffTimer);
 }
 
+// Zone test (trial build): a full-screen plate with 5 x 4 places of 8 small squares.
+// Each square is lit for its own time within the same layer: the shortest go black
+// first, as in runExpTest(). The geometry must match the generator of the model
+// (scripts/dev/zonu_modelis.py). zoneX/zoneY count from the top left of the part in
+// the hand, arrow up; the mask shows it mirrored top to bottom.
+static const int ZONE_PLATE_LAYERS = 9, ZONE_LAYERS = 39, ZONE_STEPS = 8;
+static const uint16_t zoneStepMs[ZONE_STEPS] = {10000, 8400, 7100, 6000, 5000, 4200, 3600, 3000};
+static const int16_t zoneX[5] = {4, 68, 132, 195, 259}, zoneY[4] = {4, 72, 141, 209};
+static const int ZONE_SQ = 12, ZONE_PITCH = 15;
+
+static bool zoneTestModel() {
+  return layer_counter == ZONE_LAYERS && String(foldersel_long).startsWith("TMLab-zonos");
+}
+
+static void zoneBlankStep(int k) {
+  for (int r = 0; r < 4; r++)
+    for (int c = 0; c < 5; c++)
+      gfx1->fillRect(zoneX[c] + (k % 4) * ZONE_PITCH, gfx1->height() - ZONE_SQ - zoneY[r] - (k / 4) * ZONE_PITCH,
+                     ZONE_SQ, ZONE_SQ, BLACK);
+}
+
 /**
  * @brief Turn On LED (Exposure)
  * Controls the UV LED exposure for the current layer.
@@ -49,6 +70,12 @@ void turn_on_LED(){
   }
   if(current_layer > Base_Layer + Transition_Layer)
     ExposureMillis = Regular_Exposure * 100;   // regular layers: deciseconds -> ms
+  // Zone test: the plate gets the full base exposure in every layer (a corner that
+  // fails must be a square's result, not a plate that let go), the squares their ladder.
+  const bool zoneTest = zoneTestModel();
+  const bool zoneLadder = zoneTest && current_layer > ZONE_PLATE_LAYERS;
+  if (zoneTest) ExposureMillis = zoneLadder ? zoneStepMs[0] : Base_Exposure * 1000L;
+  int zoneNext = ZONE_STEPS - 1;      // next square to go black; 0 stays lit to the end
 
   // Wait before exposure (resin profile, V 12-08): the plate has settled at the
   // layer height; a thick resin gets time to flow back under it before the light
@@ -108,6 +135,13 @@ void turn_on_LED(){
       }
     }
 
+    if (zoneLadder && lit) {
+      while (zoneNext > 0 && millis() - litAt >= zoneStepMs[zoneNext]) zoneBlankStep(zoneNext--);
+    }
+    // A page being sent blocks this loop and would lengthen a square's exposure, so
+    // from 1 s before the first square goes black the zone test serves no HTTP.
+    const bool zoneQuiet = zoneLadder && lit && millis() - litAt >= zoneStepMs[ZONE_STEPS - 1] - 1000UL;
+
     // Service HTTP while the LED burns. The exposure counts wall time, so
     // this costs it nothing - but without it the dashboard stalled until the
     // next between-phase window, up to a full base exposure (~35 s), which
@@ -115,7 +149,7 @@ void turn_on_LED(){
     // between-phase windows: every SD-touching endpoint answers 409 while
     // the printer is busy.
     #if ENABLE_NETWORK
-    network_service_http();   // HTTP only - no MQTT/Connect timeouts in here
+    if (!zoneQuiet) network_service_http();   // HTTP only - no MQTT/Connect timeouts in here
 
     // 0-22 print saver: while dimmed (or on the waking press) the handlers
     // below must not see the buttons - a blind press may never pause/cancel.
