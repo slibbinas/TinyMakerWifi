@@ -407,6 +407,32 @@ def test_pasirinkus_eiluciu_nemazeja(namai):
       return b(l.querySelector('.pager')).top-b(e.pop()).bottom<b(e[1]).height})()""")
 
 
+def test_renkantis_kita_modeli_vieni_mygtukai(namai):
+    """Kol pelės mygtukas nuspaustas ant kitos eilutės, „Start“ / „Delete“ matosi tik vienoje
+    eilutėje, o kortelės aukštis nesikeičia (anksčiau akimirką matėsi dviejose)."""
+    p = namai
+    p.page.set_viewport_size({'width': 1650, 'height': 1100})
+    # EXCEPTION: the fake card holds few models, so the list is filled up in the page.
+    p.js("""(()=>{const b=filesItems.filter(x=>x.type==='model');
+      for(let i=0;filesItems.length<48;i++)filesItems.push({...b[i%b.length],name:'Model_'+i});renderFiles();return 0})()""")
+    p.wait(900)
+    p.click('#filesList .file:nth-child(2)')
+    p.wait(1200)
+    busena = """(()=>[[...document.querySelectorAll('#filesList .rowActions')].filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!=='hidden').length,
+      Math.round(document.getElementById('sdSection').getBoundingClientRect().height)])()"""
+    pries = p.js(busena)
+    assert pries[0] == 1
+    d = p.page.locator('#filesList .file').nth(3).locator('.fwrap').bounding_box()
+    p.page.mouse.move(d['x'] + 60, d['y'] + 12)
+    p.page.mouse.down()
+    p.wait(200)
+    laikant = p.js(busena)
+    p.page.mouse.up()
+    p.wait(1200)
+    assert laikant == pries
+    assert p.js(busena) == pries
+
+
 @pytest.mark.parametrize('kiek', [13, 14])   # six rows a page, so one or two are left for the third
 def test_paskutinis_puslapis_nemirga(namai, kiek):
     """Paskutiniame puslapyje, kur tik vienas ar du modeliai, pasirinkus modelį sąrašas
