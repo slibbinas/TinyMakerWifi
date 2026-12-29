@@ -375,6 +375,29 @@ def test_puslapiai_nemirga_pazymejus(namai):
     assert kartai <= 12, 'sąrašas persipiešė %s kartų per 3 paspaudimus' % kartai
 
 
+def test_pasirinkus_eiluciu_nemazeja(namai):
+    """Kompiuterio lange pasirinkus modelį puslapyje lieka tiek pat eilučių, ir kitame puslapyje
+    taip pat, o kortelė neišlenda žemiau kairiojo stulpelio (nuo 1.2.4 likdavo 4 vietoj 5)."""
+    p = namai
+    p.page.set_viewport_size({'width': 1650, 'height': 1100})
+    # EXCEPTION: the fake card holds few models, so the list is filled up in the page.
+    p.js("""(()=>{const b=filesItems.filter(x=>x.type==='model');
+      for(let i=0;filesItems.length<48;i++)filesItems.push({...b[i%b.length],name:'Model_'+i});renderFiles();return 0})()""")
+    p.wait(900)
+    eiles = "document.querySelectorAll('#filesList .file').length"
+    pries = p.js(eiles)
+    p.click('#filesList .file:nth-child(3)')
+    p.wait(2500)
+    p.shot('Pasirinktas modelis', ('#sdSection',))
+    assert p.js(eiles) == pries
+    assert p.js("""(()=>{const b=e=>e.getBoundingClientRect().bottom;
+      const k=[...document.getElementById('homeLeft').children].filter(e=>e.getClientRects().length).pop();
+      return b(document.getElementById('sdSection'))-b(k)})()""") <= 1
+    p.js("filesNav(1)")
+    p.wait(900)
+    assert p.js(eiles) == pries
+
+
 def test_kortele_pametusi_kontakta(namai):
     """Printeriui pranešus, kad SD kortelė buvo pametusi kontaktą, viršuje lieka perspėjimas, kol
     paspaudžiama „OK“; tas pats dingimas po perkrovimo neberodomas, o naujas - vėl."""
