@@ -389,7 +389,7 @@ def test_pasirinkus_eiluciu_nemazeja(namai):
     p.click('#filesList .file:nth-child(3)')
     p.wait(2500)
     p.shot('Pasirinktas modelis', ('#sdSection',))
-    assert p.js(eiles) == pries == 6
+    assert p.js(eiles) == pries >= 6   # 6 or 7, depending on the machine's fonts
     # Prev / Next sits at the bottom, right above the usage line, on every page.
     juosta = """(()=>{const b=e=>e.getBoundingClientRect();
       return b(document.getElementById('sdUsageBox')).top-b(document.querySelector('#filesList .pager')).bottom})()"""
@@ -433,27 +433,31 @@ def test_renkantis_kita_modeli_vieni_mygtukai(namai):
     assert p.js(busena) == pries
 
 
-@pytest.mark.parametrize('kiek', [13, 14])   # six rows a page, so one or two are left for the third
-def test_paskutinis_puslapis_nemirga(namai, kiek):
+@pytest.mark.parametrize('lieka', [1, 2])
+def test_paskutinis_puslapis_nemirga(namai, lieka):
     """Paskutiniame puslapyje, kur tik vienas ar du modeliai, pasirinkus modelį sąrašas
     nepersipiešinėja be pabaigos: eilutės aukštis neimamas iš aukštesnės pasirinktos eilutės."""
     p = namai
     p.page.set_viewport_size({'width': 1650, 'height': 1100})
     # EXCEPTION: the page's own list is resized to leave one or two models on the last page.
-    p.js("""(()=>{const b=filesItems.filter(x=>x.type==='model');filesItems.length=0;
-      for(let i=0;i<%d;i++)filesItems.push({...b[i%%b.length],name:'Model_'+(10+i)});filesPage=0;renderFiles();return 0})()""" % kiek)
+    # Rows per page depend on the machine's fonts, so they are read from the page.
+    sarasas = """(()=>{const b=filesItems.filter(x=>x.type==='model');filesItems.length=0;
+      for(let i=0;i<%d;i++)filesItems.push({...b[i%%b.length],name:'Model_'+(10+i)});filesPage=0;renderFiles();return 0})()"""
+    p.js(sarasas % 48)
+    p.wait(900)
+    p.js(sarasas % (2 * p.js("FILES_PER_PAGE") + lieka))
     p.wait(900)
     p.js("filesNav(1)")
     p.js("filesNav(1)")
     p.wait(500)
-    assert p.js("document.querySelectorAll('#filesList .file').length") == kiek - 12
+    assert p.js("document.querySelectorAll('#filesList .file').length") == lieka
     p.js("""(()=>{window.__pg=0;new MutationObserver(()=>window.__pg++)
       .observe(document.getElementById('filesList'),{childList:true});return 0})()""")
     p.click('#filesList .file')
     p.wait(2500)
     kartai = p.js("window.__pg")
     assert kartai <= 12, 'sąrašas persipiešė %s kartų' % kartai
-    assert p.js("document.querySelectorAll('#filesList .file').length") == kiek - 12
+    assert p.js("document.querySelectorAll('#filesList .file').length") == lieka
 
 
 def test_klaviatura_nemirga(namai):
