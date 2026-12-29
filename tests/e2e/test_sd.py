@@ -421,6 +421,29 @@ def test_paskutinis_puslapis_nemirga(namai, kiek):
     assert p.js("document.querySelectorAll('#filesList .file').length") == kiek - 10
 
 
+def test_klaviatura_nemirga(namai):
+    """Klaviatūra atsistojus ant eilutės (jos mygtukai atsiranda ir ji paaukštėja) sąrašas
+    nepersipiešinėja be pabaigos."""
+    p = namai
+    p.page.set_viewport_size({'width': 1650, 'height': 1100})
+    # EXCEPTION: the fake card holds few models, so the page's own list is filled up.
+    p.js("""(()=>{const b=filesItems.filter(x=>x.type==='model');filesItems.length=0;
+      for(let i=0;i<48;i++)filesItems.push({...b[i%b.length],name:'Model_'+(10+i)});filesPage=0;renderFiles();return 0})()""")
+    p.wait(900)
+    p.js("filesNav(1)")
+    p.js("filesNav(1)")
+    p.wait(500)
+    p.js("""(()=>{window.__pg=0;new MutationObserver(()=>window.__pg++)
+      .observe(document.getElementById('filesList'),{childList:true});
+      const e=document.querySelectorAll('#filesList .file')[1];
+      (e.matches('[tabindex]')?e:e.querySelector('[tabindex],button,a')).focus();
+      sdFitRows();return 0})()""")
+    p.wait(2000)
+    assert p.js("!!document.querySelector('#filesList .file:focus-within')")
+    kartai = p.js("window.__pg")
+    assert kartai <= 12, 'sąrašas persipiešė %s kartų' % kartai
+
+
 def test_kortele_pametusi_kontakta(namai):
     """Printeriui pranešus, kad SD kortelė buvo pametusi kontaktą, viršuje lieka perspėjimas, kol
     paspaudžiama „OK“; tas pats dingimas po perkrovimo neberodomas, o naujas - vėl."""

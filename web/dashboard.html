@@ -3325,18 +3325,18 @@ const sdFitRows=()=>{
        ju nupiesta dabar, tad ir mirgeti nebeturi is ko. */
     const vaikai=[...left.children].filter(e=>e.getClientRects().length);
     const eilutes=[...list.querySelectorAll('.file')];
-    if(vaikai.length&&eilutes.length){
+    if(vaikai.length&&eilutes.length&&list.getClientRects().length){
       /* Iki kur kortele turi baigtis: ties kairiojo stulpelio apacia - to ir siekia
          visas sitas matavimas (V 08-20: „SD isskleidus issitempia dashboard ir preview"). */
       const kaireBot=vaikai[vaikai.length-1].getBoundingClientRect().bottom;
       const sdBot=sd.getBoundingClientRect().bottom;
       const lTop=list.getBoundingClientRect().top;
-      /* The height of an ordinary row: never of the selected one (taller, its buttons sit under
-         the name) and not of the first (no line above it). Remembered, because the last page may
+      /* The height of an ordinary row: never of the selected or keyboard-focused one (taller,
+         the buttons sit under the name) and not of the first (no line above it). Remembered, because the last page may
          hold only the selected model: measured from that, the count jumped and the list redrew
          itself without end. */
       const H=e=>e.getBoundingClientRect().height, gap=()=>parseFloat(getComputedStyle(list).rowGap)||0;
-      const iprasta=eilutes.find((e,i)=>i&&!e.classList.contains('sel'));
+      const iprasta=eilutes.find((e,i)=>i&&!e.classList.contains('sel')&&!e.matches(':focus-within'));
       if(iprasta)sdEilAukstis=H(iprasta);
       const auk=sdEilAukstis||H(eilutes[0]), tarpas=gap();
       /* The selected row is taller (its buttons sit under the name). The room for them counts
