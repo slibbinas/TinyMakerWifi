@@ -398,6 +398,29 @@ def test_pasirinkus_eiluciu_nemazeja(namai):
     assert p.js(eiles) == pries
 
 
+@pytest.mark.parametrize('kiek', [11, 12])
+def test_paskutinis_puslapis_nemirga(namai, kiek):
+    """Paskutiniame puslapyje, kur tik vienas ar du modeliai, pasirinkus modelį sąrašas
+    nepersipiešinėja be pabaigos: eilutės aukštis neimamas iš aukštesnės pasirinktos eilutės."""
+    p = namai
+    p.page.set_viewport_size({'width': 1650, 'height': 1100})
+    # EXCEPTION: the page's own list is resized to leave one or two models on the last page.
+    p.js("""(()=>{const b=filesItems.filter(x=>x.type==='model');filesItems.length=0;
+      for(let i=0;i<%d;i++)filesItems.push({...b[i%%b.length],name:'Model_'+(10+i)});filesPage=0;renderFiles();return 0})()""" % kiek)
+    p.wait(900)
+    p.js("filesNav(1)")
+    p.js("filesNav(1)")
+    p.wait(500)
+    assert p.js("document.querySelectorAll('#filesList .file').length") == kiek - 10
+    p.js("""(()=>{window.__pg=0;new MutationObserver(()=>window.__pg++)
+      .observe(document.getElementById('filesList'),{childList:true});return 0})()""")
+    p.click('#filesList .file')
+    p.wait(2500)
+    kartai = p.js("window.__pg")
+    assert kartai <= 12, 'sąrašas persipiešė %s kartų' % kartai
+    assert p.js("document.querySelectorAll('#filesList .file').length") == kiek - 10
+
+
 def test_kortele_pametusi_kontakta(namai):
     """Printeriui pranešus, kad SD kortelė buvo pametusi kontaktą, viršuje lieka perspėjimas, kol
     paspaudžiama „OK“; tas pats dingimas po perkrovimo neberodomas, o naujas - vėl."""
