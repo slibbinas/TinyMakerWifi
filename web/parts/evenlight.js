@@ -29,7 +29,7 @@ const evenZip=()=>{
     v.setUint16(o,20,true);o+=2;o+=2;o+=2;o+=2;v.setUint16(o,0x21,true);o+=2;        // version, flags, method 0, time, date
     v.setUint32(o,f.crc,true);o+=4;v.setUint32(o,f.d.length,true);o+=4;v.setUint32(o,f.d.length,true);o+=4;
     v.setUint16(o,n.length,true);o+=2;o+=2;
-    if(extra){o+=8;v.setUint32(o,extra.at,true);o+=4;}
+    if(extra){o+=10;v.setUint32(o,extra.at,true);o+=4;}   // comment length, disk, attributes
     b.set(n,o);return b;};
   files.forEach(([name,f])=>{const h=head(0x04034b50,null,name,f);dir.push(head(0x02014b50,{at},name,f));parts.push(h,f.d);at+=h.length+f.d.length;});
   const dl=dir.reduce((a,b)=>a+b.length,0),end=new Uint8Array(22),v=new DataView(end.buffer);
@@ -44,9 +44,12 @@ const evenUpload=blob=>new Promise((res,rej)=>{const x=new XMLHttpRequest(),f=ne
   x.onerror=()=>rej(new Error('Could not send the test to the printer.'));x.send(f);});
 const evenSend=async()=>{
   if(await evenOnCard())return;
+  const fails=s=>s&&s.importFail?s.importFail.n:0,was=fails(await api('/api/status',null,8000).catch(()=>null));
   await evenUpload(evenZip());
   for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,1500));
-    const s=await api('/api/status',null,8000).catch(()=>null);if(!s||s.busy)continue;if(await evenOnCard())return;}
+    const s=await api('/api/status',null,8000).catch(()=>null);if(!s||s.busy)continue;
+    if(fails(s)>was)throw new Error('The printer could not unpack the test. Check the SD card and try again.');
+    if(await evenOnCard())return;}
   throw new Error('The printer has not unpacked the test. Look at its screen and try again.');};
 
 /* The measuring print runs with even light off, the check with it on. */
@@ -55,13 +58,17 @@ const evenPrint=async check=>{
   /* At 0.10 mm the printer takes every second layer and no longer knows this model as the test. */
   if(connectConfig&&+connectConfig.layerHeight>0.06){evenUi.note='The test prints at 0.05 mm. Set Layer height to 0.05 in Settings, then come back.';return evenDraw();}
   evenUi.work='Sending the test to the printer...';evenUi.note='';evenDraw();
+  const was=evenInfo.enabled;
   try{
     evenInfo=await evenPost(check?{enabled:1}:{enabled:0,top_ds:Math.round(evenUi.top*10)});
     await evenSend();
     evenUi.work='';evenUi.s=check?5:2;evenKeep();evenDraw();evenSettings();
     $('evenModal').classList.add('hidden');
     await startPrint(enc(EVEN_MODEL.name));
-  }catch(e){evenUi.work='';evenUi.note=e.message||'Could not start the test.';evenDraw();}};
+  }catch(e){
+    /* nothing was printed: even light goes back to what it was */
+    if(!check&&was)evenInfo=await evenPost({enabled:1}).catch(()=>evenInfo);
+    evenUi.work='';evenUi.note=e.message||'Could not start the test.';evenDraw();evenSettings();}};
 
 /* What each place needs, from the counts: the shortest square that still stands there. In the
    check the squares were already shortened by the map, so the map is part of the answer. */

@@ -422,6 +422,13 @@ def test_even_light_testo_spausdinimas(namai):
     paklausia, ar pradėti spausdinti; per trumpas ar per ilgas laikas siūlo kartoti su kitu."""
     p = namai
     even_open(p)
+    # the packed model must be a zip a plain reader opens: every entry of the directory points at its file
+    z = p.js("""(async()=>{const u=new Uint8Array(await evenZip().arrayBuffer()),v=new DataView(u.buffer),e=u.length-22;
+      let cd=v.getUint32(e+16,true),n=v.getUint16(e+10,true),ok=0,names=[];
+      for(let k=0;k<n;k++){const nl=v.getUint16(cd+28,true),lo=v.getUint32(cd+42,true),nm=new TextDecoder().decode(u.subarray(cd+46,cd+46+nl));
+        if(v.getUint32(lo,true)===0x04034b50&&new TextDecoder().decode(u.subarray(lo+30,lo+30+nl))===nm)ok++;names.push(nm);cd+=46+nl;}
+      return [n,ok,names[0],names[38],names[39]].join(',')})()""")
+    assert z == '40,40,1.png,39.png,config.ini'
     p.click("#evenBody [data-a='print']")
     p.until("!document.getElementById('confirmModal').classList.contains('hidden')", 40000)
     assert 'Start this print' in p.text('confirmText')
