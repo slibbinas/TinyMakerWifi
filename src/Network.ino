@@ -2734,6 +2734,7 @@ void handleApiEvenLightSet() {
   evenTopDs = top;
   if (server.hasArg("enabled")) evenLightEnabled = server.arg("enabled") == "1";
   saveDeviceConfig();
+  tinymakerConnectScheduleBackup();   // the map is part of the settings backup
   sendApiOk(evenLightJson());
 }
 

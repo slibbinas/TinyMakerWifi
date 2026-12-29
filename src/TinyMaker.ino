@@ -1439,7 +1439,8 @@ String buildConfigBackupJson(bool includeSecrets = true) {
     for (int i = 0; i < 20; i++) { if (i) out += ','; out += String(evenPct[i / 5][i % 5]); }
     out += "\",\"evenDate\":\"";
     out += evenLightDate;
-    out += "\"";
+    out += "\",\"evenTop\":";   // the check print must use the time the map was measured with
+    out += String(evenTopDs);
   }
   out += ",\"slicerOn\":";           /* 0.17 SL-mod: be sito po pilno reflash'o
                                        jungiklis tyliai grizta i OFF, o su juo
@@ -1687,6 +1688,7 @@ void applyConfigBackup(const String &j) {
       evenLightCalibrated = true;
       evenDateSet(backupStr(j, "evenDate", ""));
       evenLightEnabled = backupBool(j, "evenLight", false);
+      evenTopDs = backupClamp(backupNum(j, "evenTop", evenTopDs), EVEN_TOP_DS_MIN, EVEN_TOP_DS_MAX);
     }
   }
   /* K9: a 0.17 backup nearly always says "slicerOn":false - 0.17's default, stored on

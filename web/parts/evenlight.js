@@ -52,6 +52,8 @@ const evenSend=async()=>{
 /* The measuring print runs with even light off, the check with it on. */
 const evenPrint=async check=>{
   if(uiBusy()){evenUi.note='The printer is busy - wait until it finishes.';return evenDraw();}
+  /* At 0.10 mm the printer takes every second layer and no longer knows this model as the test. */
+  if(connectConfig&&+connectConfig.layerHeight>0.06){evenUi.note='The test prints at 0.05 mm. Set Layer height to 0.05 in Settings, then come back.';return evenDraw();}
   evenUi.work='Sending the test to the printer...';evenUi.note='';evenDraw();
   try{
     evenInfo=await evenPost(check?{enabled:1}:{enabled:0,top_ds:Math.round(evenUi.top*10)});
@@ -86,7 +88,7 @@ const evenDraw=()=>{
     '<p>20 places on the screen, 8 squares in each. Every square gets less light than the one before it. Where the light is weak, fewer squares grow.</p>'+
     '<div class="evenTm"><span>Longest square</span><input id="evenTop" type="number" step="0.5" min="'+EVEN_FLOOR+'" max="60" value="'+u.top+'"><span>s</span><span class="hint">shortest '+evenSec(t[7])+'</span></div>'+
     '<p class="hint">'+(R?'Suggested from your resin: 1.3 &times; its '+evenSec(R)+'. ':'')+'Change it only if you know this resin needs more or less. The result screen tells you if it was too short or too long.</p>'+
-    '<p class="hint">About 14 min, 1.1 ml of resin. Strain the resin afterwards: squares that did not grow can leave bits in the vat.</p>'+
+    '<p class="hint">About 14 min, 1.1 ml of resin. Strain the resin afterwards: squares that did not grow can leave bits in the vat. While the squares are lit the dashboard waits; Stop works between layers or at the printer.</p>'+
     '<div class="evenRow">'+evenBtn('print','Print the test')+evenBtn('have','I have the print',1)+evenBtn('close','Close',1)+'</div>';
   else if(u.s===2)h+='<p>Hold the part with the arrow pointing up. Tap a place and pick how many squares stand there.</p>'+evenGrid('v')+
     '<div class="evenRow">'+evenBtn('result','Next')+evenBtn('back1','Back',1)+evenBtn('close','Close',1)+'</div>';
@@ -118,17 +120,21 @@ const evenDraw=()=>{
   if(u.note)h+='<p class="evenWarn" style="margin-top:12px">'+esc(u.note)+'</p>';
   $('evenBody').innerHTML=h;};
 
-/* The block in Settings > Printer. */
+/* The block in Settings > Print. The switch is a field of the settings form, and a disabled field
+   reads there as "off": so whether it may be used comes with the settings themselves
+   (evenFromConfig), not only from the separate /api/evenlight answer that follows. */
+const evenFromConfig=c=>{if(!evenInfo||!evenInfo.pct)evenInfo={calibrated:!!c.evenLightCalibrated,enabled:!!c.evenLight,date:c.evenLightDate||'',pct:null};
+  else{evenInfo.calibrated=!!c.evenLightCalibrated;evenInfo.enabled=!!c.evenLight;}evenSettings();};
 const evenSettings=()=>{const i=evenInfo,box=$('evenState');if(!box||!i)return;
   const cb=$('cfgEvenLight');cb.disabled=!i.calibrated||cb.form.querySelector('button[type=submit]').disabled;cb.checked=!!i.enabled;
   box.innerHTML=!i.calibrated?'Not calibrated. The screen may be weaker near its edges; one 14 min test print measures it.':
-    '<span class="evenOk">Calibrated'+(i.date?' '+esc(i.date):'')+'.</span> Weakest place needs '+(100/Math.min(...i.pct)).toFixed(1)+'&times; more light than the strongest.'+(i.enabled?'':' Turned off: prints use the same light everywhere.');
+    '<span class="evenOk">Calibrated'+(i.date?' '+esc(i.date):'')+'.</span>'+(i.pct?' Weakest place needs '+(100/Math.min(...i.pct)).toFixed(1)+'&times; more light than the strongest.':'')+(i.enabled?'':' Turned off: prints use the same light everywhere.');
   $('evenBtns').innerHTML=!i.calibrated?'<button type="button" data-ev="1">Calibrate</button>':
     '<button type="button" class="button secondary" data-ev="4">Check</button><button type="button" class="button secondary" data-ev="1">Measure again</button>';};
-const evenLoad=async()=>{try{evenInfo=await api('/api/evenlight',null,8000);evenSettings();}catch(e){}};
+const evenLoad=async()=>{try{evenInfo=await api('/api/evenlight',null,8000);evenSettings();return true;}catch(e){return false;}};
 
 const evenOpen=async step=>{
-  await evenLoad();if(!evenInfo)return msg('Could not read the printer.',true);
+  if(!await evenLoad())return msg('Could not read the printer.',true);
   const k=evenLs()||{},R=evenR();
   const ok=a=>Array.isArray(a)&&a.length===20&&a.every(n=>n>=0&&n<=8)?a:null;
   evenUi={s:step,v:ok(k.v)||Array(20).fill(0),w:ok(k.w)||Array(20).fill(0),z:0,rnd:+k.rnd||0,note:'',work:'',

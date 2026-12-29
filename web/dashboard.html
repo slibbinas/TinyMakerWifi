@@ -6659,7 +6659,7 @@ const loadConfig=async()=>{loadWifiSaved();
      else          {bg=bdg('off','not calibrated');
                       st='estimates are raw geometry';}
      $('calState').innerHTML=st;
-     const slot=$('calBadgeSlot'); if(slot)slot.innerHTML=bg;} $('cfgLowResinPause').checked=!!c.lowResinPause; $('cfgAskRefill').checked=!!c.askRefill;evenLoad();
+     const slot=$('calBadgeSlot'); if(slot)slot.innerHTML=bg;} $('cfgLowResinPause').checked=!!c.lowResinPause; $('cfgAskRefill').checked=!!c.askRefill;evenFromConfig(c);evenLoad();
      /* `previewFlip` nebeskaitom: „as printed" isimtas (V 08-14). Printeryje laukas dar
         yra, bet pultas juo nebesiremia ir formoje jo nebesiuncia. */
      $('cfgResumeEnabled').checked=!!c.resumeEnabled; $('cfgResumePrecise').checked=!!c.resumePrecise; $('cfgUiTimeout').value=c.uiTimeoutSecs; setDryRunButton(!!c.dryRun); $('cfgWifiEnabled').checked=!!c.wifiEnabled; $('cfgWebDashboardEnabled').checked=!!c.webDashboardEnabled; $('cfgBootUpdateCheck').checked=!!c.bootUpdateCheck; $('cfgStatsPing').checked=!!c.statsPing;
