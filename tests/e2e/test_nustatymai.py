@@ -357,3 +357,83 @@ def test_firmware_failas_atsaukiamas(namai, tmp_path):
     p.wait(1500)
     assert not sent
     assert not p.js("document.getElementById('updUploadButton').disabled")
+
+
+# ---------- Even light ----------
+
+EVEN = "fetch('/api/evenlight',{cache:'no-store'}).then(r=>r.json())"
+EVEN_COUNTS = [3, 5, 6, 6, 4, 4, 6, 7, 7, 6, 4, 6, 7, 7, 6, 3, 5, 6, 6, 5]
+
+
+def even_open(p):
+    pane(p, 'print')
+    p.until("document.getElementById('evenBtns').children.length>0")
+    p.click('#evenBtns button')
+    p.until("!document.getElementById('evenModal').classList.contains('hidden')")
+
+
+def even_counts(p, key, counts):
+    """Tap every place and pick its number, as a person does."""
+    for i, n in enumerate(counts):
+        p.click("#evenBody [data-z='%d']" % i)
+        p.click("#evenBody [data-n='%d']" % n)
+    assert p.js("JSON.stringify(evenUi.%s)" % key) == json.dumps(counts, separators=(',', ':'))
+
+
+@pytest.mark.stendas(WRITES)
+def test_even_light_kalibravimas(namai):
+    """Nekalibruotame printeryje „Even light“ varnelė užrakinta; suvedus atspausdinto testo
+    kvadratėlius ir paspaudus „Turn on even light“, printeris gauna žemėlapį, o patikros
+    skaičiai jį pataiso."""
+    p = namai
+    pane(p, 'print')
+    p.until("document.getElementById('evenBtns').children.length>0")
+    assert p.js("document.getElementById('cfgEvenLight').disabled") and 'Not calibrated' in p.text('evenState')
+    p.shot('Even light: nekalibruota', ('.evenBox',))
+    p.click('#evenBtns button')
+    p.until("!document.getElementById('evenModal').classList.contains('hidden')")
+    p.shot('Even light: testo spausdinimas', ('.evenCard',))
+    p.click("#evenBody [data-a='have']")
+    even_counts(p, 'v', EVEN_COUNTS)
+    p.click("#evenBody [data-a='result']")
+    assert '2.0× more light' in p.text('evenBody')
+    p.shot('Even light: rezultatas', ('.evenCard',))
+    p.click("#evenBody [data-a='on']")
+    p.until("evenUi.s===4")
+    e = p.js(EVEN)
+    assert e['calibrated'] and e['enabled'] and max(e['pct']) == 100 and e['pct'][0] == 100 and e['pct'][7] == 51
+    # the check: one corner still grows fewer squares, the middle more
+    p.click("#evenBody [data-a='have2']")
+    even_counts(p, 'w', [5, 5, 5, 5, 4, 5, 6, 7, 6, 5, 5, 6, 6, 6, 5, 5, 5, 5, 5, 3])
+    assert 'differ by 4 squares' in p.text('evenBody')
+    p.click("#evenBody [data-a='fix']")
+    p.until("evenUi.s===7")
+    f = p.js(EVEN)
+    assert f['pct'][7] < e['pct'][7] and f['pct'][19] > e['pct'][19] and max(f['pct']) == 100
+    p.click("#evenBody [data-a='done']")
+    p.click("#evenBody [data-a='close']")
+    assert not p.js("document.getElementById('cfgEvenLight').disabled") and 'Calibrated' in p.text('evenState')
+    p.shot('Even light: sukalibruota', ('.evenBox',))
+
+
+@pytest.mark.stendas(WRITES)
+def test_even_light_testo_spausdinimas(namai):
+    """„Print the test“ pats nusiunčia testo modelį į kortelę, išjungia išlyginimą matavimui ir
+    paklausia, ar pradėti spausdinti; per trumpas ar per ilgas laikas siūlo kartoti su kitu."""
+    p = namai
+    even_open(p)
+    p.click("#evenBody [data-a='print']")
+    p.until("!document.getElementById('confirmModal').classList.contains('hidden')", 40000)
+    assert 'Start this print' in p.text('confirmText')
+    assert 'Even-light-test' in p.js("fetch('/api/files').then(r=>r.json()).then(j=>j.items.map(i=>i.name).join(','))")
+    assert p.js(EVEN)['enabled'] is False
+    p.js("(()=>{uiConfirmClose(false);return 1})()")
+    even_open(p)
+    p.click("#evenBody [data-a='have']")
+    even_counts(p, 'v', [0] + EVEN_COUNTS[1:])
+    p.click("#evenBody [data-a='result']")
+    assert '1 place has no squares' in p.text('evenBody') and 'Print again at 16.0 s' in p.text('evenBody')
+    p.click("#evenBody [data-a='back2']")
+    even_counts(p, 'v', [8] + EVEN_COUNTS[1:])
+    p.click("#evenBody [data-a='result']")
+    assert 'all 8 squares grew' in p.text('evenBody') and 'Print again at 7.5 s' in p.text('evenBody')

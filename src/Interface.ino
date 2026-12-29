@@ -644,7 +644,7 @@ int advancedGroupItemCount(int g) {
   // to confirm, and the dashboard already asks before doing it (same split as
   // boot animations - the printer picks, the dashboard manages).
   if (g == 2) return 12;
-  if (g == 3) return 2;  // idle timeout, boot animation
+  if (g == 3) return 3;  // idle timeout, boot animation, even light
   return 0;
 }
 
@@ -667,6 +667,7 @@ int advancedGroupItem(int g, int pos) {
   if (g == 3) {
     if (pos == 1) return 1;   // Idle timeout
     if (pos == 2) return 10;  // Boot animation
+    if (pos == 3) return 19;  // Even light
   }
   return 1;
 }
@@ -694,6 +695,7 @@ String advancedLabel(int item) {
   if (item == 16) return "Warn (ml)";    // 0.17 #40: low-resin WARN level
   if (item == 17) return "Resin profile";  // 0.17 0-16
   if (item == 18) return "LCD test";       // 1.1 LCD-test: mask screen patterns
+  if (item == 19) return "Even light";     // on/off only; the calibration is on the dashboard
   return "";
 }
 
@@ -719,6 +721,7 @@ String advancedValue(int item) {
   if (item == 11) return webDashboardEnabled ? "On" : "Off";
   if (item == 12) return mqttEnabled ? "On" : "Off";
   if (item == 13) return resumeEnabled ? "On" : "Off";
+  if (item == 19) return !evenLightCalibrated ? "Calibrate on web" : evenLightEnabled ? "On" : "Off";
   if (item == 14) return resumePrecise ? "Precise" : "Balanced";
   if (item == 15) return String(pauseLiftMm) + " mm";
   if (item == 16) return String(lowResinWarnMl) + " ml";
@@ -850,6 +853,8 @@ void advancedOptionsSelect() {
     if (lowResinThresholdMl > 8) lowResinThresholdMl = 3;
   } else if (id == 6) {
     askRefillEnabled = !askRefillEnabled;
+  } else if (id == 19) {
+    if (evenLightCalibrated) evenLightEnabled = !evenLightEnabled;
   } else if (id == 7) {
     // No mutation here - the prompt asks first, and the toggle is applied
     // only on the confirmed reboot (applyWifiToggleAndReboot).

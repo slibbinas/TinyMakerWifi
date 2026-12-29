@@ -187,7 +187,8 @@ function delStatus(s){
    Web control off, no SD card, a resin-refill pause, a stop or an unpack in progress.
    tmDemo.force fields overwrite the status the demo printer reports; offline makes it stop
    answering; finish() ends the running print as finished. The public demo never touches it. */
-window.tmDemo={force:{},offline:false,finish:function(){if(sim)sim.startMs-=1e9;}};
+window.tmDemo={force:{},offline:false,finish:function(){if(sim)sim.startMs-=1e9;},
+  even:{calibrated:false,enabled:false,date:'',topDs:100,steps:[100,84,71,60,50,42,36,30],pct:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}};
 function forced(s){var f=window.tmDemo.force;for(var k in f)s[k]=f[k];return s;}
 function currentStatus(){
   var s=Object.assign({},STATUS);
@@ -362,6 +363,19 @@ function route(path,opt){
     if(path.indexOf('/api/resume/accept')===0&&startSim(rp.model,CONFIG.dryRun))
       sim.startMs-=rp.layer*sim.secsPerLayer*1000;   // carries on from the finished layers
     return jresp({ok:true});}
+  if(path.indexOf('/api/evenlight')===0){
+    var ev=window.tmDemo.even;
+    if((opt.method||'GET')!=='GET'){
+      if(sim)return jresp({ok:false,error:'printer busy'},409);
+      var ep=bodyVal('pct'),et=bodyVal('top_ds'),en2=bodyVal('enabled');
+      if(ep){var em=ep.split(',').map(Number);
+        if(em.length!==20||em.some(function(x){return !(x>=20&&x<=100);})||em.indexOf(100)<0)return jresp({ok:false,error:'pct: 20 numbers of 20..100, the weakest place 100'},400);
+        ev.pct=em;ev.calibrated=true;ev.date=bodyVal('date');}
+      if(en2==='1'&&!ev.calibrated)return jresp({ok:false,error:'not calibrated'},409);
+      if(et)ev.topDs=+et;
+      if(en2)ev.enabled=en2==='1';
+      CONFIG.evenLight=STATUS.evenLight=ev.enabled;}
+    return jresp(Object.assign({ok:true},ev));}
   if(path.indexOf('/api/vat/refilled')===0){STATUS.vatRemainingMl=CONFIG.vatMl;return jresp({ok:true,vatRemainingMl:CONFIG.vatMl});}
   if(path.indexOf('/api/update/install')===0)return jresp({ok:false,error:'Demo mode: the update flow needs a real printer'},400);
   if(path.indexOf('/api/update')===0)return jresp(UPDATE);

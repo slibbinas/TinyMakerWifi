@@ -1919,7 +1919,11 @@ String configJson() {
   out += askRefillEnabled ? "true" : "false";
   out += ",\"evenLight\":";
   out += evenLightEnabled ? "true" : "false";
-  out += ",\"previewFlip\":";
+  out += ",\"evenLightCalibrated\":";
+  out += evenLightCalibrated ? "true" : "false";
+  out += ",\"evenLightDate\":\"";
+  out += evenLightDate;
+  out += "\",\"previewFlip\":";
   out += previewFlip ? "true" : "false";
   out += ",\"uiTimeoutSecs\":";
   out += String(uiTimeoutSecs);
@@ -2047,7 +2051,7 @@ void applyConfigRequest() {
   // the form gets cleared by it.
   slicerModuleOn = formCheck("slicer_on", slicerModuleOn);
   askRefillEnabled = formCheck("ask_refill", askRefillEnabled);
-  evenLightEnabled = formCheck("even_light", evenLightEnabled);
+  evenLightEnabled = formCheck("even_light", evenLightEnabled) && evenLightCalibrated;
   previewFlip = formCheck("preview_flip", previewFlip);
   uiTimeoutSecs = formLong("ui_timeout", uiTimeoutSecs, 0, 3600);
   /* Dry run yra REZIMAS, ne formos nustatymas: ji jungia atskiras
@@ -2671,6 +2675,66 @@ void handleApiVatRefilled() {
   String out = "\"vatRemainingMl\":";
   out += String(vatRemaining(), 1);
   sendApiOk(out);
+}
+
+// Even light calibration (Settings > Printer > Even light).
+//   GET  /api/evenlight   {"calibrated":b,"enabled":b,"date":"YYYY-MM-DD","topDs":n,
+//                          "steps":[8 percents of topDs],"pct":[20 percents, rows from the arrow side]}
+//   POST /api/evenlight   any of: pct=<20 numbers, comma separated> date=YYYY-MM-DD
+//                         top_ds=<30..600> enabled=0|1
+// Its own route, not /api/config fields: the map is written by the calibration window in
+// one step, and a config Save must never carry a stale copy of it.
+String evenLightJson() {
+  String out = "\"calibrated\":";
+  out += evenLightCalibrated ? "true" : "false";
+  out += ",\"enabled\":";
+  out += evenLightEnabled ? "true" : "false";
+  out += ",\"date\":\"";
+  out += evenLightDate;
+  out += "\",\"topDs\":";
+  out += String(evenTopDs);
+  out += ",\"steps\":[";
+  for (int k = 0; k < ZONE_STEPS; k++) { if (k) out += ','; out += String(zoneStepPct[k]); }
+  out += "],\"pct\":[";
+  for (int i = 0; i < 20; i++) { if (i) out += ','; out += String(evenPct[i / 5][i % 5]); }
+  out += "]";
+  return out;
+}
+
+void handleApiEvenLight() {
+  sendApiOk(evenLightJson());
+}
+
+void handleApiEvenLightSet() {
+  if (rejectIfWebControlOff()) return;
+  if (rejectIfBusy()) return;
+  uint8_t m[20];
+  const bool newMap = server.hasArg("pct");
+  if (newMap && !evenMapParse(server.arg("pct"), m)) {
+    sendApiError(400, "pct: 20 numbers of 20..100, the weakest place 100");
+    return;
+  }
+  long top = evenTopDs;
+  if (server.hasArg("top_ds")) {
+    top = server.arg("top_ds").toInt();
+    if (top < EVEN_TOP_DS_MIN || top > EVEN_TOP_DS_MAX) {
+      sendApiError(400, "top_ds: 30..600");
+      return;
+    }
+  }
+  if (server.hasArg("enabled") && server.arg("enabled") == "1" && !newMap && !evenLightCalibrated) {
+    sendApiError(409, "not calibrated");
+    return;
+  }
+  if (newMap) {
+    memcpy(evenPct, m, 20);
+    evenLightCalibrated = true;
+    evenDateSet(server.arg("date"));
+  }
+  evenTopDs = top;
+  if (server.hasArg("enabled")) evenLightEnabled = server.arg("enabled") == "1";
+  saveDeviceConfig();
+  sendApiOk(evenLightJson());
 }
 
 // POST /api/vat/weight  body: grams=<full vat on the scale>
@@ -6126,6 +6190,8 @@ void network_setup() {
   server.on("/api/discord/test", HTTP_POST, handleApiDiscordTest);
   server.on("/api/print/start", HTTP_POST, handleApiPrintStart);
   server.on("/api/vat/refilled", HTTP_POST, handleApiVatRefilled);
+  server.on("/api/evenlight", HTTP_GET, handleApiEvenLight);
+  server.on("/api/evenlight", HTTP_POST, handleApiEvenLightSet);
   server.on("/api/thanks/seen", HTTP_POST, handleApiThanksSeen);   // 1.0.0 K8
   server.on("/api/vat/weight", HTTP_POST, handleApiVatWeight);   // 0.17 0-16
   server.on("/api/resin/calibrate", HTTP_POST, handleApiResinCalibrate);   // R-cal 0.17

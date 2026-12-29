@@ -73,6 +73,7 @@ Key `/api/status` fields (additive; ignore unknowns):
 | `vatRemainingMl`, `vatText`, `vatLow` | resin-in-VAT estimate + low flag |
 | `vatGrams` | the same estimate in grams, using the configured resin density (R-cal, 0.17). `vatText` deliberately stays ml-only so older clients render unchanged |
 | `webControl`, `askRefill` | runtime toggles |
+| `evenLight` | even light is on: bright places of the screen go dark earlier within a layer (needs a calibration, see `/api/evenlight`) |
 | `importFail` | the last import that failed since boot: `{"n":<counter>,"name":"<model>"}`, `null` when none. `/upload` answers `queued` before the unpack starts, so this is the only place a client learns that it failed: remember `n` before the upload, a higher one means this import (1.1.1) |
 | `sdJob`, `sdJobName`, `sdJobDone`, `sdJobTotal` | what the SD job is doing right now - `import` (unpacking an upload), `delete` (the printer's own menu delete) or `empty` (emptying the trash, `sdJobName` "trash") - the model it concerns, and how far it is (`0/0` = this job has no count). Lets every open dashboard show "Unpacking X 60/826" instead of the presser knowing and the observers guessing (1-32, SD-prog, 0.17) |
 | `slicerOn` | the browser slicer module is switched on (SL-mod, 0.17). Also in `/api/config`; polled here so a second dashboard notices the switch within one poll |
@@ -272,6 +273,8 @@ dashboard's own `X-TinyMaker` header.
 | `/api/resin-profile/delete` | POST | `name=<slug>` - deletes the file; for a built-in this drops the overlay and restores the factory values |
 | `/api/resin-profile/rename` | POST | `name=<slug>&to=<slug>[&display=<label>]` - SD-card profiles only (409 for a built-in). The name a human reads lives inside the file, so `display` is what actually changes on screen (up to 40 characters; longer is cut); without it the stored label is kept. `to` may equal `name` (a label-only change: the slug drops capitals and punctuation). The rewrite goes through a temporary file, so no failure can leave the card without a copy of the profile |
 | `/api/vat/weight` | POST | `grams=<full vat on the scale>` - sets the remaining resin from a weighing, using the empty-vat weight (`vatEmptyG`) and the profile's density |
+| `/api/evenlight` | GET | even light calibration: `calibrated`, `enabled`, `date`, `topDs` (light-zone test, time of its longest square in deciseconds), `steps` (percent of that time for each of the test's 8 squares), `pct` (20 numbers: percent of the exposure each of the 5 x 4 places of the screen gets, rows from the arrow side of the test part; all 0 = not calibrated) |
+| `/api/evenlight` | POST | any of `pct=<20 numbers of 20..100, comma separated, the weakest place 100>`, `date=YYYY-MM-DD`, `top_ds=<30..600>`, `enabled=0\|1`. `400` for a map that is not usable, `409` for `enabled=1` without a calibration or while the printer is busy. The dashboard's calibration window (Settings > Print > Even light) is its only user |
 
 All four mutating resin routes are idle-only (`rejectIfBusy`) and also refuse
 while a power-loss resume is pending (409): the second half of an interrupted
