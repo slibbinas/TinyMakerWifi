@@ -3371,7 +3371,8 @@ const sdFitRows=()=>{
           list.classList.add('tight');
           const a=auk-(pries-H(eilutes[0])), t=gap();
           const glaudziai=Math.min(n,Math.floor((vieta+t-priedas)/(a+t)));
-          if(glaudziai<=laisvai)list.classList.remove('tight');
+          // Tight only where the selected row is: the other pages have no buttons to make room for.
+          if(glaudziai<=laisvai||!selEl)list.classList.remove('tight');
           n=Math.max(laisvai,glaudziai);
         }
       }
