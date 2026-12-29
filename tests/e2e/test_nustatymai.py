@@ -542,3 +542,25 @@ def test_even_light_atsaukus_ir_sustabdzius(namai):
     p.js("api('/api/print/stop',{method:'POST'}).then(()=>1)")
     p.until("!evenJob()", 25000)
     assert p.js(EVEN)['enabled'] is True and p.js("document.getElementById('evenBanner').classList.contains('hidden')")
+
+
+@pytest.mark.stendas(WRITES)
+def test_even_light_pakeista_kitur(namai):
+    """Kitame įrenginyje sukalibruota ar paleista: pultas nelūžta su sena istorija, o testas,
+    paleistas iš SD sąrašo su išjungtu „Even light“, laikomas matavimu, ne patikra."""
+    p = namai
+    p.js("evenLoad()")
+    assert p.js("evenInfo.history.length") == 0
+    # another browser calibrates and turns the evening off; this one only reloads its settings
+    p.js("api('/api/evenlight',{method:'POST',body:new URLSearchParams({pct:'%s',date:'2026-12-28',top_ds:100,enabled:0})}).then(()=>1)" % ','.join(map(str, EVEN_PCT)))
+    p.js("evenFromConfig({evenLightCalibrated:true,evenLight:false,evenLightDate:'2026-12-28'})")
+    assert p.js("evenInfo.history===undefined") and 'Calibrated' in p.text('evenState')
+    p.js("evenLoad()")
+    assert 'Default' in p.text('evenState')
+    p.js("evenUpload(evenZip()).then(()=>1)")
+    p.until("!uiBusy()&&!statusData.busy", 20000)
+    p.wait(3000)
+    p.js("evenPost({measure:0,top_ds:90}).then(()=>1)")
+    p.js("api('/api/print/start?name=Even-light-test',{method:'POST'}).then(()=>1)")
+    p.until("!!evenJob()", 20000)
+    assert p.js("evenJob().k") == 'cal' and p.js("evenJob().top") == 9

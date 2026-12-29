@@ -6119,7 +6119,7 @@ const startPrint=async(nameEnc,force,asked)=>{const name=decodeURIComponent(name
      try bloke paskelbtas `const` jame nematomas, ir kvietimas nutrauktu visa `finally`
      (kartu ir mygtuku atrakinima). Taip ir buvo: pranesimas kabodavo, o pultas likdavo
      uzrakintas iki puslapio perkrovimo (V 08-18). */
-  let startSnackDone=()=>{};
+  let startSnackDone=()=>{},anyway=false;
   /* Busenos eilute perpiesama CIA PAT: ji atsinaujina tik per apklausa, o ta
      paruosimo metu daznai nespeja - zmogui atrode, kad uzsirakino mygtukai ir
      daugiau nieko (V 08-18). */
@@ -6181,7 +6181,7 @@ const startPrint=async(nameEnc,force,asked)=>{const name=decodeURIComponent(name
      `startSnackDone` lieka tuscia funkcija - ja kviecia `finally`. */
   try{
   const r=await api('/api/print/start?name='+enc(name)+(force?'&force=1':''),{method:'POST'},8000);
-  if(r&&r.warning==='low_resin'){if(await uiConfirm('Low resin: ~'+r.vatRemainingMl+' ml left in the VAT (estimate).\nStart anyway?'))startPrint(nameEnc,true);return;}
+  if(r&&r.warning==='low_resin'){if(await uiConfirm('Low resin: ~'+r.vatRemainingMl+' ml left in the VAT (estimate).\nStart anyway?'))anyway=true;return;}
   /* Toliau - be snacko: homing'as yra spausdinimo dalis, ir busenos eilute ji
      ivardija („Homing"). Skaiciaus ten nera ir negali buti - kelias iki galinio
      jungiklio nezinomas (V 08-18). */
@@ -6200,7 +6200,9 @@ const startPrint=async(nameEnc,force,asked)=>{const name=decodeURIComponent(name
       msg('Start not confirmed - check the printer.',true);return;
     }
     msg(e.message,true);}
-  }finally{ startSnackDone(); startBusy=false; bgJob=''; syncActionLocks(); }};
+  }finally{ startSnackDone(); startBusy=false; bgJob=''; syncActionLocks();
+    /* Only now: while startBusy was set, the second start was refused as busy. */
+    if(anyway)await startPrint(nameEnc,true); }};
 // This window is moving an item to the trash: rows stay locked until the
 // printer answers (SD-trash made it one rename, so this lasts a moment).
 let deleteBusy=false;

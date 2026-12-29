@@ -74,11 +74,11 @@ const evenSend=async()=>{const u=evenUi,seq=++evenSeq,mine=()=>seq===evenSeq,s0=
     u.stage=2;evenDraw();
   }catch(e){if(!mine())return;u.scr='print';u.note=e.message||'Could not send the test.';evenDraw();}};
 
-const evenStart=async()=>{const u=evenUi;
-  evenJob({k:u.k,st:'print',a:null,top:u.top,t:Date.now(),last:statusData&&statusData.lastPrint?statusData.lastPrint.at:0});
+const evenStart=async()=>{const u=evenUi,last=statusData&&statusData.lastPrint?statusData.lastPrint.at:0;
   $('evenModal').classList.add('hidden');
   await startPrint(enc(EVEN_MODEL.name),false,true);
-  if(!(statusData&&statusData.busy)){evenJob(null);u.note='The print has not started.';evenShow();}
+  if(evenOwn(statusData))evenJob({k:u.k,st:'print',a:null,top:u.top,t:Date.now(),last});
+  else if(!evenJob()){u.note='The print has not started.';evenShow();}
   evenSettings();evenBanner();};
 
 /* What each place needs, from the counts: the shortest square that still stands there. In the
@@ -157,7 +157,9 @@ const evenCheckResult=cancel=>{const a=evenUi.a,d=Math.max(...a)-Math.min(...a),
 /* The block in Settings > Print. Its switch is not a field of the settings form: it acts at once,
    as the rest of the block does. Whether it may be used comes with the settings (evenFromConfig),
    the calibrations themselves with the /api/evenlight answer that follows. */
-const evenFromConfig=c=>{evenInfo=Object.assign(evenInfo||{},{calibrated:!!c.evenLightCalibrated,enabled:!!c.evenLight,date:c.evenLightDate||''});evenSettings();};
+const evenFromConfig=c=>{evenInfo=Object.assign(evenInfo||{},{calibrated:!!c.evenLightCalibrated,enabled:!!c.evenLight,date:c.evenLightDate||''});
+  if(evenInfo.history&&evenInfo.calibrated!==evenInfo.history.length>0)delete evenInfo.history;   // changed elsewhere: wait for the fresh list
+  evenSettings();};
 const evenLocked=()=>!(evenInfo&&evenInfo.calibrated&&evenInfo.history)||!!evenJob();
 const evenSettings=()=>{const i=evenInfo,box=$('evenState');if(!box||!i)return;
   const j=evenJob(),cb=$('cfgEvenLight'),off=cb.form.querySelector('button[type=submit]').disabled,h=i.history,on=i.enabled;
@@ -179,10 +181,13 @@ const evenBanner=()=>{const j=evenJob(),s=statusData||{},el=$('evenBanner'),show
   if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}el.classList.toggle('hidden',!show);};
 /* Every status: a test that starts (from here, from another browser or from the SD list) becomes a
    job, and its end asks for the counts. A stopped test ends the job. */
-const evenStatus=s=>{let j=evenJob();const own=!!s.busy&&!s.dryRun&&s.model===EVEN_MODEL.name;
-  if(own&&(!j||j.st==='count')){
-    if(evenInfo&&evenInfo.steps)j=evenJob({k:evenInfo.measure?'cal':'chk',st:'print',a:null,top:evenInfo.topDs/10,t:Date.now(),last:s.lastPrint?s.lastPrint.at:0});
-    else if(!evenAsked){evenAsked=true;evenLoad();}}
+const evenOwn=s=>!!s&&!!s.busy&&!s.dryRun&&s.model===EVEN_MODEL.name;
+const evenAdopt=async last=>{if(evenAsked)return;evenAsked=true;const ok=await evenLoad();evenAsked=false;const j=evenJob(),i=evenInfo;
+  if(!ok||!evenOwn(statusData)||j&&j.st==='print')return;
+  /* With even light off the test measures the bare screen, whatever it was sent for. */
+  evenJob({k:i.enabled&&!i.measure?'chk':'cal',st:'print',a:null,top:i.topDs/10,t:Date.now(),last});evenSettings();evenBanner();};
+const evenStatus=s=>{const j=evenJob();
+  if(evenOwn(s)&&(!j||j.st==='count'))evenAdopt(s.lastPrint?s.lastPrint.at:0);
   else if(j&&j.st==='print'&&!s.busy&&!s.resumePending){
     const p=s.lastPrint,late=Date.now()-j.t>15000;   // right after the start an old answer may still say idle
     if((p&&p.name===EVEN_MODEL.name&&p.at!==j.last)||late){
@@ -227,7 +232,7 @@ $('evenBody').addEventListener('click',async e=>{
   if(a==='on')return evenSave(evenNeed(u.a),'Even light is on.');
   if(a==='fix')return evenSave(evenNeed(u.a,true),'Calibration corrected. Check it once more.');
   if(a==='use'){evenHide();return evenSet(u.sel<0?{enabled:0}:{use:u.sel,date:evenInfo.history[u.sel].date});}
-  if(a==='del'){const i=u.ask;u.ask=-1;await evenSet({delete:i,date:evenInfo.history[i].date});
+  if(a==='del'){const i=u.ask;if(i<0)return;u.ask=-1;await evenSet({delete:i,date:evenInfo.history[i].date});
     if(!evenInfo.history.length)return evenHide();u.sel=evenInfo.enabled?evenInfo.use:-1;}
   else if(a==='keep')u.ask=-1;
   else if(a==='have'){u.scr='count';keep();}

@@ -1416,7 +1416,7 @@ String backupEscape(const String &v) {
 
 String buildConfigBackupJson(bool includeSecrets = true) {
   String out = "{\"backupVersion\":1,\"firmware\":\"";
-  out.reserve(2560);   // ~127 appends; one caller runs with TLS allocated
+  out.reserve(3072);   // ~127 appends; one caller runs with TLS allocated
 #ifdef FIRMWARE_VERSION
   out += FIRMWARE_VERSION;
 #endif

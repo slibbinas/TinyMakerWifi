@@ -2721,6 +2721,7 @@ void handleApiEvenLight() {
 void handleApiEvenLightSet() {
   if (rejectIfWebControlOff()) return;
   if (rejectIfBusy()) return;
+  if (rejectIfResumePending()) return;   // the interrupted print goes on with the light it began with
   uint8_t m[20];
   const bool newMap = server.hasArg("pct");
   if (newMap && !evenMapParse(server.arg("pct"), m)) {
