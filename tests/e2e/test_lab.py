@@ -164,7 +164,7 @@ class Lab:
     def settle_time(self, t=7.8):
         """Strips, first layers and cubes done."""
         self.page.evaluate("""t=>{const{S}=labUi.test.state(),d=o=>({st:'done',t,base:35,model:'',a:{},ph:[],note:'',...o});
-          S.found=t;S.res.strip=d({a:{bar:'6'}});S.res.base=d();S.res.time=d();S.scr='path';labUi.test.draw()}""", t)
+          S.found=t;S.res.strip=d({a:{bar:'6'}});S.res.base=d();S.res.time=d();S.res.edges=d();S.scr='path';labUi.test.draw()}""", t)
 
 
 @pytest.fixture
@@ -189,7 +189,7 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     assert lab.page.locator('#labHost [data-resin]').count() == 0          # a new user starts empty
     lab.new(clear=True)
     lab.strips()
-    for t, inside, bottom in ((11.9, 'clog', 'flat'), (9.8, 'clog', 'flat'), (7.7, 'part', 'flat'), (5.6, 'open', 'bow')):
+    for t, inside, bottom in ((11.9, 'clog', 'flat'), (9.8, 'clog', 'flat'), (7.7, 'part', 'flat')):
         if t == 11.9:
             lab.start('time')
         assert '%.1f s' % t in lab.text()
@@ -204,7 +204,12 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
             lab.page.locator('#labHost #nt').fill('corners <b>fine</b>')
         lab.go('eval')
         lab.page.locator('#labHost [data-adv="0"]').click()
-    assert 'found 7.7 s' in lab.text()                               # the answer of the real resin this came from
+    lab.print_()                                                     # the last button led to the edges
+    lab.judge('Screen edges')
+    lab.answer(stick='yes')
+    lab.go('eval')
+    assert 'Resin time: 7.7 s' in lab.text()                         # the answer of the real resin this came from
+    lab.adv()
     lab.start('town')
     h = lab.page.locator('#labHost')                                 # the part with its numbers: tap one, read about it
     assert h.locator('button.dn').count() == 13 and '1. Checkerboard' in h.locator('.dpop:visible').inner_text()
@@ -292,7 +297,7 @@ def test_visa_eiga_iki_paketo(lab, printer, tmp_path):
     z = zipfile.ZipFile(d.value.path())
     assert z.testzip() is None
     j = json.loads(z.read('tests.json'))
-    assert [t['test'] for t in j['tests']] == ['strip'] + ['time'] * 4 + ['town', 'fine', 'det', 'bend', 'steps', 'steps', 'tall', 'mini']
+    assert [t['test'] for t in j['tests']] == ['strip'] + ['time'] * 3 + ['edges', 'town', 'fine', 'det', 'bend', 'steps', 'steps', 'tall', 'mini']
     assert (j['type'], j['clear'], j['water_washable']) == ('std', True, True)
     assert j['result'] == 7.7 and j['decision'] == 'yes' and j['tests'][3]['note'] == 'corners <b>fine</b>'
     ph = [n for n in z.namelist() if n.startswith('photos/')]
@@ -321,21 +326,21 @@ def test_kitas_irenginys_ir_perkrovimas(lab, printer, browser, tmp_path):
     lab.open()                                                       # the same browser, reloaded
     lab.page.locator('#labHost [data-resin]').click()
     assert 'Shorter: 9.8 s' in lab.text()
-    assert lab.page.locator('#labHost [data-adv="1"]').inner_text() == 'Take 11.9 s'   # good enough: no shorter cube
+    assert lab.page.locator('#labHost [data-adv="1"]').inner_text() == 'Screen edges at 11.9 s'   # good enough: no shorter cube
     two = Lab(browser, printer)
     two.page.locator('#labHost [data-resin]').click()
     two.see('Shorter: 9.8 s')
     two.go('back')
     two.page.wait_for_selector('#labHost .ph img[src^="blob:"]')     # the photo came from the card
-    two.answer(inside='open')
+    two.answer(inside='part')
     two.go('eval')
     two.settled()
     # the first browser now holds an older copy and changes it: it must ask, not overwrite
     lab.go('back')
     lab.page.locator('#labHost dialog', has_text='Changed on another device').wait_for(timeout=15000)
     lab.yes()                                                        # keep the printer's
-    lab.see('Time found: 11.9 s')
-    assert card(printer)[0]['prints'][0]['a']['inside'] == 'open' and two.errors == []
+    lab.see('11.9 s is the longest that works')
+    assert card(printer)[0]['prints'][0]['a']['inside'] == 'part' and two.errors == []
     two.ctx.close()
 
 
@@ -524,6 +529,11 @@ def test_derva_is_printerio(lab, printer):
     lab.answer(stick='yes', inside='open', bottom='flat')
     lab.go('eval')
     lab.page.locator('#labHost [data-adv="0"]').click()
+    lab.print_()
+    lab.judge('Screen edges')
+    lab.answer(stick='yes')
+    lab.go('eval')
+    lab.adv()
     lab.start('town')
     lab.print_()
     lab.judge('Details')
@@ -616,69 +626,130 @@ def test_kita_kortele_nieko_neistrina(lab, printer):
 
 def test_laiko_taisykles(lab):
     """The rule table: what the wizard says after each set of answers."""
-    got = lab.page.evaluate("""() => {const u=labUi.test,c=(t,inside,bottom)=>({t,base:35,model:'cube',a:{stick:'yes',inside,bottom}}),
-      town=(t,thin,win,feel)=>({t,base:35,model:'town',a:{stick:'yes',thin,win,...(feel?{feel}:{})}}),no=(t,base)=>({t,base,model:'cube',a:{stick:'no'}}),
-      g=(...p)=>u.advise(p,14).go.map(x=>[x.t,x.base||0,!!x.end]);
-      return{start:u.stripStart(14,6),clog:g(c(11.9,'clog','flat')),open:g(c(9.8,'open','flat')),bow:g(c(5.6,'part','bow')),
-        found:g(c(9.8,'clog','flat'),c(5.6,'open','bow')),both:g(c(8,'clog','bow')),stick:g(no(9.8,35)),stickMax:g(no(9.8,60)),
-        broken:g(town(7.7,'broken','open')),win:g(town(7.7,'ok','clog')),ok:g(town(7.7,'ok','open')),
-        lim:g(town(7.7,'lim','lim','firm')),soft:g(town(3.5,'lim','lim','soft')),limit:g(town(3.5,'lim','clog','soft')),torn:g(town(3.5,'broken','clog','firm')),
-        full:g(c(8.7,'clog','flat'),town(7.7,'broken','open','firm')),floor:g(town(2,'ok','clog','firm')),
-        two:g(town(3.5,'lim','lim','soft'),town(4.6,'lim','clog','firm')),second:g(town(3.5,'lim','lim','soft'),town(4.6,'lim','lim','firm')),
-        same:g(town(3.5,'lim','lim','soft'),town(3.5,'lim','lim','soft'))}}""")
-    assert got == {'start': 11.9, 'clog': [[9.8, 0, False], [11.9, 0, True]], 'open': [[9.8, 0, True]], 'bow': [[7.7, 0, False]],
-                   'found': [[9.8, 0, True], [7.7, 0, False]], 'both': [[8, 0, False]], 'stick': [[9.8, 40, False]], 'stickMax': [[9.8, 60, False]],
-                   'broken': [[8.8, 0, False]], 'win': [[6.7, 0, False], [7.7, 0, True]], 'ok': [[7.7, 0, True]],
-                   'lim': [[7.7, 0, True]], 'soft': [[3.5, 0, True], [4.6, 0, False]], 'limit': [[3.5, 0, True]], 'torn': [[3.5, 0, True], [4.6, 0, False]],
-                   'full': [[7.7, 0, True]], 'floor': [[2, 0, True]],                          # nowhere longer, nowhere shorter
-                   'two': [[3.5, 0, True], [4.6, 0, True]], 'second': [[4.6, 0, True]], 'same': [[3.5, 0, True], [4.6, 0, False]]}
+    got = lab.page.evaluate("""() => {const u=labUi.test,c=(t,inside,bottom='flat')=>({t,base:35,model:'cube',a:{stick:'yes',inside,bottom}}),
+      e=(t,e='00000000')=>({t,base:35,model:'edges',a:{stick:'yes',e}}),no=(t,base)=>({t,base,model:'cube',a:{stick:'no'}}),M='00000201',
+      g=(...p)=>u.advise(p,14).go.map(x=>x.l+(x.end?' .':'')+(x.both?' both':''));
+      return{start:u.stripStart(14,6),clog:g(c(11.9,'clog')),open:g(c(7.7,'open')),part:g(c(7.7,'part')),bow:g(c(5.6,'part','bow')),
+        up:g(c(7.7,'open'),c(9.8,'open')),ceiling:g(c(7.7,'open'),c(9.8,'clog')),near:g(c(7.7,'open'),c(8.7,'clog')),max:g(c(30,'open')),
+        down:g(c(7.7,'part'),c(5.6,'open','bow')),lower:g(c(7.7,'part'),c(5.6,'open')),between:g(c(9.8,'clog'),c(5.6,'open','bow')),
+        none:g(c(6.5,'clog'),c(5.6,'open','bow')),floor:g(c(2,'clog')),both:g(c(8,'clog','bow')),again:g(c(7.7,'clog'),c(7.7,'part')),
+        stick:g(no(9.8,35)),stickMax:g(no(9.8,60)),
+        whole:g(c(7.7,'part'),e(7.7)),wholeAlone:g(e(7.7)),limit:g(c(7.7,'part'),e(7.7,M)),room:g(c(7.7,'open'),c(9.8,'clog'),e(7.7,M)),
+        roomUp:g(c(7.7,'open'),e(7.7,M)),known:g(c(7.7,'part'),c(5.6,'open'),e(5.6,M)),noRoom:g(c(7.7,'open'),c(8.7,'clog'),e(7.7,M)),
+        back:g(c(7.7,'open'),c(9.8,'clog'),e(7.7,M),c(8.8,'clog')),town:g(c(7.7,'part'),e(7.7),{t:7.7,base:35,model:'town',a:{stick:'yes',thin:'broken',win:'clog'}})}}""")
+    assert got == {
+        'start': 11.9, 'clog': ['Cube at 9.8 s', 'Screen edges at 11.9 s .'], 'open': ['Cube at 9.8 s', 'Screen edges at 7.7 s .'],
+        'part': ['Screen edges at 7.7 s .', 'Cube at 5.6 s'], 'bow': ['Cube at 7.7 s'],
+        'up': ['Cube at 11.9 s', 'Screen edges at 9.8 s .'], 'ceiling': ['Screen edges at 7.7 s .', 'Cube at 8.8 s'],
+        'near': ['Screen edges at 7.7 s .'], 'max': ['Screen edges at 30.0 s .'], 'down': ['Screen edges at 7.7 s .'],
+        'lower': ['Screen edges at 7.7 s .'], 'between': ['Cube at 7.7 s', 'Screen edges at 9.8 s .'], 'none': ['Screen edges at 6.5 s .'],
+        'floor': ['Screen edges at 2.0 s .'], 'both': ['Repeat at 8.0 s'], 'again': ['Screen edges at 7.7 s .', 'Cube at 5.6 s'],
+        'stick': ['Repeat, first layers 40 s'], 'stickMax': ['Repeat, first layers 60 s'],
+        'whole': ['Take 7.7 s .'], 'wholeAlone': ['Take 7.7 s .'], 'limit': ['Take 7.7 s .'], 'room': ['Cube at 8.8 s', 'Take 7.7 s .'],
+        'roomUp': ['Cube at 9.8 s', 'Take 7.7 s .'], 'known': ['Screen edges at 7.7 s', 'Take 5.6 s .'], 'noRoom': ['Take 7.7 s .'],
+        'back': ['Take 7.7 s . both'], 'town': ['Continue .']}
 
 
-def test_smulkmenos_du_spaudiniai(lab, tmp_path):
-    """Fine details, clear and soft: two ways with their price, a second print, then both side by side."""
-    lab.new(clear=True)
-    lab.settle_time(3.5)
+def test_krastu_testas(lab, printer):
+    """An open cube asks for a longer one; the edges say which time the resin gets; Fine details does not change it."""
+    lab.new()
+    lab.strips()
     h = lab.page.locator('#labHost')
+    adv = lambda: h.locator('[data-adv]').all_inner_texts()
+    found = lambda: lab.page.evaluate("()=>{const{S}=labUi.test.state();return[S.found,...['time','edges','town'].map(k=>S.res[k]?S.res[k].t:null)]}")
+    lab.page.evaluate("()=>{labUi.test.state().S.start=7.7}")
+
+    def cube(inside):
+        lab.print_()
+        lab.judge('Time')
+        lab.answer(stick='yes', inside=inside, bottom='flat')
+        lab.go('eval')
+
+    def edges(*places):
+        assert 'Fill the vat to the 15 ml line.' in lab.text()
+        lab.print_()
+        lab.judge('Screen edges')
+        assert h.locator('#evb').is_disabled()
+        lab.answer(stick='yes')
+        assert h.locator('.pt[data-s="0"]').count() == 8 and 'Strain the resin' not in lab.text()
+        for k, n in places:
+            for _ in range(n):
+                h.locator('.pt').nth(k).click()
+        lab.go('eval')
+
+    lab.start('time')
+    cube('open')
+    assert 'Longer: 9.8 s' in lab.text() and adv() == ['Cube at 9.8 s', 'Screen edges at 7.7 s']
+    lab.adv()
+    cube('clog')
+    assert '7.7 s is the longest that works in the middle' in lab.text() and adv() == ['Screen edges at 7.7 s', 'Cube at 8.8 s']
+    lab.adv()                                                        # straight to the edges
+    assert printer.card.models().get('TMLab-screen-edges') is None and h.locator('[data-go=ask]').inner_text() == 'The vat is full, print'
+    edges((5, 2), (0, 1))
+    assert printer.card.models()['TMLab-screen-edges'] == 49 and printer.card.p['profiles']['tinymakerlab']['regularExposure'] == 7.7
+    assert 'Longer: 8.8 s' in lab.text() and 'missing here: bottom left' in lab.text() and 'Strain the resin' in lab.text()
+    assert adv() == ['Cube at 8.8 s', 'Take 7.7 s']
+    lab.go('back')                                                   # the places tapped are still there
+    assert [x.get_attribute('data-s') for x in h.locator('.pt').all()] == ['1', '0', '0', '0', '0', '2', '0', '0']
+    lab.go('eval')
+    lab.adv()
+    cube('part')
+    assert '8.8 s is the longest that works' in lab.text()
+    lab.adv()
+    edges((2, 1))
+    assert 'Resin time: 8.8 s' in lab.text() and 'Small flaws are possible here: top right.' in lab.text() and adv() == ['Take 8.8 s']
+    lab.adv()
+    assert found() == [8.8, 8.8, 8.8, None]
     lab.start('town')
+    assert h.locator('.mod [data-go=manual]').count() == 0           # the time is not changed here
     lab.print_()
     lab.judge('Details')
-    lab.answer(stick='yes', thin='lim', win='lim')
+    lab.answer(stick='yes', thin='lim', win='clog')
     assert h.locator('#evb').is_disabled()                           # how it feels is asked too
     lab.answer(feel='soft')
-    h.locator('#ph').set_input_files(photo(tmp_path / 'a.jpg'))
-    lab.page.wait_for_selector('#labHost .ph img[src^="blob:"]')
     lab.go('eval')
-    assert '3.5 s works, but the part is too soft' in lab.text() and 'may warp' in lab.text() and 'may close' in lab.text()
-    assert h.locator('.two [data-adv]').all_inner_texts() == ['Accept 3.5 s', 'Fine details at 4.6 s']
-    h.locator('[data-adv="1"]').click()
+    assert 'Fine details at 8.8 s' in lab.text() and 'the wider ones close too' in lab.text() and adv() == ['Continue']
+    assert h.locator('.row [data-go=manual]').count() == 0
+    lab.adv()
+    assert found() == [8.8] * 4
+    lab.go('done')
+    assert 'Screen edges, small flaws: top right' in lab.text() and 'with limits' in lab.text()
+
+
+def test_krastu_testas_senam_irasui(lab, printer):
+    """A resin tested with 0.3.11: the edges are asked for unless its result was saved, and a new time is checked anew."""
+    q = lambda t, model, a: dict(t=t, base=18, model=model, a=a, ph=[], note='')
+    done = lambda t, **a: dict(st='done', **q(t, '', a))
+    rec = dict(v=1, id='r-old', rev=3, upd=5, scr='path', name='Old G217', type='std', clear=True, lh=.05, center=14, base=18, bl=4, start=7.7, found=3.5,
+               sel=dict(strip=True, base=True, time=True, town=True, bend=True), res=dict(strip=done(14, bar='4'), base=done(7.7), time=done(3.5), town=done(3.5)),
+               prints=[q(7.7, 'cube', dict(stick='yes', inside='part', bottom='flat')), q(3.5, 'cube', dict(stick='yes', inside='open', bottom='flat')),
+                       q(3.5, 'town', dict(stick='yes', thin='broken', win='clog'))])
+    (printer.card.root / 'tmlab' / 'r-old.json').write_text(json.dumps(rec))
+    (printer.card.root / 'tmlab' / 'r-sav.json').write_text(json.dumps(dict(rec, id='r-sav', name='Saved one', saved=True)))
+    lab.open()
+    lab.page.locator('#labHost [data-resin=r-sav]').click()
+    if not lab.has('[data-test]'):
+        lab.go('all')
+    assert lab.page.locator('#labHost [data-unskip=edges]').count() == 1 and '4 of 4 done' in lab.text()
+    lab.go('home')
+    lab.page.locator('#labHost [data-resin=r-old]').click()
+    if not lab.has('[data-test]'):
+        lab.go('all')
+    assert '4 of 5 done' in lab.text() and 'Screen edges' in lab.page.locator('#labHost .ts.cur').inner_text()
+    lab.start('edges')
+    lab.go('manual')
+    lab.page.locator('#labHost #mt').fill('7.7')
+    lab.go('mset')
     lab.print_()
-    lab.judge('2nd and last')
-    lab.answer(stick='yes', thin='lim', win='clog', feel='firm')
+    lab.judge('Screen edges')
+    lab.answer(stick='yes')
     lab.go('eval')
-    lab.see('Two prints, choose one')
-    lab.page.wait_for_selector('#labHost .cmp img[src^="blob:"]')
-    assert 'Wider ones closed' in h.locator('.cmp').inner_text() and 'Too soft' in h.locator('.cmp').inner_text()
-    assert h.locator('.two [data-adv]').all_inner_texts() == ['Take 3.5 s', 'Take 4.6 s']
-    h.locator('[data-adv="0"]').click()
-    s = lab.page.evaluate("()=>{const{S}=labUi.test.state();return[S.found,S.res.town.st,S.res.town.t]}")
-    assert s == [3.5, 'done', 3.5]
-
-
-def test_smulkmenos_senas_irasas(lab):
-    """A print judged with 0.3.10 is not printed again: its answers, note and weights stay, only the new question is asked."""
-    lab.new(clear=True)
-    lab.settle_time(3.5)
+    assert 'Resin time: 7.7 s' in lab.text() and '7.7 s is the longest time that still works' in lab.text()
+    lab.adv()
+    s = lab.page.evaluate('labUi.test.state().S')
+    assert (s['found'], s['res']['time']['t'], s['res']['edges']['t'], 'town' in s['res'], len(s['prints'])) == (7.7, 7.7, 7.7, False, 4)
     lab.start('town')
-    lab.page.evaluate("""()=>{const{S}=labUi.test.state();S.step='town';S.scr='advice';S.t=3.5;
-      S.prints=[{t:3.5,base:18,model:'town',a:{stick:'yes',thin:'broken',win:'clog'},ph:[],note:'3 - two walls missing',at:5,w:{b:'73.2',a:'71.8',raw:1.25}}];labUi.test.draw()}""")
-    assert 'Time alone will not fix both' in lab.text()
-    lab.go('back')
-    h = lab.page.locator('#labHost')
-    assert h.locator('#nt').input_value() == '3 - two walls missing' and h.locator('[data-w=a]').input_value() == '71.8'
-    assert h.locator('.opt[aria-pressed=true]').count() == 3 and h.locator('#evb').is_disabled()
-    lab.answer(thin='lim', win='lim', feel='soft')
-    lab.go('eval')
-    assert '3.5 s works, but the part is too soft' in lab.text()
+    assert '7.7 s' in lab.page.locator('#labHost .mod').inner_text()
 
 
 def test_smulkmenu_paveikslelis_per_visa_ploti(lab):
@@ -738,7 +809,7 @@ def test_visi_ekranai_telefone(browser, printer):
       for(const r of Object.values(RECS)){const steps=Object.keys(r.sel);
         for(const s of steps)for(const scr of ['print','run','printed','eval','ended','path','done','advice','resin']){
           r.step=s;r.t=7.7;r.found=7.7;r.fig=s==='mini'?'bokstas':null;r.scr=scr;r.cur={t:7.7,base:35,model:s,a:s==='mini'?{fig:'bokstas'}:{stick:'yes'},ph:[],note:''};
-          r.prints=[{t:7.7,base:35,model:'cube',a:{stick:'yes',inside:'clog',bottom:'flat'},ph:[],note:''}];
+          r.prints=[{t:7.7,base:35,model:'cube',a:{stick:'yes',inside:'clog',bottom:'flat'},ph:[],note:''}];if(s==='edges'||s==='town')r.prints.push({t:7.7,base:35,model:s,a:s==='edges'?{stick:'yes',e:'00000201'}:{stick:'yes',thin:'broken',win:'clog',feel:'soft'},ph:[],note:''});if(s==='edges')r.cur.a.e='00000201';
           r.bases=[{t:7.7,base:49,model:'base',a:{stick:'no'},ph:[],note:''},{t:7.7,base:60,model:'base',a:{stick:'yes',off:'hand',slot:'open'},ph:[],note:''}];
           if(r.cur)r.cur.w={b:'74.4',a:'71.7',raw:1.43};if(s==='grey')r.cur&&(r.cur.a={g:'8',m:'9'});if(s==='rest')r.cur.a={s:'1',w:'rough'};r.rests=[{t:7.7,base:35,model:'rest',a:{s:'0',w:'rough'},ph:[],note:''},{t:7.7,base:35,model:'rest',a:{s:'1',w:'same'},ph:[],note:''}];
           h.querySelector('[data-resin="'+r.id+'"]').click();
@@ -766,7 +837,7 @@ def test_pjaustymas(browser, tmp_path, test, name, sup):
     x.new('Sliced', 'std', False, test == 'steps' or lifted, test == 'rest')
     x.strips(base=test != 'base')
     if test not in ('base', 'rest', 'time'):
-        x.page.evaluate("t=>{const{S}=labUi.test.state();S.found=7.7;S.res.time={st:'done',t:7.7,a:{},ph:[]};if(t!=='town')S.res.town={st:'done',t:7.7,a:{},ph:[]}}", test)
+        x.page.evaluate("t=>{const{S}=labUi.test.state();S.found=7.7;S.res.time={st:'done',t:7.7,a:{},ph:[]};S.res.edges={st:'done',t:7.7,a:{},ph:[]};if(t!=='town')S.res.town={st:'done',t:7.7,a:{},ph:[]}}", test)
     x.start(test)
     if test == 'town':
         assert ('lifted on supports' if lifted else 'flat on the plate') in x.text() and 'Prefer AmeraLabs Town?' in x.text()
@@ -1092,7 +1163,7 @@ def test_juosta_pulte(lab, printer):
     bar, home, wiz = lab.page.locator('#labBar'), lambda: lab.page.evaluate("()=>openView('home')"), lambda: lab.page.evaluate("()=>openView('lab')")
     assert bar.is_hidden()                                                 # only on the first page of the dashboard
     home()
-    bar.filter(has_text='Strip resin test · 1 of 9 done, next: First layers').wait_for(timeout=5000)
+    bar.filter(has_text='Strip resin test · 1 of 10 done, next: First layers').wait_for(timeout=5000)
     assert bar.evaluate('e=>e.nextElementSibling.id') == 'homeView'
     bar.locator('[data-a=hide]').click()
     assert bar.is_hidden()
@@ -1304,7 +1375,7 @@ def test_dalijimosi_duomenys(lab, printer, tmp_path):
     page.locator('#labHost #ph').set_input_files([photo(tmp_path / ('%d.jpg' % i)) for i in range(7)])
     page.wait_for_function("labUi.test.state().S.cur.ph.length===7")
     page.locator('#labHost #nt').fill('corners <b>fine</b>')
-    lab.answer(stick='yes', inside='open', bottom='flat')
+    lab.answer(stick='yes', inside='part', bottom='flat')
     lab.go('eval')
     lab.adv()
     page.evaluate("()=>{labUi.test.state().S.scr='done';labUi.test.draw()}")
@@ -1660,11 +1731,11 @@ def test_testu_sarasas_dviem_grupemis(lab):
     """The list says what has to be done and what is a choice, numbered as the circles of Resin labs."""
     lab.new('Groups', 'tough')
     rows = lambda: lab.page.locator('#labHost [data-test]').evaluate_all("l=>l.map(e=>[e.dataset.test,e.querySelector('.no').textContent,!!e.querySelector('.sw')])")
-    must = ['strip', 'base', 'time', 'town']
+    must = ['strip', 'base', 'time', 'edges', 'town']
     r = rows()
-    assert [x[0] for x in r[:4]] == must and [x[1] for x in r] == [str(i + 1) for i in range(len(r))]
-    assert [x[2] for x in r] == [False] * 4 + [True] * (len(r) - 4)
-    assert '0 of 4 done' in lab.text()
+    assert [x[0] for x in r[:5]] == must and [x[1] for x in r] == [str(i + 1) for i in range(len(r))]
+    assert [x[2] for x in r] == [False] * 5 + [True] * (len(r) - 5)
+    assert '0 of 5 done' in lab.text()
     plan = lambda: {k: v for k, _, v in lab.page.evaluate('labUi.runs()[0].plan')}
     assert [k for k in plan()] == [x[0] for x in r] and plan()['strip'] == 'next' and plan()['bend'] == 'todo'
     lab.page.locator('#labHost [data-skip=bend]').click()
@@ -1677,7 +1748,7 @@ def test_vadovas_ir_klaustukai(lab):
     assert 'First time here?' in lab.text()
     lab.go('guide')
     guide = lab.page.locator('#labHost #gd')
-    assert 'How to test a resin' in guide.inner_text() and guide.locator('section').count() == 18
+    assert 'How to test a resin' in guide.inner_text() and guide.locator('section').count() == 19
     assert not re.search('undefined|NaN', guide.inner_text())
     lab.go('guideoff')
     assert 'First time here?' not in lab.text()
@@ -2071,13 +2142,13 @@ def test_visa_eiga_per_resins(tikras, printer):
     assert not page.locator('#labBar').count()                       # the dashboard's block only
     page.locator('#homeViewButton').click()
     bar.filter(has_text='Testing Eiga resin.').wait_for()
-    assert '1 of 9 done, next: First layers' in bar.inner_text()
+    assert '1 of 10 done, next: First layers' in bar.inner_text()
     page.wait_for_function('()=>!Object.keys(labUi.test.state().DIRTY).length', timeout=15000)
     page.goto('about:blank')                                         # a reload: the block comes back by itself
     page.goto('http://127.0.0.1:%d/' % printer.server_port)
     bar.filter(has_text='Testing Eiga resin.').wait_for(timeout=15000)
     bar.get_by_text('All tests').click()
-    assert '1 of 9' in body.inner_text() and body.locator('.rzPl tr.on .bb.done').count() == 1 and body.locator('.rzPl tr.on .bb.next').count() == 1
+    assert '1 of 10' in body.inner_text() and body.locator('.rzPl tr.on .bb.done').count() == 1 and body.locator('.rzPl tr.on .bb.next').count() == 1
     own = printer.card.p['selected']
     page.locator('#homeViewButton').click()
     page.locator('#homeResinButton').click()

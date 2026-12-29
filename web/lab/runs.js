@@ -24,7 +24,7 @@ function sayRun(ph,id){
 const doRun=ph=>ph==='printing'||ph==='answer'&&['run','ended'].includes(S.scr)?'Open':({answer:'Answer',ready:'Continue'})[ph]||'See the result';
 /* While its model is in the slicer the line on the dashboard says what to press there. */
 const sayFlow=()=>{const m=modelOf(flow.key);return cards().includes(m.card)?m.card+' is on the printer':flow.own?'choose your file, slice it and press Send to printer'+(m.size?', '+m.size+' mm long':''):'look at the sliced model and press Send to printer'};
-const COL={strip:'Strips',base:'First layers',rest:'Wait',time:'Time',town:'Fine details',fine:'Fine cube',det:'Detail',walls:'Walls',bend:'Bending',clip:'Clip',pull:'Stretching',steps:'Clarity',tall:'0.10 mm',grey:'Grey edges',mini:'Figure'};
+const COL={strip:'Strips',base:'First layers',rest:'Wait',time:'Time',edges:'Edges',town:'Fine details',fine:'Fine cube',det:'Detail',walls:'Walls',bend:'Bending',clip:'Clip',pull:'Stretching',steps:'Clarity',tall:'0.10 mm',grey:'Grey edges',mini:'Figure'};
 /* The tests of one resin in the order of its list, for the table of Resin labs: [id, short name, state]. */
 const planOf=()=>{const l=ORD.filter(fits),n=next();return[...l.filter(must),...l.filter(id=>!must(id))].map(id=>[id,COL[id],st(id)==='todo'?(!S.sel[id]?'off':id===n?'next':'todo'):st(id)])};
 const runOf=r=>as(r,()=>{const p=sum(r),clash=!!CLASH[r.id],ph=clash?'answer':phase(),id=atStep(),fl=!clash&&!!flow&&flow.id===r.id;return{id:r.id,name:nm(r),from:r.from,also:r.also&&r.found&&tall().ok?r.also:'',slug:r.slug,state:stateOf(r),why:r.why,done:p.n,total:p.k.length,plan:planOf(),on:p.on,saved:r.saved&&ph==='finished',ph,...(ph==='printing'?{pct:pct(r)}:{}),step:id?T[id].n:'',text:clash?'changed on another device too, choose which answers stay':fl?sayFlow():sayRun(ph,id),action:clash?'Choose':fl?'Back to the test':doRun(ph),last:r.upd}});
@@ -84,10 +84,10 @@ async function postpone(id,why){const r=RECS[id];if(!r)return;
 let unfold='';                     // the test unfolded in a list: resin/test
 const foldKey=id=>S.id+'/'+id;
 function pastOf(id){const r=S.res[id];if(!r||r.st!=='done')return[];
- const m=T[id].model,l=id==='base'?S.bases:id==='rest'?S.rests:id==='time'||id==='town'?S.prints.filter(p=>p.model===m):id==='mini'?S.figs:id==='steps'?S.clr:[r],
+ const m=T[id].model,l=id==='base'?S.bases:id==='rest'?S.rests:m?S.prints.filter(p=>p.model===m):id==='mini'?S.figs:id==='steps'?S.clr:[r],
   h=p=>id==='strip'?'Strip no. '+esc(p.a.bar):id==='base'?p.base+' s':id==='rest'?esc(p.a.s)+' s wait':id==='mini'&&FIG[p.a.fig]?FIG[p.a.fig].n+', '+f1(p.t)+' s':f1(p.t)+' s',
-  t=p=>id==='strip'?'':id==='base'?saidBase(p.a):id==='rest'?(p.a.w?p.a.w==='same'?'sides smooth':'waves on the sides':''):id==='time'||id==='town'?said(p.a):out(id,p.a),
-  mine=p=>id==='base'?p.base===r.base:id==='rest'?p.a.s===r.a.s:(id==='time'||id==='town')&&f1(p.t)===f1(r.t),
+  t=p=>id==='strip'?'':id==='base'?saidBase(p.a):id==='rest'?(p.a.w?p.a.w==='same'?'sides smooth':'waves on the sides':''):m?said(p.a):out(id,p.a),
+  mine=p=>id==='base'?p.base===r.base:id==='rest'?p.a.s===r.a.s:!!m&&f1(p.t)===f1(r.t),
   a=l.length?l:[r],last=a.length>1?a.findLastIndex(mine):-1;
  return a.map((p,i)=>({p,h:h(p),t:t(p),on:i===last}))}
 const pastTx=id=>pastOf(id).map(({p,h,t,on})=>{const w=p.w&&nf(p.w.a)?p.w:null,d=p.at?new Date(p.at).toLocaleDateString():'';

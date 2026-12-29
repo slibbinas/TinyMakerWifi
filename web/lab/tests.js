@@ -1,6 +1,6 @@
 /* ---------- TEXTS AND TESTS ----------
    Records keep only the codes (o[0] of every answer), never the words. */
-const ORD=['strip','base','rest','time','town','fine','det','walls','bend','clip','pull','steps','tall','grey','mini'];
+const ORD=['strip','base','rest','time','edges','town','fine','det','walls','bend','clip','pull','steps','tall','grey','mini'];
 const G=()=>S.type==='flex';
 const mmo=a=>a.map(v=>[v,v,'']);
 const REST=['Wash and dry it','Cure for 5 min','Let it rest for a day'];
@@ -13,8 +13,9 @@ const T={
  strip:{n:'Strips',d:'Rough time, no model',et:1,must:1,img:'strip',q:'From how many seconds does the resin cure at all?',time:'about 1 min',how:['Take the plate off and pour resin in','The printer lights 8 strips by itself, no model needed','Rinse the film with the strips and count the holes: strip no. 3 has 3 holes']},
  base:{n:'First layers',d:'Does it stick to the plate',et:1,must:1,raw:1,img:'base',q:'How short can the first layers be and still hold the pads tight?',time:'about 1 h',how:['Take the plate out and push each handle sideways, at the top, with one finger: first the 6 mm, then the 9 mm','Note how hard you had to push. A pad that goes with almost no push holds too weakly']},
  rest:{n:'Wait',d:'Pause before each layer',et:1,must:1,raw:1,img:'rest',q:'Does the resin need a moment to settle before each layer?',time:'about 45 min',how:['Wash and dry both pieces','Look along their sides against a light: the straight ones and the S-shaped cut, not the top'],out:a=>a.s==='1'?'Wait 1 s':'No wait needed'},
- time:{n:'Time',d:'The exact time per layer',et:1,must:1,img:'cube',model:'cube',q:'What is the shortest time with the cube still flat?',time:'2 h each, usually 3-4 cubes'},
- town:{n:'Fine details',d:'Small details with that time',et:1,must:1,img:'detf',model:'town',q:'Do thin parts survive at this time?',time:'about 1 h 30 min'},
+ time:{n:'Time',d:'The exact time per layer',et:1,must:1,img:'cube',model:'cube',q:'What is the longest time that still works in the middle of the screen?',time:'2 h each, usually 2-4 cubes'},
+ edges:{n:'Screen edges',d:'The same time at the edges',et:1,must:1,img:'edges',model:'edges',q:'Is the same time enough at the edges of the screen? The light is often weaker there.',time:'about 15 min',how:['Look at the frame while the part is still on the plate, then wash and dry it','Check all four corners and all four sides']},
+ town:{n:'Fine details',d:'What this resin can show',et:1,must:1,img:'detf',model:'town',q:'What can this resin show with the time found?',time:'about 1 h 30 min'},
  fine:{n:'Fine cube',d:'The thinnest details',et:2,img:'fine',q:'Does the resin survive washing and drying?',time:'about 1 h 50 min',how:['Look at it right after taking it off','Wash it the same way as the big cube, and look again','Look once more when it is dry'],
   f:[{k:'crack',t:'When did you first see a crack or a broken beam?',o:[['none','Intact','never'],['off','Right off the plate',''],['wash','After washing',''],['dry','After drying','']]}],
   out:a=>({none:'Good for very thin parts too',off:'Not for parts this thin',wash:'The time is right, washing is the problem: wash shorter',dry:'The time is right, drying is the problem'})[a.crack],
@@ -52,8 +53,9 @@ function suggest(){const ok=S.figs.filter(f=>f.a.ok==='yes').map(f=>f.a.fig),fin
 const fits=id=>{if(id==='rest')return S.thick;if(T[id].must)return true;if(id==='mini')return S.type!=='flex';return{grey:true,fine:S.type!=='flex',det:true,walls:S.type==='flex',bend:true,clip:S.type==='tough',pull:S.type==='flex',steps:S.clear,tall:S.lh===.05}[id]};
 /* A resin picked from the printer already has its numbers: the strips and the first layers are
    optional. So are the first layers once cubes have been printed with them (a test begun
-   before 0.1.7). */
-const must=id=>!!T[id].must&&!(S.known&&(id==='strip'||id==='base'))&&!(id==='base'&&S.prints.length&&!S.bases.length&&!S.res.base);
+   before 0.1.7). A result finished before 0.3.12 stands without the screen edges: there they are
+   not ticked, and optional until they are. */
+const must=id=>!!T[id].must&&!(S.known&&(id==='strip'||id==='base'))&&!(id==='base'&&S.prints.length&&!S.bases.length&&!S.res.base)&&!(id==='edges'&&S.sel.edges===false);
 const preset=()=>{S.sel={};ORD.forEach(id=>S.sel[id]=must(id)||TYPES[S.type].on.includes(id)||(id==='fine'&&S.ww&&S.type!=='flex')||(['steps','tall'].includes(id)&&S.clear));S.sel.grey=S.sel.mini};
 /* The type with what comes on top of it, in words. */
 const kindTx=r=>TYPES[r.type].n+(r.clear?', clear':'')+(r.ww?', water-washable':'')+(r.thick?', thick':'');
@@ -69,7 +71,8 @@ const st=id=>S.res[id]?S.res[id].st:'todo',next=()=>route().find(id=>st(id)==='t
 
 /* ---------- MODELS ----------
    file: our own STL on gh-pages (lab/models/<file>.stl.gz), card: the name the slicer gets.
-   zip: ready layers (lab/models/<card>.zip): a slicer cannot make shades of grey.
+   zip: ready layers (lab/models/<card>.zip): a slicer cannot make shades of grey, and the screen
+   edges part is as large as the screen itself.
    sup 'no' = flat on the plate, printed as it stands; 'regular' = lifted on supports with
    a raft. The figures are not ours: the user brings the file. Fine details is printed flat, and
    lifted only in a clear resin, where the long light of the first layers reaches the details. */
@@ -77,6 +80,7 @@ const LIFT={sup:'regular',raft:'3',place:'lift'},FLAT={sup:'no',raft:'0',place:'
 const MODELS={
  base:{file:'TM_padai',card:'TMLab-pads',...FLAT},rest:{file:'TM_laukimas',card:'TMLab-wait-S',...FLAT},grey:{zip:1,card:'TMLab-grey-edges'},
  time:{file:'TM_test_S16',card:'TMLab-cube',...LIFT},fine:{file:'TM_test_Dmax20',card:'TMLab-fine-cube',...LIFT},
+ edges:{zip:1,card:'TMLab-screen-edges'},
  town:{file:'TM_smulkmenos2',card:'TMLab-details2',alt:'https://ameralabs.com/blog/town-calibration-part/'},
  det:{file:'TM_detales',card:'TMLab-detail',...FLAT},walls:{file:'TM_sieneles',card:'TMLab-walls',...FLAT},
  bend:{file:'TM_lenkimas',card:'TMLab-bending',...FLAT},clip:{file:'TM_spaustukas',card:'TMLab-clip',...FLAT},
@@ -85,7 +89,7 @@ const modelKey=()=>S.step==='mini'?'mini-'+S.fig:S.step==='tall'?'town':S.step;
 const modelOf=key=>key.startsWith('mini-')?{card:'TMLab-'+{kolona:'column',bokstas:'tower',apolonas:'apollo'}[key.slice(5)],by:FIG[key.slice(5)].by,url:FIG[key.slice(5)].url,...LIFT}:key==='town'?{...MODELS.town,...(S.clear?LIFT:FLAT)}:MODELS[key];
 /* ---------- THE DETAILS PART ----------
    [no., name, sizes, what to look at, view f|b, x %, y % on that picture, group]. Group a: thin parts,
-   b: openings, ab: both - the answers that move the time. The rest only shows what the resin can do. */
+   b: openings, ab: both. */
 const DET=[
  [1,'Checkerboard','1 mm squares','Raised and sunk squares should be the same size. Sunk ones smaller: the time is too long. Raised ones smaller: too short.','f',69.3,52.8,'b'],
  [2,'Slots','0.13 - 1.02 mm wide','Count the open slots, from the widest. The longer the time, the fewer stay open.','f',20.7,39.9,'b'],

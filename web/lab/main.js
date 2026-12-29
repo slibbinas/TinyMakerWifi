@@ -31,8 +31,9 @@ function wire(){
   if(d.skip||d.unskip)return draw();
   if(d.type){readForm();S.type=d.type;preset();save();return draw()}
   if(d.q){keep(()=>{S.cur.a[d.q]=d.v;if(d.q==='stick'&&d.v==='no')S.cur.a={stick:'no'};if(d.q==='fell'&&d.v==='yes')S.cur.a={fell:'yes'}});const n=$(`[data-q="${d.q}"][data-v="${d.v}"]`);if(n)n.focus({preventScroll:true});return}
+  if(d.ep){keep(()=>{const e=[...(S.cur.a.e||NOEDGE)],i=+d.ep;e[i]=String((+e[i]+1)%3);S.cur.a.e=e.join('')});$(`[data-ep="${d.ep}"]`).focus({preventScroll:true});return}
   if(d.del)return keep(()=>{const[p]=S.cur.ph.splice(+d.del,1);dropPhoto(p.n)});
-  if(d.adv){const g=advice().go[+d.adv];if(g.base)S.base=g.base;if(S.step==='rest'){if(g.end){finish('rest',{t:S.t,base:S.base,a:{s:String(g.wait)},ph:[],note:''});go('next')}else{S.wait=g.wait;go('print')}}else if(S.step==='base'){if(g.end){finish('base',{t:S.t,base:g.base,a:{},ph:[],note:''});go('next')}else go('print')}else if(g.end){if(S.found!==g.t)S.tall=null;S.found=g.t;finish(S.step,{t:g.t,base:S.base,a:{},ph:[],note:''});go('next')}else{S.t=g.t;go('print')}}});
+  if(d.adv){const g=advice().go[+d.adv];if(g.base)S.base=g.base;if(S.step==='rest'){if(g.end){finish('rest',{t:S.t,base:S.base,a:{s:String(g.wait)},ph:[],note:''});go('next')}else{S.wait=g.wait;go('print')}}else if(S.step==='base'){if(g.end){finish('base',{t:S.t,base:g.base,a:{},ph:[],note:''});go('next')}else go('print')}else if(g.end){if(S.step!=='town')retime(g.t);const o={t:g.t,base:S.base,a:{},ph:[],note:''},was=S.step;finish(was,o);if(g.both)finish('edges',{...o});if(was==='time'&&next()==='edges')open('edges');else go('next')}else{if(g.step)S.step=g.step;S.t=g.t;go('print')}}});
  root.addEventListener('input',e=>{if(e.target.id==='nm'&&isNew()){S.name=e.target.value.trim();$('#lk').innerHTML=alikeTx();return}const w=e.target.dataset.w;if(w)return weighIn(w,e.target.value);const k=e.target.dataset.num;if(k){S.cur.a[k]=e.target.value.replace(/\D/g,'').slice(0,3);$('#evb').disabled=!full();save()}});
  root.addEventListener('change',e=>{const t=e.target;
   if(t.id==='nt'&&S&&S.cur){S.cur.note=t.value;save()}
