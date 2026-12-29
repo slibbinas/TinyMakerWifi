@@ -77,7 +77,7 @@ const evenSend=async()=>{const u=evenUi,seq=++evenSeq,mine=()=>seq===evenSeq,s0=
 const evenStart=async()=>{const u=evenUi,last=statusData&&statusData.lastPrint?statusData.lastPrint.at:0;
   $('evenModal').classList.add('hidden');
   await startPrint(enc(EVEN_MODEL.name),false,true);
-  if(evenOwn(statusData))evenJob({k:u.k,st:'print',a:null,top:u.top,t:Date.now(),last});
+  if(statusData&&statusData.busy)evenJob({k:u.k,st:'print',a:null,top:u.top,t:Date.now(),last});
   else if(!evenJob()){u.note='The print has not started.';evenShow();}
   evenSettings();evenBanner();};
 
