@@ -3285,7 +3285,7 @@ const SD_EIL_MIN=3, SD_EIL_MAX=12;
 /* Kiek eiluciu, kai ismatuoti dar negalima: iprastas perziuros rezimas = penkios.
    Isdidintame maketas vienastulpelis ir i si kelia isvis nepatenkama - ten lieka
    pilnas puslapis (V 2026-08-30). */
-const SD_EIL_IPRASTAS=5;let sdSelPriedas=0;
+const SD_EIL_IPRASTAS=5;let sdSelPriedas=0,sdEilAukstis=0;
 let sdFitDirba=false;
 /* Nuo kurio irašo prasideda matomas puslapis - VARDU, ne skaiciumi. Eiluciu kiekis
    puslapyje persiskaiciuoja pats, ir kai puslapis buvo atstatomas is aritmetikos
@@ -3332,21 +3332,19 @@ const sdFitRows=()=>{
       const kaireBot=vaikai[vaikai.length-1].getBoundingClientRect().bottom;
       const sdBot=sd.getBoundingClientRect().bottom;
       const lTop=list.getBoundingClientRect().top;
-      /* Eilutes zingsnis SU tarpu - imamas is dvieju kaimyniu, o ne is aukscio plius
-         spėjimas: tarpa nustato CSS, ir jis gali pasikeisti be sio kodo zinios. */
-      /* Zingsnis - is dvieju NEPAZYMETU kaimyniu: pazymeta eilute siaurame sarase aukstesne
-         (mygtukai po vardu), ir pagal ja skaiciuojant puslapis keisdavosi nuo to, ar ji
-         jame yra - sarasas mirgedavo tarp 5 ir 3 eiluciu be pabaigos (1.2.3, V 2026-12-17). */
-      const ip=eilutes.findIndex((e,i)=>i+1<eilutes.length&&!e.classList.contains('sel')&&!eilutes[i+1].classList.contains('sel'));
-      const r0=eilutes[ip<0?0:ip].getBoundingClientRect();
-      const zingsnis=ip>=0
-        ? (eilutes[ip+1].getBoundingClientRect().top-r0.top)
-        : (r0.height+8);
+      /* The height of an ordinary row: never of the selected one (taller, its buttons sit under
+         the name) and not of the first (no line above it). Remembered, because the last page may
+         hold only the selected model: measured from that, the count jumped and the list redrew
+         itself without end. */
+      const H=e=>e.getBoundingClientRect().height, gap=()=>parseFloat(getComputedStyle(list).rowGap)||0;
+      const iprasta=eilutes.find((e,i)=>i&&!e.classList.contains('sel'));
+      if(iprasta)sdEilAukstis=H(iprasta);
+      const auk=sdEilAukstis||H(eilutes[0]), tarpas=gap();
       /* The selected row is taller (its buttons sit under the name). The room for them counts
          on every page while a model is selected, so the row count does not depend on the page.
          The height is remembered from when the selected row is on screen. */
       const selEl=eilutes.find(e=>e.classList.contains('sel'));
-      if(selEl&&ip>=0)sdSelPriedas=Math.max(0,selEl.getBoundingClientRect().height-r0.height);
+      if(selEl&&sdEilAukstis)sdSelPriedas=Math.max(0,H(selEl)-auk);
       /* Kiek aukscio suvalgo viskas, kas po eilutemis - imant TIK pastovius dydzius:
          vietos juostele (ji prilipdyta prie korteles apacios, tad atstumas iki krasto
          nesikeicia) ir puslapiavimo juosta su savo tarpu. Kintanti tuscia vieta i skaiciu
@@ -3363,16 +3361,20 @@ const sdFitRows=()=>{
          eilutes, kuria sarasas tada islenda, matosi labiau nei laimeta eilute
          (V 08-28: „apacia sugadinai"). Paskutine eilute tarpo po savimi neturi, tad ta
          viena tarpa pridedam atgal - kitaip visada prarastume eilute be reikalo. */
-      const tarpas=eilutes.length>1?Math.max(0,zingsnis-r0.height):0;
-      if(zingsnis>0&&vieta>0)n=Math.floor((vieta+tarpas)/zingsnis);
-      /* Selecting a model used to cost a row. The rows are drawn closer instead, and one is
-         dropped only if even that is not enough. */
+      if(vieta>0)n=Math.floor((vieta+tarpas)/(auk+tarpas));
+      /* Selecting a model used to cost a row. The rows are drawn closer instead when that
+         saves the row; otherwise they stay as they were. */
       const priedas=(()=>{try{return !!dashPreviewName;}catch(e){return false;}})()?sdSelPriedas:0;
-      if(priedas&&zingsnis>0&&Math.floor((vieta+tarpas-priedas)/zingsnis)<n){
-        list.classList.add('tight');
-        const t0=eilutes[ip<0?0:ip].getBoundingClientRect();
-        const tz=ip>=0?eilutes[ip+1].getBoundingClientRect().top-t0.top:t0.height+6;
-        n=Math.min(n,Math.floor((vieta+tz-t0.height-priedas)/tz));
+      if(priedas&&vieta>0){
+        const laisvai=Math.floor((vieta+tarpas-priedas)/(auk+tarpas));
+        if(laisvai<n){
+          const pries=H(eilutes[0]);
+          list.classList.add('tight');
+          const a=auk-(pries-H(eilutes[0])), t=gap();
+          const glaudziai=Math.min(n,Math.floor((vieta+t-priedas)/(a+t)));
+          if(glaudziai<=laisvai)list.classList.remove('tight');
+          n=Math.max(laisvai,glaudziai);
+        }
       }
     }
     n=Math.max(SD_EIL_MIN,Math.min(SD_EIL_MAX,n));
