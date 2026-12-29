@@ -275,6 +275,7 @@ bool lowResinPreWarned = false;     // 0.17 #40: latch - one-shot warning per pr
 bool resinWarnAccepted = false;     // pre-start low-resin warning acknowledged
 double resinSampledMl = 0;          // resinUsedMl already subtracted from the VAT
 bool askRefillEnabled = true;       // ask "VAT refilled?" before every print
+bool evenLightEnabled = false;      // trial: shorter light where the screen is bright (UVLED.ino)
 bool previewFlip = false;           // dashboard 3D preview upside down (a viewing
                                     // preference - lives in printer config so it
                                     // holds across every browser/phone)
@@ -655,6 +656,7 @@ void loadDeviceConfig() {
   lastPrintRawMl = sysPrefs.getFloat("lastPrintMl", -1);
   if (!(lastPrintRawMl > 0)) lastPrintRawMl = -1;   // NaN/garbage -> "no print yet"
   askRefillEnabled = sysPrefs.getBool("askRefill", true);
+  evenLightEnabled = sysPrefs.getBool("evenLight", false);
   previewFlip = sysPrefs.getBool("prevFlip", false);
   sysPrefs.end();
   // K9 one-time switch-on (see the read above): store it together with the marker,
@@ -725,6 +727,7 @@ void saveDeviceConfig() {
   sysPrefs.putFloat("calRawB", calRawB);   sysPrefs.putFloat("calMeasB", calMeasB);
   sysPrefs.putUChar("calUnit", 1);         // calMeas* = grams
   sysPrefs.putBool("askRefill", askRefillEnabled);
+  sysPrefs.putBool("evenLight", evenLightEnabled);
   sysPrefs.putBool("prevFlip", previewFlip);
   sysPrefs.end();
 }
