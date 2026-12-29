@@ -42,8 +42,9 @@ function tidy(r){const o=NEW(),s={...o};
  if(r.sel&&'plates' in r.sel&&!('steps' in r.sel))s.sel.steps=!!r.sel.plates;   // four plates until 0.1.5
  /* A test begun before 0.1.7: cubes already printed mean the first layers hold. */
  if(r.sel&&Object.keys(r.sel).length){if(!('base' in r.sel))s.sel.base=!r.known&&!(r.prints||[]).length;if(!('grey' in r.sel))s.sel.grey=s.sel.mini&&!(r.res&&r.res.mini)}
+ if(r.sel&&Object.keys(r.sel).length&&!('edges' in r.sel))s.sel.edges=!s.saved&&s.state!=='finished';   // no such test before 0.3.12
  s.bases=(r.bases||[]).map(tidyTest);s.rests=(r.rests||[]).map(tidyTest);s.dens=WG.test(r.dens)?r.dens:'';s.wb=r.wb&&WG.test(r.wb.g)?{g:r.wb.g,k:String(r.wb.k||'').slice(0,80),...(r.wb.full?{full:1}:{})}:null;
- s.prints=(r.prints||[]).map(tidyTest).filter(p=>p.model==='cube'||p.model==='town');s.figs=(r.figs||[]).map(tidyTest).filter(f=>FIG[f.a.fig]);s.clr=(r.clr||[]).map(tidyTest);
+ s.prints=(r.prints||[]).map(tidyTest).filter(p=>['cube','edges','town'].includes(p.model));s.figs=(r.figs||[]).map(tidyTest).filter(f=>FIG[f.a.fig]);s.clr=(r.clr||[]).map(tidyTest);
  s.later=(r.later||[]).filter(l=>T[l.id]&&/^\d{4}-\d\d-\d\d$/.test(l.d)).map(l=>({id:l.id,d:l.d}));
  if(!T[s.step])s.step=null;if(!FIG[s.fig])s.fig=null;s.cur=r.cur&&s.step?tidyTest(r.cur):null;
  /* A test judged later and opened again is one and the same, not two copies. */
