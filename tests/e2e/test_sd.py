@@ -389,7 +389,11 @@ def test_pasirinkus_eiluciu_nemazeja(namai):
     p.click('#filesList .file:nth-child(3)')
     p.wait(2500)
     p.shot('Pasirinktas modelis', ('#sdSection',))
-    assert p.js(eiles) == pries
+    assert p.js(eiles) == pries == 6
+    # Prev / Next sits at the bottom, right above the usage line, on every page.
+    juosta = """(()=>{const b=e=>e.getBoundingClientRect();
+      return b(document.getElementById('sdUsageBox')).top-b(document.querySelector('#filesList .pager')).bottom})()"""
+    assert 0 <= p.js(juosta) <= 6
     assert p.js("""(()=>{const b=e=>e.getBoundingClientRect().bottom;
       const k=[...document.getElementById('homeLeft').children].filter(e=>e.getClientRects().length).pop();
       return b(document.getElementById('sdSection'))-b(k)})()""") <= 1
@@ -397,13 +401,13 @@ def test_pasirinkus_eiluciu_nemazeja(namai):
     p.wait(900)
     p.shot('Kitas puslapis', ('#sdSection',))
     assert p.js(eiles) == pries
+    assert 0 <= p.js(juosta) <= 6
     # No selected row here, so no room is kept for its buttons: less than one row stays empty.
-    assert p.js("""(()=>{const l=document.getElementById('filesList'),b=e=>e.getBoundingClientRect();
-      return b(document.getElementById('sdUsageBox')).top-b(l.querySelector('.pager')).bottom
-        <b(l.querySelectorAll('.file')[1]).height})()""")
+    assert p.js("""(()=>{const l=document.getElementById('filesList'),b=e=>e.getBoundingClientRect(),e=[...l.querySelectorAll('.file')];
+      return b(l.querySelector('.pager')).top-b(e.pop()).bottom<b(e[1]).height})()""")
 
 
-@pytest.mark.parametrize('kiek', [11, 12])
+@pytest.mark.parametrize('kiek', [13, 14])   # six rows a page, so one or two are left for the third
 def test_paskutinis_puslapis_nemirga(namai, kiek):
     """Paskutiniame puslapyje, kur tik vienas ar du modeliai, pasirinkus modelį sąrašas
     nepersipiešinėja be pabaigos: eilutės aukštis neimamas iš aukštesnės pasirinktos eilutės."""
@@ -416,14 +420,14 @@ def test_paskutinis_puslapis_nemirga(namai, kiek):
     p.js("filesNav(1)")
     p.js("filesNav(1)")
     p.wait(500)
-    assert p.js("document.querySelectorAll('#filesList .file').length") == kiek - 10
+    assert p.js("document.querySelectorAll('#filesList .file').length") == kiek - 12
     p.js("""(()=>{window.__pg=0;new MutationObserver(()=>window.__pg++)
       .observe(document.getElementById('filesList'),{childList:true});return 0})()""")
     p.click('#filesList .file')
     p.wait(2500)
     kartai = p.js("window.__pg")
     assert kartai <= 12, 'sąrašas persipiešė %s kartų' % kartai
-    assert p.js("document.querySelectorAll('#filesList .file').length") == kiek - 10
+    assert p.js("document.querySelectorAll('#filesList .file').length") == kiek - 12
 
 
 def test_klaviatura_nemirga(namai):
