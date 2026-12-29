@@ -721,7 +721,7 @@ String advancedValue(int item) {
   if (item == 11) return webDashboardEnabled ? "On" : "Off";
   if (item == 12) return mqttEnabled ? "On" : "Off";
   if (item == 13) return resumeEnabled ? "On" : "Off";
-  if (item == 19) return !evenLightCalibrated ? "Calibrate on web" : evenLightEnabled ? "On" : "Off";
+  if (item == 19) return !evenHistN ? "Calibrate on web" : evenLightEnabled ? "On" : "Off";
   if (item == 14) return resumePrecise ? "Precise" : "Balanced";
   if (item == 15) return String(pauseLiftMm) + " mm";
   if (item == 16) return String(lowResinWarnMl) + " ml";
@@ -854,7 +854,7 @@ void advancedOptionsSelect() {
   } else if (id == 6) {
     askRefillEnabled = !askRefillEnabled;
   } else if (id == 19) {
-    if (evenLightCalibrated) evenLightEnabled = !evenLightEnabled;
+    if (evenHistN) evenLightEnabled = !evenLightEnabled;
   } else if (id == 7) {
     // No mutation here - the prompt asks first, and the toggle is applied
     // only on the confirmed reboot (applyWifiToggleAndReboot).

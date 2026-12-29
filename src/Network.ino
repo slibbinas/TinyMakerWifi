@@ -1920,9 +1920,9 @@ String configJson() {
   out += ",\"evenLight\":";
   out += evenLightEnabled ? "true" : "false";
   out += ",\"evenLightCalibrated\":";
-  out += evenLightCalibrated ? "true" : "false";
+  out += evenHistN ? "true" : "false";
   out += ",\"evenLightDate\":\"";
-  out += evenLightDate;
+  out += evenHistN ? evenHist[evenUse].date : "";
   out += "\",\"previewFlip\":";
   out += previewFlip ? "true" : "false";
   out += ",\"uiTimeoutSecs\":";
@@ -2051,7 +2051,6 @@ void applyConfigRequest() {
   // the form gets cleared by it.
   slicerModuleOn = formCheck("slicer_on", slicerModuleOn);
   askRefillEnabled = formCheck("ask_refill", askRefillEnabled);
-  evenLightEnabled = formCheck("even_light", evenLightEnabled) && evenLightCalibrated;
   previewFlip = formCheck("preview_flip", previewFlip);
   uiTimeoutSecs = formLong("ui_timeout", uiTimeoutSecs, 0, 3600);
   /* Dry run yra REZIMAS, ne formos nustatymas: ji jungia atskiras
@@ -2678,25 +2677,39 @@ void handleApiVatRefilled() {
 }
 
 // Even light calibration (Settings > Printer > Even light).
-//   GET  /api/evenlight   {"calibrated":b,"enabled":b,"date":"YYYY-MM-DD","topDs":n,
-//                          "steps":[8 percents of topDs],"pct":[20 percents, rows from the arrow side]}
-//   POST /api/evenlight   any of: pct=<20 numbers, comma separated> date=YYYY-MM-DD
-//                         top_ds=<30..600> enabled=0|1
-// Its own route, not /api/config fields: the map is written by the calibration window in
-// one step, and a config Save must never carry a stale copy of it.
+//   GET  /api/evenlight   state, the test's times and the calibration history (docs/api.md)
+//   POST /api/evenlight   pct=<20 numbers> date= top_ds=   a new calibration, goes into use
+//                         use=<i> date=                    take one from the history
+//                         delete=<i> date=                 remove one that is not in use
+//                         enabled=0|1  measure=0|1  top_ds=<30..600>
+// Its own route, not /api/config fields: every change here is one step of its own, and a
+// config Save must never carry a stale copy of it.
 String evenLightJson() {
   String out = "\"calibrated\":";
-  out += evenLightCalibrated ? "true" : "false";
+  out += evenHistN ? "true" : "false";
   out += ",\"enabled\":";
   out += evenLightEnabled ? "true" : "false";
+  out += ",\"measure\":";
+  out += evenMeasure ? "true" : "false";
   out += ",\"date\":\"";
-  out += evenLightDate;
+  out += evenHistN ? evenHist[evenUse].date : "";
   out += "\",\"topDs\":";
   out += String(evenTopDs);
   out += ",\"steps\":[";
   for (int k = 0; k < ZONE_STEPS; k++) { if (k) out += ','; out += String(zoneStepPct[k]); }
   out += "],\"pct\":[";
-  for (int i = 0; i < 20; i++) { if (i) out += ','; out += String(evenPct[i / 5][i % 5]); }
+  out += evenPctText(&evenPct[0][0]);
+  out += "],\"use\":";
+  out += String(evenUse);
+  out += ",\"history\":[";
+  for (int i = 0; i < evenHistN; i++) {
+    if (i) out += ',';
+    out += "{\"date\":\"";
+    out += evenHist[i].date;
+    out += "\",\"topDs\":";
+    out += String(evenHist[i].topDs);
+    out += ",\"pct\":[" + evenPctText(evenHist[i].pct) + "]}";
+  }
   out += "]";
   return out;
 }
@@ -2722,17 +2735,31 @@ void handleApiEvenLightSet() {
       return;
     }
   }
-  if (server.hasArg("enabled") && server.arg("enabled") == "1" && !newMap && !evenLightCalibrated) {
+  if (server.arg("enabled") == "1" && !newMap && !evenHistN) {
     sendApiError(409, "not calibrated");
     return;
   }
-  if (newMap) {
-    memcpy(evenPct, m, 20);
-    evenLightCalibrated = true;
-    evenDateSet(server.arg("date"));
+  // The date goes with the number: another browser may have changed the list meanwhile.
+  const bool del = server.hasArg("delete");
+  int pick = -1;
+  if (del || server.hasArg("use")) {
+    const String n = server.arg(del ? "delete" : "use");
+    if (n.length() == 1 && n[0] >= '0' && n[0] < '0' + evenHistN) pick = n[0] - '0';
+    if (pick < 0 || server.arg("date") != evenHist[pick].date) {
+      sendApiError(409, "the calibration history has changed");
+      return;
+    }
+    if (del && evenLightEnabled && pick == evenUse) {
+      sendApiError(409, "this calibration is in use");
+      return;
+    }
   }
+  if (newMap) evenAdd(m, server.arg("date"), top);
+  else if (del) evenDrop(pick);
+  else if (pick >= 0) { evenUse = pick; evenLightEnabled = true; evenApply(); }
   evenTopDs = top;
-  if (server.hasArg("enabled")) evenLightEnabled = server.arg("enabled") == "1";
+  if (server.hasArg("measure")) evenMeasure = server.arg("measure") == "1";
+  if (server.hasArg("enabled") && evenHistN) evenLightEnabled = server.arg("enabled") == "1";
   saveDeviceConfig();
   tinymakerConnectScheduleBackup();   // the map is part of the settings backup
   sendApiOk(evenLightJson());

@@ -282,9 +282,8 @@ bool evenLightEnabled = false;      // shorter light where the screen is bright 
 // all zeros = not calibrated, and then the switch above cannot be on.
 #define EVEN_PCT_MIN 20
 uint8_t evenPct[4][5] = {};
-bool evenLightCalibrated = false;
-char evenLightDate[11] = "";        // day of the calibration, as the browser gave it
 uint16_t evenTopDs = 100;           // light-zone test: time of the longest square, deciseconds
+bool evenMeasure = false;           // light-zone test measures the bare screen: evening is left out of it
 #define EVEN_TOP_DS_MIN 30
 #define EVEN_TOP_DS_MAX 600
 // Share of that time each of the test's 8 squares gets, in percent (UVLED.ino lights them,
@@ -305,6 +304,48 @@ int evenMinPct() {
   int lo = 100;
   for (int i = 0; i < 20; i++) lo = min(lo, (int)evenPct[i / 5][i % 5]);
   return lo;
+}
+
+// The last calibrations, newest first. evenPct above is a copy of the one in use. Stored in
+// NVS as one block, so the layout is fixed (40 bytes, no padding).
+#define EVEN_HIST 5
+struct EvenCal {
+  uint16_t topDs;                   // time of the longest square it was measured with
+  uint8_t pct[20];
+  char date[18];                    // "YYYY-MM-DD HH:MM" or the day alone, as the browser gave it
+};
+EvenCal evenHist[EVEN_HIST];
+uint8_t evenHistN = 0;              // 0 = not calibrated
+uint8_t evenUse = 0;                // which one is in use
+
+void evenApply() {
+  if (evenUse >= evenHistN) evenUse = 0;
+  if (evenHistN) memcpy(evenPct, evenHist[evenUse].pct, 20);
+  else { memset(evenPct, 0, 20); evenLightEnabled = false; }
+}
+void evenDrop(int i) {
+  for (int k = i; k + 1 < evenHistN; k++) evenHist[k] = evenHist[k + 1];
+  evenHistN--;
+  if (evenUse > i) evenUse--;
+  evenApply();
+}
+// A new calibration goes first and into use. A full list loses its oldest entry, but not
+// the one that was in use until now: that is the one to go back to.
+void evenAdd(const uint8_t *m, const String &date, uint16_t topDs) {
+  if (evenHistN == EVEN_HIST) evenDrop(evenUse == EVEN_HIST - 1 ? EVEN_HIST - 2 : EVEN_HIST - 1);
+  for (int k = evenHistN; k > 0; k--) evenHist[k] = evenHist[k - 1];
+  evenHistN++;
+  memset(&evenHist[0], 0, sizeof(EvenCal));
+  evenHist[0].topDs = topDs;
+  memcpy(evenHist[0].pct, m, 20);
+  if (evenDateValid(date)) strlcpy(evenHist[0].date, date.c_str(), sizeof(evenHist[0].date));
+  evenUse = 0;
+  evenApply();
+}
+String evenPctText(const uint8_t *m) {
+  String out;
+  for (int i = 0; i < 20; i++) { if (i) out += ','; out += String(m[i]); }
+  return out;
 }
 bool previewFlip = false;           // dashboard 3D preview upside down (a viewing
                                     // preference - lives in printer config so it
@@ -687,14 +728,15 @@ void loadDeviceConfig() {
   if (!(lastPrintRawMl > 0)) lastPrintRawMl = -1;   // NaN/garbage -> "no print yet"
   askRefillEnabled = sysPrefs.getBool("askRefill", true);
   evenLightEnabled = sysPrefs.getBool("evenLight", false);
-  {
-    uint8_t m[20] = {};
-    evenLightCalibrated = sysPrefs.getBytes("evenMap", m, 20) == 20 && evenMapValid(m);
-    if (evenLightCalibrated) memcpy(evenPct, m, 20);
-    else { memset(evenPct, 0, 20); evenLightEnabled = false; }
-    sysPrefs.getString("evenDate", evenLightDate, sizeof(evenLightDate));
-    evenTopDs = constrain((int)sysPrefs.getUShort("evenTop", 100), EVEN_TOP_DS_MIN, EVEN_TOP_DS_MAX);
+  evenTopDs = constrain((int)sysPrefs.getUShort("evenTop", 100), EVEN_TOP_DS_MIN, EVEN_TOP_DS_MAX);
+  evenMeasure = sysPrefs.getBool("evenMeas", false);
+  evenHistN = sysPrefs.getBytes("evenHist", evenHist, sizeof(evenHist)) / sizeof(EvenCal);
+  for (int i = 0; i < evenHistN; i++) {
+    evenHist[i].date[sizeof(evenHist[i].date) - 1] = 0;
+    if (!evenMapValid(evenHist[i].pct)) evenHistN = i;   // a damaged block ends here
   }
+  evenUse = sysPrefs.getUChar("evenUse", 0);
+  evenApply();
   previewFlip = sysPrefs.getBool("prevFlip", false);
   sysPrefs.end();
   // K9 one-time switch-on (see the read above): store it together with the marker,
@@ -765,11 +807,12 @@ void saveDeviceConfig() {
   sysPrefs.putFloat("calRawB", calRawB);   sysPrefs.putFloat("calMeasB", calMeasB);
   sysPrefs.putUChar("calUnit", 1);         // calMeas* = grams
   sysPrefs.putBool("askRefill", askRefillEnabled);
-  sysPrefs.putBool("evenLight", evenLightEnabled && evenLightCalibrated);
-  if (evenLightCalibrated) sysPrefs.putBytes("evenMap", evenPct, 20);
-  else sysPrefs.remove("evenMap");
-  sysPrefs.putString("evenDate", evenLightDate);
+  sysPrefs.putBool("evenLight", evenLightEnabled);
+  if (evenHistN) sysPrefs.putBytes("evenHist", evenHist, evenHistN * sizeof(EvenCal));
+  else if (sysPrefs.isKey("evenHist")) sysPrefs.remove("evenHist");
+  sysPrefs.putUChar("evenUse", evenUse);
   sysPrefs.putUShort("evenTop", evenTopDs);
+  sysPrefs.putBool("evenMeas", evenMeasure);
   sysPrefs.putBool("prevFlip", previewFlip);
   sysPrefs.end();
 }
@@ -1430,17 +1473,19 @@ String buildConfigBackupJson(bool includeSecrets = true) {
                             // backup as (mililitrai) atkurtu klaidinga kalibracija
   out += ",\"askRefill\":";
   out += askRefillEnabled ? "true" : "false";
-  // Even light: the map is a measurement of this printer's screen, so it travels with
-  // the backup. As text ("100,70,..."), the backup reader has no arrays.
-  if (evenLightCalibrated) {
+  // Even light: the calibrations are measurements of this printer's screen, so they travel
+  // with the backup. As text ("<map>;<deciseconds>;<date>|..."), the reader has no arrays.
+  if (evenHistN) {
     out += ",\"evenLight\":";
     out += evenLightEnabled ? "true" : "false";
-    out += ",\"evenMap\":\"";
-    for (int i = 0; i < 20; i++) { if (i) out += ','; out += String(evenPct[i / 5][i % 5]); }
-    out += "\",\"evenDate\":\"";
-    out += evenLightDate;
-    out += "\",\"evenTop\":";   // the check print must use the time the map was measured with
-    out += String(evenTopDs);
+    out += ",\"evenUse\":";
+    out += String(evenUse);
+    out += ",\"evenHist\":\"";
+    for (int i = 0; i < evenHistN; i++) {
+      if (i) out += '|';
+      out += evenPctText(evenHist[i].pct) + ";" + String(evenHist[i].topDs) + ";" + evenHist[i].date;
+    }
+    out += "\"";
   }
   out += ",\"slicerOn\":";           /* 0.17 SL-mod: be sito po pilno reflash'o
                                        jungiklis tyliai grizta i OFF, o su juo
@@ -1581,13 +1626,13 @@ bool evenMapParse(const String &csv, uint8_t *m) {
   }
   return at > (int)csv.length() && evenMapValid(m);
 }
-// Keeps a date only in the YYYY-MM-DD shape: the text goes back out into JSON.
-void evenDateSet(const String &d) {
-  bool ok = d.length() == 10;
-  for (int i = 0; ok && i < 10; i++)
-    ok = (i == 4 || i == 7) ? d[i] == '-' : (d[i] >= '0' && d[i] <= '9');
-  if (ok) strlcpy(evenLightDate, d.c_str(), sizeof(evenLightDate));
-  else evenLightDate[0] = 0;
+// Only "YYYY-MM-DD" or "YYYY-MM-DD HH:MM" is kept: the text goes back out into JSON.
+bool evenDateValid(const String &d) {
+  const char *shape = "0000-00-00 00:00";
+  if (d.length() != 10 && d.length() != 16) return false;
+  for (int i = 0; i < (int)d.length(); i++)
+    if (shape[i] == '0' ? (d[i] < '0' || d[i] > '9') : d[i] != shape[i]) return false;
+  return true;
 }
 
 bool backupBool(const String &j, const char *key, bool def) {
@@ -1682,13 +1727,23 @@ void applyConfigBackup(const String &j) {
   }
   askRefillEnabled = backupBool(j, "askRefill", askRefillEnabled);
   {
-    uint8_t m[20];
-    if (evenMapParse(backupStr(j, "evenMap", ""), m)) {
-      memcpy(evenPct, m, 20);
-      evenLightCalibrated = true;
-      evenDateSet(backupStr(j, "evenDate", ""));
+    // Read from the oldest: each one added goes in front of the ones before it.
+    String h = backupStr(j, "evenHist", "");
+    bool first = true;
+    while (h.length()) {
+      const int bar = h.lastIndexOf('|');
+      const String e = h.substring(bar + 1);
+      h = bar < 0 ? String("") : h.substring(0, bar);
+      const int a = e.indexOf(';'), b = e.indexOf(';', a + 1);
+      uint8_t m[20];
+      if (a < 0 || b < 0 || !evenMapParse(e.substring(0, a), m)) continue;
+      if (first) { evenHistN = 0; first = false; }   // a usable backup replaces the list
+      evenAdd(m, e.substring(b + 1), backupClamp(e.substring(a + 1, b).toInt(), EVEN_TOP_DS_MIN, EVEN_TOP_DS_MAX));
+    }
+    if (!first) {
+      evenUse = backupClamp(backupNum(j, "evenUse", 0), 0, EVEN_HIST - 1);
       evenLightEnabled = backupBool(j, "evenLight", false);
-      evenTopDs = backupClamp(backupNum(j, "evenTop", evenTopDs), EVEN_TOP_DS_MIN, EVEN_TOP_DS_MAX);
+      evenApply();
     }
   }
   /* K9: a 0.17 backup nearly always says "slicerOn":false - 0.17's default, stored on
@@ -1998,8 +2053,8 @@ void resetEverythingToFactory() {
      work at all. Without this, "Reset settings?" promised a factory state and handed
      back whatever the person had, which on an upgraded printer is the old level that
      could never fire in time. */
-  // Even light: the switch is a setting and goes off. The map stays - it is a measurement
-  // of the screen, still true for this printer after a reset.
+  // Even light: the switch is a setting and goes off. The calibrations stay - they are
+  // measurements of the screen, still true for this printer after a reset.
   evenLightEnabled = false;
   lowResinPauseEnabled = true;
   lowResinThresholdMl = 4;

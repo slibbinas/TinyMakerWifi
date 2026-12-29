@@ -68,15 +68,15 @@ static void evenBlank(int fromPct, int toPct) {
 }
 
 // Zone test: black out the squares whose time ran out between two moments of the exposure.
-// With even light on, all 8 times of a place are shortened by its percent, so the test shows
-// whether the map works: every place should then keep about the same number of squares.
+// The check print (even light on, not measuring) shortens all 8 times of a place by its percent,
+// so it shows whether the map works: every place should keep about the same number of squares.
 static void zoneBlank(long fromMs, long toMs) {
   for (int r = 0; r < 4; r++)
     for (int c = 0; c < 5; c++)
       for (int k = 0; k < ZONE_STEPS; k++) {
         const int x = zoneX[c] + (k % 4) * ZONE_PITCH;
         const int y = gfx1->height() - ZONE_SQ - zoneY[r] - (k / 4) * ZONE_PITCH;
-        const int pct = evenLightEnabled ? evenPct[r][c] : 100;
+        const int pct = evenLightEnabled && !evenMeasure ? evenPct[r][c] : 100;
         const long ms = zoneStepMs(k) * pct / 100;
         if (ms > fromMs && ms <= toMs) gfx1->fillRect(x, y, ZONE_SQ, ZONE_SQ, BLACK);
       }

@@ -188,7 +188,7 @@ function delStatus(s){
    tmDemo.force fields overwrite the status the demo printer reports; offline makes it stop
    answering; finish() ends the running print as finished. The public demo never touches it. */
 window.tmDemo={force:{},offline:false,finish:function(){if(sim)sim.startMs-=1e9;},
-  even:{calibrated:false,enabled:false,date:'',topDs:100,steps:[100,84,71,60,50,42,36,30],pct:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}};
+  even:{calibrated:false,enabled:false,measure:false,use:0,history:[],date:'',topDs:100,steps:[100,84,71,60,50,42,36,30],pct:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}};
 function forced(s){var f=window.tmDemo.force;for(var k in f)s[k]=f[k];return s;}
 function currentStatus(){
   var s=Object.assign({},STATUS);
@@ -364,17 +364,24 @@ function route(path,opt){
       sim.startMs-=rp.layer*sim.secsPerLayer*1000;   // carries on from the finished layers
     return jresp({ok:true});}
   if(path.indexOf('/api/evenlight')===0){
-    var ev=window.tmDemo.even;
+    var ev=window.tmDemo.even,evh=ev.history,bad=function(c,e){return jresp({ok:false,error:e},c);};
     if((opt.method||'GET')!=='GET'){
-      if(sim)return jresp({ok:false,error:'printer busy'},409);
-      var ep=bodyVal('pct'),et=bodyVal('top_ds'),en2=bodyVal('enabled');
-      if(ep){var em=ep.split(',').map(Number);
-        if(em.length!==20||em.some(function(x){return !(x>=20&&x<=100);})||em.indexOf(100)<0)return jresp({ok:false,error:'pct: 20 numbers of 20..100, the weakest place 100'},400);
-        ev.pct=em;ev.calibrated=true;ev.date=bodyVal('date');}
-      if(en2==='1'&&!ev.calibrated)return jresp({ok:false,error:'not calibrated'},409);
+      if(sim)return bad(409,'printer busy');
+      var ep=bodyVal('pct'),et=bodyVal('top_ds'),en2=bodyVal('enabled'),em2=bodyVal('measure'),ed=bodyVal('delete'),eu=bodyVal('use'),eDate=bodyVal('date')||'';
+      var ei=ed||eu?+(ed||eu):-1,em=ep?ep.split(',').map(Number):null;
+      if(em&&(em.length!==20||em.some(function(x){return !(x>=20&&x<=100);})||em.indexOf(100)<0))return bad(400,'pct: 20 numbers of 20..100, the weakest place 100');
+      if(en2==='1'&&!em&&!evh.length)return bad(409,'not calibrated');
+      if((ed||eu)&&(!evh[ei]||evh[ei].date!==eDate))return bad(409,'the calibration history has changed');
+      if(ed&&ev.enabled&&ei===ev.use)return bad(409,'this calibration is in use');
       if(et)ev.topDs=+et;
+      if(em){if(evh.length===5){var ex=ev.use===4?3:4;evh.splice(ex,1);}evh.unshift({date:eDate,topDs:ev.topDs,pct:em});ev.use=0;}
+      else if(ed){evh.splice(ei,1);if(ev.use>ei)ev.use--;if(ev.use>=evh.length)ev.use=0;}
+      else if(eu){ev.use=ei;ev.enabled=true;}
+      if(em2)ev.measure=em2==='1';
       if(en2)ev.enabled=en2==='1';
-      CONFIG.evenLight=STATUS.evenLight=ev.enabled;}
+      ev.calibrated=evh.length>0;if(!ev.calibrated)ev.enabled=false;
+      ev.date=ev.calibrated?evh[ev.use].date:'';ev.pct=ev.calibrated?evh[ev.use].pct:ev.pct.map(function(){return 0;});
+      CONFIG.evenLight=STATUS.evenLight=ev.enabled;CONFIG.evenLightCalibrated=ev.calibrated;CONFIG.evenLightDate=ev.date;}
     return jresp(Object.assign({ok:true},ev));}
   if(path.indexOf('/api/vat/refilled')===0){STATUS.vatRemainingMl=CONFIG.vatMl;return jresp({ok:true,vatRemainingMl:CONFIG.vatMl});}
   if(path.indexOf('/api/update/install')===0)return jresp({ok:false,error:'Demo mode: the update flow needs a real printer'},400);
