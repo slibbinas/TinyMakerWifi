@@ -375,6 +375,114 @@ def test_puslapiai_nemirga_pazymejus(namai):
     assert kartai <= 12, 'sąrašas persipiešė %s kartų per 3 paspaudimus' % kartai
 
 
+def test_pasirinkus_eiluciu_nemazeja(namai):
+    """Kompiuterio lange pasirinkus modelį puslapyje lieka tiek pat eilučių, ir kitame puslapyje
+    taip pat, o kortelė neišlenda žemiau kairiojo stulpelio (nuo 1.2.4 likdavo 4 vietoj 5)."""
+    p = namai
+    p.page.set_viewport_size({'width': 1650, 'height': 1100})
+    # EXCEPTION: the fake card holds few models, so the list is filled up in the page.
+    p.js("""(()=>{const b=filesItems.filter(x=>x.type==='model');
+      for(let i=0;filesItems.length<48;i++)filesItems.push({...b[i%b.length],name:'Model_'+i});renderFiles();return 0})()""")
+    p.wait(900)
+    eiles = "document.querySelectorAll('#filesList .file').length"
+    pries = p.js(eiles)
+    p.click('#filesList .file:nth-child(3)')
+    p.wait(2500)
+    p.shot('Pasirinktas modelis', ('#sdSection',))
+    assert p.js(eiles) == pries >= 6   # 6 or 7, depending on the machine's fonts
+    # Prev / Next sits at the bottom, right above the usage line, on every page.
+    juosta = """(()=>{const b=e=>e.getBoundingClientRect();
+      return b(document.getElementById('sdUsageBox')).top-b(document.querySelector('#filesList .pager')).bottom})()"""
+    assert 0 <= p.js(juosta) <= 6
+    assert p.js("""(()=>{const b=e=>e.getBoundingClientRect().bottom;
+      const k=[...document.getElementById('homeLeft').children].filter(e=>e.getClientRects().length).pop();
+      return b(document.getElementById('sdSection'))-b(k)})()""") <= 1
+    p.js("filesNav(1)")
+    p.wait(900)
+    p.shot('Kitas puslapis', ('#sdSection',))
+    assert p.js(eiles) == pries
+    assert 0 <= p.js(juosta) <= 6
+    # No selected row here, so no room is kept for its buttons: less than one row stays empty.
+    assert p.js("""(()=>{const l=document.getElementById('filesList'),b=e=>e.getBoundingClientRect(),e=[...l.querySelectorAll('.file')];
+      return b(l.querySelector('.pager')).top-b(e.pop()).bottom<b(e[1]).height})()""")
+
+
+def test_renkantis_kita_modeli_vieni_mygtukai(namai):
+    """Kol pelės mygtukas nuspaustas ant kitos eilutės, „Start“ / „Delete“ matosi tik vienoje
+    eilutėje, o kortelės aukštis nesikeičia (anksčiau akimirką matėsi dviejose)."""
+    p = namai
+    p.page.set_viewport_size({'width': 1650, 'height': 1100})
+    # EXCEPTION: the fake card holds few models, so the list is filled up in the page.
+    p.js("""(()=>{const b=filesItems.filter(x=>x.type==='model');
+      for(let i=0;filesItems.length<48;i++)filesItems.push({...b[i%b.length],name:'Model_'+i});renderFiles();return 0})()""")
+    p.wait(900)
+    p.click('#filesList .file:nth-child(2)')
+    p.wait(1200)
+    busena = """(()=>[[...document.querySelectorAll('#filesList .rowActions')].filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!=='hidden').length,
+      Math.round(document.getElementById('sdSection').getBoundingClientRect().height)])()"""
+    pries = p.js(busena)
+    assert pries[0] == 1
+    d = p.page.locator('#filesList .file').nth(3).locator('.fwrap').bounding_box()
+    p.page.mouse.move(d['x'] + 60, d['y'] + 12)
+    p.page.mouse.down()
+    p.wait(200)
+    laikant = p.js(busena)
+    p.page.mouse.up()
+    p.wait(1200)
+    assert laikant == pries
+    assert p.js(busena) == pries
+
+
+@pytest.mark.parametrize('lieka', [1, 2])
+def test_paskutinis_puslapis_nemirga(namai, lieka):
+    """Paskutiniame puslapyje, kur tik vienas ar du modeliai, pasirinkus modelį sąrašas
+    nepersipiešinėja be pabaigos: eilutės aukštis neimamas iš aukštesnės pasirinktos eilutės."""
+    p = namai
+    p.page.set_viewport_size({'width': 1650, 'height': 1100})
+    # EXCEPTION: the page's own list is resized to leave one or two models on the last page.
+    # Rows per page depend on the machine's fonts, so they are read from the page.
+    sarasas = """(()=>{const b=filesItems.filter(x=>x.type==='model');filesItems.length=0;
+      for(let i=0;i<%d;i++)filesItems.push({...b[i%%b.length],name:'Model_'+(10+i)});filesPage=0;renderFiles();return 0})()"""
+    p.js(sarasas % 48)
+    p.wait(900)
+    p.js(sarasas % (2 * p.js("FILES_PER_PAGE") + lieka))
+    p.wait(900)
+    p.js("filesNav(1)")
+    p.js("filesNav(1)")
+    p.wait(500)
+    assert p.js("document.querySelectorAll('#filesList .file').length") == lieka
+    p.js("""(()=>{window.__pg=0;new MutationObserver(()=>window.__pg++)
+      .observe(document.getElementById('filesList'),{childList:true});return 0})()""")
+    p.click('#filesList .file')
+    p.wait(2500)
+    kartai = p.js("window.__pg")
+    assert kartai <= 12, 'sąrašas persipiešė %s kartų' % kartai
+    assert p.js("document.querySelectorAll('#filesList .file').length") == lieka
+
+
+def test_klaviatura_nemirga(namai):
+    """Klaviatūra atsistojus ant eilutės (jos mygtukai atsiranda ir ji paaukštėja) sąrašas
+    nepersipiešinėja be pabaigos."""
+    p = namai
+    p.page.set_viewport_size({'width': 1650, 'height': 1100})
+    # EXCEPTION: the fake card holds few models, so the page's own list is filled up.
+    p.js("""(()=>{const b=filesItems.filter(x=>x.type==='model');filesItems.length=0;
+      for(let i=0;i<48;i++)filesItems.push({...b[i%b.length],name:'Model_'+(10+i)});filesPage=0;renderFiles();return 0})()""")
+    p.wait(900)
+    p.js("filesNav(1)")
+    p.js("filesNav(1)")
+    p.wait(500)
+    p.js("""(()=>{window.__pg=0;new MutationObserver(()=>window.__pg++)
+      .observe(document.getElementById('filesList'),{childList:true});
+      const e=document.querySelectorAll('#filesList .file')[1];
+      (e.matches('[tabindex]')?e:e.querySelector('[tabindex],button,a')).focus();
+      sdFitRows();return 0})()""")
+    p.wait(2000)
+    assert p.js("!!document.querySelector('#filesList .file:focus-within')")
+    kartai = p.js("window.__pg")
+    assert kartai <= 12, 'sąrašas persipiešė %s kartų' % kartai
+
+
 def test_kortele_pametusi_kontakta(namai):
     """Printeriui pranešus, kad SD kortelė buvo pametusi kontaktą, viršuje lieka perspėjimas, kol
     paspaudžiama „OK“; tas pats dingimas po perkrovimo neberodomas, o naujas - vėl."""
