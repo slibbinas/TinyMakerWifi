@@ -138,9 +138,9 @@ void turn_on_LED(){
     if (zoneLadder && lit) {
       while (zoneNext > 0 && millis() - litAt >= zoneStepMs[zoneNext]) zoneBlankStep(zoneNext--);
     }
-    // A page being sent blocks this loop and would lengthen a square's exposure, so
-    // from 1 s before the first square goes black the zone test serves no HTTP.
-    const bool zoneQuiet = zoneLadder && lit && millis() - litAt >= zoneStepMs[ZONE_STEPS - 1] - 1000UL;
+    // A page being sent blocks this loop, over weak WiFi for seconds, and would
+    // lengthen a square's exposure: the zone test serves no HTTP while it is lit.
+    const bool zoneQuiet = zoneLadder && lit;
 
     // Service HTTP while the LED burns. The exposure counts wall time, so
     // this costs it nothing - but without it the dashboard stalled until the
