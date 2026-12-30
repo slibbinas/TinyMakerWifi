@@ -616,7 +616,8 @@ void capturePreviewCache(size_t slackBytes) {
 // write blocks for as long as the WiFi is slow; here the layer being exposed keeps
 // getting its even light meanwhile. false = the browser is gone or stuck.
 static const size_t NET_PIECE = 2048;   // fits the room select() promises (TCP_SNDLOWAT)
-bool netRoom(WiFiClient &client) {
+bool netRoom() {
+  WiFiClient client = server.client();
   const unsigned long since = millis();
   while (client.connected() && millis() - since < HTTP_MAX_SEND_WAIT) {
     evenLightTick();
@@ -635,7 +636,7 @@ bool netRoom(WiFiClient &client) {
 // and the server closes the connection.
 static void sendPieces(const uint8_t *data, size_t len) {
   WiFiClient client = server.client();
-  while (len > 0 && netRoom(client)) {
+  while (len > 0 && netRoom()) {
     const size_t n = client.write(data, min(len, NET_PIECE));
     if (n == 0) break;
     data += n;
@@ -3096,9 +3097,8 @@ void handleApiLiveSlices() {
   head += "\",\"slices\":[";
   server.sendContent(head);
   char b64[LIVE_SLICE_BYTES * 4 / 3 + 8];   // 600 -> 800 chars + nul
-  WiFiClient client = server.client();
   for (int k = since; k < last; k++) {
-    if (!netRoom(client)) return;   // left unfinished: the browser takes it as failed
+    if (!netRoom()) return;   // left unfinished: the browser takes it as failed
     liveBase64(liveBuf + (size_t)k * LIVE_SLICE_BYTES, LIVE_SLICE_BYTES, b64);
     server.sendContent(k > since ? ",\"" : "\"");
     server.sendContent(b64);
