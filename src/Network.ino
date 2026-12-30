@@ -435,6 +435,7 @@ void finishUpload() {
 
 void handlePreviewUploadData() {
   HTTPUpload &up = server.upload();
+  evenLightTick();
 
   if (up.status == UPLOAD_FILE_START) {
     previewUploadName = server.arg("name");
@@ -630,6 +631,8 @@ bool netRoom(WiFiClient &client) {
   return false;
 }
 
+// Cut short when the browser is gone or stuck: the page it got is then shorter than announced,
+// and the server closes the connection.
 static void sendPieces(const uint8_t *data, size_t len) {
   WiFiClient client = server.client();
   while (len > 0 && netRoom(client)) {
@@ -638,7 +641,6 @@ static void sendPieces(const uint8_t *data, size_t len) {
     data += n;
     len -= n;
   }
-  if (len > 0) client.stop();   // cut short: the browser must not take it for the whole
 }
 
 void handleApiFileModelPreview() {
@@ -839,6 +841,7 @@ static void otaProgressText(size_t done) {
 
 void handleUpdateUpload() {
   HTTPUpload &up = server.upload();
+  evenLightTick();
   if (up.status == UPLOAD_FILE_START) {
     otaWebOk = false;
     otaShownBytes = 0;
@@ -3095,7 +3098,7 @@ void handleApiLiveSlices() {
   char b64[LIVE_SLICE_BYTES * 4 / 3 + 8];   // 600 -> 800 chars + nul
   WiFiClient client = server.client();
   for (int k = since; k < last; k++) {
-    if (!netRoom(client)) { client.stop(); return; }
+    if (!netRoom(client)) return;   // left unfinished: the browser takes it as failed
     liveBase64(liveBuf + (size_t)k * LIVE_SLICE_BYTES, LIVE_SLICE_BYTES, b64);
     server.sendContent(k > since ? ",\"" : "\"");
     server.sendContent(b64);
@@ -4493,6 +4496,7 @@ void handleApiModelSlicesGet() {
 
 void handleApiModelSlicesUploadData() {
   HTTPUpload &up = server.upload();
+  evenLightTick();
   if (up.status == UPLOAD_FILE_START) {
     slicesUpName = safeModelName(server.arg("name"));
     // safeModelName() niekada negrazina tuscio (fallback "Model"), tad tuscio
@@ -4619,6 +4623,7 @@ static mbedtls_sha256_context threeUpSha;
 static bool threeUpShaOn = false;
 void handleLibThreeUploadData() {
   HTTPUpload &up = server.upload();
+  evenLightTick();
   if (up.status == UPLOAD_FILE_START) {
     // Web control gate kaip visuose rasymo keliuose: be jo bet kuris LAN
     // irenginys irasytu JS moduli, kuri pultas paskui import'ina savo
@@ -5055,6 +5060,7 @@ static mbedtls_sha256_context slicerUpSha;
 static bool     slicerUpShaOn = false;
 void handleApiLibSlicerUploadData() {
   HTTPUpload &up = server.upload();
+  evenLightTick();
   if (up.status == UPLOAD_FILE_START) {
     // Same gate as the three.js path: without it any LAN device could drop a JS
     // module that the dashboard then imports on its own origin (audit 08-12).
@@ -5252,6 +5258,7 @@ static uint32_t labUpLen = 0, labUpMax = 0;
 static String   labUpName;
 void handleApiLabUploadData() {
   HTTPUpload &up = server.upload();
+  evenLightTick();
   if (up.status == UPLOAD_FILE_START) {
     labUpSeen = true;
     labUpLen = 0;

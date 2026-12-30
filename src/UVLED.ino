@@ -290,7 +290,7 @@ void turn_on_LED(){
       startTime2 = millis();
     }   
   }
-  evenLightTick();   // a long answer may have run past the end: count that delay too
+  if (!print_canceled) evenLightTick();   // a long answer may have run past the end: count that delay too
   evenOn = false;
   if (uvOffTimer) esp_timer_stop(uvOffTimer);  // don't let it fire into the next phase
   digitalWrite(LED, LOW);
