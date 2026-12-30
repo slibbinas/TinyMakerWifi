@@ -182,6 +182,32 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
 .rbIcon:hover:not(:disabled){color:var(--text);background:var(--btnsec)}
 .rbIcon:disabled{opacity:.35;background:transparent}
 .rbIcon.rbDel{color:var(--dangertxt)}
+/* Even light: the block in Settings > Printer and the calibration window (parts/evenlight.js). */
+.evenBox{grid-column:1/-1;border-top:1px solid var(--line);padding:14px 0 0;margin:4px 0 12px}.evenBox .check{margin:0 0 4px}.evenBox .hint{margin:0 0 10px}
+/* Wide enough for one row: picture, switch with its text, buttons. Measured on the settings card, not the window - a side menu takes its share. */
+.evenWide{container-type:inline-size;grid-column:1/-1}
+@container(min-width:760px){.evenBox{display:grid;grid-template-columns:auto 1fr auto;align-items:center}.evenBox #evenState{display:contents}.evenBox .evenMini{grid-column:1;grid-row:1/3;margin-right:14px}.evenBox .check{grid-column:2;grid-row:1;align-self:end}.evenBox #evenState>span:last-child{grid-column:2;grid-row:2;align-self:start}.evenBox .evenBtns{grid-column:3;grid-row:1/3;margin:0 0 0 14px}}
+.cfgSplit{grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:8px 16px}.cfgSplit>b{grid-column:1/-1}.cfgSplit .check{margin:0}
+.evenBtns,.evenRow{display:flex;gap:10px;flex-wrap:wrap}.evenRow{margin-top:14px}.evenBtns button,.evenRow button{width:auto;margin:0;padding:10px 16px;min-height:44px;font-size:15px}
+.evenCard{max-width:540px;max-height:calc(100vh - 40px);overflow:auto;color:var(--text);font-size:15px;line-height:1.45}.evenCard h2{margin:0 0 10px}.evenCard p{margin:0 0 12px}.evenCard .hint{margin:0 0 12px}
+.evenOk{color:var(--okcol,#5fd08a)}.evenWarn{color:var(--warncol)}
+.evenSt{display:flex;gap:6px;margin-bottom:14px}.evenSt i{flex:1;font-style:normal;font-size:13px;white-space:nowrap;color:var(--muted);border-top:3px solid var(--line);padding-top:5px}.evenSt i.on{color:var(--text);border-color:var(--accent)}
+.evenPic{background:var(--tile);border-radius:10px;padding:14px;margin-bottom:12px}.evenPlate{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:9% 5%;max-width:300px;aspect-ratio:4/3;margin:0 auto;padding:4%;background:var(--accent);border-radius:4px}
+.evenPlate i{display:grid;grid-template-columns:repeat(4,1fr);gap:8%;align-content:center}.evenPlate b{aspect-ratio:1;background:rgba(0,0,0,.45);border-radius:1px}.evenPlate u{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-decoration:none;font-size:22px;line-height:1;color:rgba(0,0,0,.55)}
+.evenTm{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--tile);border-radius:9px;padding:10px 12px;margin-bottom:12px}.evenTm input{width:78px;min-height:44px;text-align:center;font-weight:600;margin:0}.evenTm .hint{margin:0}
+.evenUp{text-align:center;color:var(--muted);font-size:13px;margin-bottom:6px}.evenMap{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:0 0 12px}
+.evenZ{background:var(--tile);border:2px solid transparent;border-radius:9px;padding:8px 4px;min-height:64px;margin:0;width:auto;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:15px}.evenZ.on{border-color:var(--accent)}
+.evenSq{display:grid;grid-template-columns:repeat(4,9px);gap:3px}.evenSq b{height:9px;border-radius:2px;border:1px solid var(--muted)}.evenSq b.f{background:var(--accent);border-color:var(--accent)}
+.evenPick{display:flex;gap:5px;flex-wrap:wrap}.evenPick button{padding:0;width:44px;min-height:44px;flex:0 0 44px;margin:0;background:transparent;border:1px solid var(--line);color:var(--text)}
+.evenMini{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;width:92px;aspect-ratio:4/3;flex:0 0 92px}.evenMini b{border-radius:2px}#evenState{display:flex;gap:14px;align-items:center}
+.evenCard{position:relative}.evenCard .evenX{position:absolute;right:8px;top:8px;width:44px;min-height:44px;margin:0;padding:0;background:none;color:var(--muted);font-size:22px;font-weight:400}
+.evenBar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:4px 0 14px}.evenBar b{display:block;height:100%;width:34%;background:var(--accent);animation:snackIndet 1.15s ease-in-out infinite}
+.evenZ.none{color:var(--muted);border:2px dashed var(--line)}.evenZ.none.on{border:2px solid var(--accent)}.evenCnt{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.evenCnt button{width:auto;margin:0;padding:6px 12px;font-size:14px}
+.evenLeg{display:flex;align-items:center;gap:8px}.evenLeg i{width:70px;height:10px;border-radius:3px;background:linear-gradient(90deg,rgba(232,114,12,.22),rgba(232,114,12,.95))}
+.evenHr{display:flex;align-items:center;gap:8px;background:var(--tile);border-radius:10px;margin-bottom:8px;padding-right:8px}.evenHr>.secondary{flex:0 0 auto;width:auto;margin:0;padding:8px 12px;font-size:14px}.evenHr:not(:has(>.secondary)){padding-right:0}
+.evenCard .evenHb{flex:1 1 auto;min-width:0;display:flex;gap:14px;align-items:center;width:auto;margin:0;padding:10px;text-align:left;background:none;color:var(--text);border:2px solid transparent;border-radius:10px;font-weight:400;font-size:15px}.evenCard .evenHb.on{border-color:var(--accent)}.evenHb span>*{display:block;margin:0!important}
+.evenAsk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--tile);border:2px solid var(--warncol);border-radius:10px;padding:10px 12px;margin-bottom:8px}.evenAsk b{flex:1 1 100%}.evenAsk button{width:auto;margin:0;padding:8px 16px;min-height:44px}
+@media(max-width:480px){.evenPick{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}.evenPick button{width:auto}.evenSq{grid-template-columns:repeat(4,7px);gap:2px}.evenSq b{height:7px}}
 /*#include parts/resins.css*/
 /* Perziuros pavadinimas, kai jis yra MODELIO vardas, veda i ta modeli SD sarase.
    Zymeklis ir oranzine po pele - tokie patys, kaip visur kitur pulte, kur galima
@@ -237,6 +263,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
   <div class='rzA'><button id='sdBannerOk' type='button' class='button narrow'>OK</button></div>
 </section>
 <section id='testBanner' class='card banner rz hidden'></section>
+<section id='evenBanner' class='card banner rz hidden'></section>
 <section id='shareBanner' class='card banner rz hidden'></section>
 
 <section id='webControlBanner' class='card banner hidden'>
@@ -246,6 +273,7 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
 
 <div id='updOverlay' class='updOverlay'><div class='updSpin'></div><h2>Updating firmware</h2><div class='hint'>Do not power off the printer.<br>This page reloads automatically when it is back.</div></div>
 
+<div id='evenModal' class='modal hidden'><div class='modalCard evenCard'><div id='evenBody'></div></div></div>
 <div id='confirmModal' class='modal hidden'><div class='modalCard'><div id='confirmText' class='modalText'></div><div id='confirmButtons' class='modalBtns'></div></div></div>
 
 <div id='helpModal' class='modal hidden'><div class='modalCard'><div id='helpBody' style='color:var(--text);font-size:15px;line-height:1.5;margin-bottom:18px'></div><div class='modalBtns'><button id='helpClose' type='button'>Close</button></div></div></div>
@@ -766,8 +794,11 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     <label><span>Idle screen timeout (s, 0=off)</span><input name='ui_timeout' id='cfgUiTimeout' type='number' min='0' max='3600' step='5'></label>
     <label class='check'><input name='low_resin_pause' id='cfgLowResinPause' type='checkbox' value='1'><span>Low resin stop (mid-print)</span></label>
     <label class='check'><input name='ask_refill' id='cfgAskRefill' type='checkbox' value='1'><span>Ask refill before print</span></label>
+    <div class='evenWide'><div class='evenBox'><label class='check'><input id='cfgEvenLight' type='checkbox' disabled><span>Even light</span></label><div id='evenState' class='hint'></div><div id='evenBtns' class='evenBtns'></div></div></div>
+    <div class='cfgSplit'><b>Power loss</b>
     <label class='check'><input name='resume_enabled' id='cfgResumeEnabled' type='checkbox' value='1'><span>Resume after power loss</span></label>
     <label class='check'><input name='resume_precise' id='cfgResumePrecise' type='checkbox' value='1'><span>Precise resume checkpoints (finer recovery, more SD writes)</span></label>
+    </div>
   </div>
   <button type='submit'>Save printer settings</button>
   </div>
@@ -2841,6 +2872,7 @@ const applyStatus=s=>{
     // dashboard upload is UI-locked only - the slicer endpoint stays open
     syncUploadGate();
     show('dryRunBanner',!!s.dryRun);
+    evenStatus(s);
     show('sdBanner',!!s.sdLostAt&&s.sdText!=='Missing'&&localStorage.getItem('tmSdLostSeen')!==String(s.sdLostAt));
     // 0-33: the boot resume prompt is up on the printer - offer the same three
     // answers here (valid until someone touches the printer's buttons).
@@ -6059,7 +6091,8 @@ const retryPendingPrintCommand=async()=>{
     if(e.message.indexOf('not printing')>=0||e.message.indexOf('not paused')>=0||e.message.indexOf('please refill')>=0){pendingPrintCmd='';printWaitSent='';msg(e.message,true);}
   }finally{pendingPrintInFlight=false;applyPendingPrintUi();renderPrintWait();}
 };
-const startPrint=async(nameEnc,force)=>{const name=decodeURIComponent(nameEnc||enc(selectedModel));if(!name)return;
+/* `asked`: the calling window has already asked whether to start (Even light). */
+const startPrint=async(nameEnc,force,asked)=>{const name=decodeURIComponent(nameEnc||enc(selectedModel));if(!name)return;
   /* Sargas pries pati klausima: mygtukas jau uzrakintas, bet iskvietimas ateina ir is
      kortelės, ir is klaviaturos - o klausti „Start this print?", kai printeris tuo metu
      ispakuoja, yra tiesiog netiesa (V 08-14). */
@@ -6072,7 +6105,7 @@ const startPrint=async(nameEnc,force)=>{const name=decodeURIComponent(nameEnc||e
   /* Testo modelis ar kitas spaudinys testo metu - klausia rzMayStart; 2 = jau sutarta. */
   const may=force?1:await rzMayStart(name);
   if(!may)return;
-  clearNew(name);if(!force&&may!==2&&!await uiConfirm('Start this print?'))return;
+  clearNew(name);if(!force&&!asked&&may!==2&&!await uiConfirm('Start this print?'))return;
   if(!force&&statusData&&statusData.askRefill){
     if(await uiConfirm('VAT filled full?',{cancel:'No',ok:'Yes'})){
       try{await api('/api/vat/refilled',{method:'POST'});}catch(e){}
@@ -6092,7 +6125,7 @@ const startPrint=async(nameEnc,force)=>{const name=decodeURIComponent(nameEnc||e
      try bloke paskelbtas `const` jame nematomas, ir kvietimas nutrauktu visa `finally`
      (kartu ir mygtuku atrakinima). Taip ir buvo: pranesimas kabodavo, o pultas likdavo
      uzrakintas iki puslapio perkrovimo (V 08-18). */
-  let startSnackDone=()=>{};
+  let startSnackDone=()=>{},anyway=false;
   /* Busenos eilute perpiesama CIA PAT: ji atsinaujina tik per apklausa, o ta
      paruosimo metu daznai nespeja - zmogui atrode, kad uzsirakino mygtukai ir
      daugiau nieko (V 08-18). */
@@ -6154,7 +6187,7 @@ const startPrint=async(nameEnc,force)=>{const name=decodeURIComponent(nameEnc||e
      `startSnackDone` lieka tuscia funkcija - ja kviecia `finally`. */
   try{
   const r=await api('/api/print/start?name='+enc(name)+(force?'&force=1':''),{method:'POST'},8000);
-  if(r&&r.warning==='low_resin'){if(await uiConfirm('Low resin: ~'+r.vatRemainingMl+' ml left in the VAT (estimate).\nStart anyway?'))startPrint(nameEnc,true);return;}
+  if(r&&r.warning==='low_resin'){if(await uiConfirm('Low resin: ~'+r.vatRemainingMl+' ml left in the VAT (estimate).\nStart anyway?'))anyway=true;return;}
   /* Toliau - be snacko: homing'as yra spausdinimo dalis, ir busenos eilute ji
      ivardija („Homing"). Skaiciaus ten nera ir negali buti - kelias iki galinio
      jungiklio nezinomas (V 08-18). */
@@ -6173,7 +6206,9 @@ const startPrint=async(nameEnc,force)=>{const name=decodeURIComponent(nameEnc||e
       msg('Start not confirmed - check the printer.',true);return;
     }
     msg(e.message,true);}
-  }finally{ startSnackDone(); startBusy=false; bgJob=''; syncActionLocks(); }};
+  }finally{ startSnackDone(); startBusy=false; bgJob=''; syncActionLocks();
+    /* Only now: while startBusy was set, the second start was refused as busy. */
+    if(anyway)await startPrint(nameEnc,true); }};
 // This window is moving an item to the trash: rows stay locked until the
 // printer answers (SD-trash made it one rename, so this lasts a moment).
 let deleteBusy=false;
@@ -6539,7 +6574,7 @@ const setCfgPane=p=>{
   if(p==='about')renderAbout();  // fills the version/build cells
 };
 document.querySelectorAll('#cfgNav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();setCfgPane(a.dataset.pane);}));
-const setConfigDisabled=disabled=>{document.querySelectorAll('#configForm input,#configForm button,#calUse1,#calUse2,#vatEmptyEdit,#resinDiscardButton,#resinResetButton,#configDefaultsButton,#configMqttResetButton,#backupDownloadButton,#backupSdButton,#restoreButton,#restoreSdButton,#connectBackupDownloadButton,#connectBackupRestoreButton,#restoreFile').forEach(e=>{if(e.tagName==='A'){e.style.pointerEvents=disabled?'none':'';e.style.opacity=disabled?'.5':'';}else e.disabled=disabled;});$('restoreSdButton').disabled=disabled||!sdBackupPresent;$('bootAnimSaveButton').disabled=disabled||bootAnimPending===null;reassertBusy();};
+const setConfigDisabled=disabled=>{document.querySelectorAll('#configForm input,#configForm button,#calUse1,#calUse2,#vatEmptyEdit,#resinDiscardButton,#resinResetButton,#configDefaultsButton,#configMqttResetButton,#backupDownloadButton,#backupSdButton,#restoreButton,#restoreSdButton,#connectBackupDownloadButton,#connectBackupRestoreButton,#restoreFile').forEach(e=>{if(e.tagName==='A'){e.style.pointerEvents=disabled?'none':'';e.style.opacity=disabled?'.5':'';}else e.disabled=disabled;});$('restoreSdButton').disabled=disabled||!sdBackupPresent;$('bootAnimSaveButton').disabled=disabled||bootAnimPending===null;$('cfgEvenLight').disabled=disabled||evenLocked();reassertBusy();};
 // The auto-backup choice is a regular form checkbox now (Network > Connect);
 // the set-flag tells the firmware the field was intentionally present.
 // GUARD: an unloaded form serializes every checkbox as OFF - posting it once
@@ -6642,7 +6677,7 @@ const loadConfig=async()=>{loadWifiSaved();
      else          {bg=bdg('off','not calibrated');
                       st='estimates are raw geometry';}
      $('calState').innerHTML=st;
-     const slot=$('calBadgeSlot'); if(slot)slot.innerHTML=bg;} $('cfgLowResinPause').checked=!!c.lowResinPause; $('cfgAskRefill').checked=!!c.askRefill;
+     const slot=$('calBadgeSlot'); if(slot)slot.innerHTML=bg;} $('cfgLowResinPause').checked=!!c.lowResinPause; $('cfgAskRefill').checked=!!c.askRefill;evenFromConfig(c);evenLoad();
      /* `previewFlip` nebeskaitom: „as printed" isimtas (V 08-14). Printeryje laukas dar
         yra, bet pultas juo nebesiremia ir formoje jo nebesiuncia. */
      $('cfgResumeEnabled').checked=!!c.resumeEnabled; $('cfgResumePrecise').checked=!!c.resumePrecise; $('cfgUiTimeout').value=c.uiTimeoutSecs; setDryRunButton(!!c.dryRun); $('cfgWifiEnabled').checked=!!c.wifiEnabled; $('cfgWebDashboardEnabled').checked=!!c.webDashboardEnabled; $('cfgBootUpdateCheck').checked=!!c.bootUpdateCheck; $('cfgStatsPing').checked=!!c.statsPing;
@@ -7781,6 +7816,8 @@ refreshSlicerCard();
  }}
 /*#include parts/lab.js*/
 /*#include parts/community.js*/
+/*#include parts/evenlight-model.js*/
+/*#include parts/evenlight.js*/
 /*#include parts/resins.js*/
 try{setLabCard(localStorage.getItem('tmLabVer'));}catch(e){}
 openView({'#settings':'config','#connect':'connect','#lab':'lab','#resins':'resins','#community':'resins'}[location.hash]||'home');refreshStatus().catch(()=>{}).then(restoreDashPreview);loadConfig();loadResinProfiles();checkPublishedVersion();setInterval(tickLocalStatus,1000);setInterval(()=>{refreshStatus();retryPendingPrintCommand();},2000);
