@@ -277,6 +277,7 @@ bool uploadReceiving() {
 
 void handleUploadData() {
   HTTPUpload &up = server.upload();
+  evenLightTick();   // a refused upload still arrives in full, in the middle of a layer
 
   if (up.status == UPLOAD_FILE_START) {
     /* Zymima IS KARTO ir net tada, kai ikelimas bus atmestas: kunas vis tiek
@@ -610,6 +611,36 @@ void capturePreviewCache(size_t slackBytes) {
   previewCacheModel = name;
 }
 
+// Wait until the browser can take the next piece (up to 2 KB) of a long answer. A plain
+// write blocks for as long as the WiFi is slow; here the layer being exposed keeps
+// getting its even light meanwhile. false = the browser is gone or stuck.
+static const size_t NET_PIECE = 2048;   // fits the room select() promises (TCP_SNDLOWAT)
+bool netRoom(WiFiClient &client) {
+  const unsigned long since = millis();
+  while (client.connected() && millis() - since < HTTP_MAX_SEND_WAIT) {
+    evenLightTick();
+    const int fd = client.fd();
+    if (fd < 0) return false;
+    fd_set w;
+    FD_ZERO(&w);
+    FD_SET(fd, &w);
+    struct timeval tv = {0, 10000};
+    if (select(fd + 1, nullptr, &w, nullptr, &tv) > 0) return true;
+  }
+  return false;
+}
+
+static void sendPieces(const uint8_t *data, size_t len) {
+  WiFiClient client = server.client();
+  while (len > 0 && netRoom(client)) {
+    const size_t n = client.write(data, min(len, NET_PIECE));
+    if (n == 0) break;
+    data += n;
+    len -= n;
+  }
+  if (len > 0) client.stop();   // cut short: the browser must not take it for the whole
+}
+
 void handleApiFileModelPreview() {
   // 0-19: while printing, the active model's preview is served from the RAM
   // snapshot - no SD touch, so the no-SD-reads-mid-print rule still holds.
@@ -623,7 +654,7 @@ void handleApiFileModelPreview() {
     server.sendHeader("Cache-Control", "max-age=86400");
     server.setContentLength(previewCacheLen);
     server.send(200, "image/png", "");
-    server.client().write(previewCacheBuf, previewCacheLen);
+    sendPieces(previewCacheBuf, previewCacheLen);
     return;
   }
   // The one SD read that had no busy gate (audit finding). Our own UI never
@@ -2691,6 +2722,8 @@ String evenLightJson() {
   out += evenLightEnabled ? "true" : "false";
   out += ",\"measure\":";
   out += evenMeasure ? "true" : "false";
+  out += ",\"lagMs\":";
+  out += String(evenLagMs);
   out += ",\"date\":\"";
   out += evenHistN ? evenHist[evenUse].date : "";
   out += "\",\"topDs\":";
@@ -3060,7 +3093,9 @@ void handleApiLiveSlices() {
   head += "\",\"slices\":[";
   server.sendContent(head);
   char b64[LIVE_SLICE_BYTES * 4 / 3 + 8];   // 600 -> 800 chars + nul
+  WiFiClient client = server.client();
   for (int k = since; k < last; k++) {
+    if (!netRoom(client)) { client.stop(); return; }
     liveBase64(liveBuf + (size_t)k * LIVE_SLICE_BYTES, LIVE_SLICE_BYTES, b64);
     server.sendContent(k > since ? ",\"" : "\"");
     server.sendContent(b64);
@@ -3485,7 +3520,9 @@ void handleRootPage() {
   server.sendHeader("Cache-Control", "no-cache");
   server.sendHeader("Content-Encoding", "gzip");
   server.sendHeader("Vary", "Accept-Encoding");
-  server.send_P(200, "text/html", (const char *)DASHBOARD_HTML_GZ, DASHBOARD_HTML_GZ_LEN);
+  server.setContentLength(DASHBOARD_HTML_GZ_LEN);
+  server.send(200, "text/html", "");
+  sendPieces((const uint8_t *)DASHBOARD_HTML_GZ, DASHBOARD_HTML_GZ_LEN);
 }
 
 // ===================================================================================

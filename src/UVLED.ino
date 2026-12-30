@@ -67,6 +67,37 @@ static void evenBlank(int fromPct, int toPct) {
     }
 }
 
+// Even light of the layer being exposed. The exposure loop ticks it, and so does everything
+// that sends a long answer to a browser meanwhile (netRoom), so a page on its way does not
+// leave the strong places lit too long.
+static bool evenOn = false;            // a layer is being evened right now
+static unsigned long evenLitAt = 0;    // when its light came on
+static unsigned long evenExpMs = 0;    // its full exposure
+static unsigned long evenTickMs = 0;   // moment of the exposure at the last tick
+static int evenDonePct = 0;            // percent of the exposure already blacked out
+unsigned long evenLagMs = 0;           // latest a place went black in the last print (upper bound)
+
+static void evenLightStart(unsigned long litAt, unsigned long expMs) {
+  const int first = evenMinPct();      // the strongest place goes black at this percent
+  if (current_layer == Base_Layer + Transition_Layer + 1) evenLagMs = 0;
+  evenLitAt = litAt;
+  evenExpMs = expMs;
+  evenDonePct = first - 1;
+  evenTickMs = expMs * first / 100;    // nothing can be late before this
+  evenOn = expMs > 0;
+}
+
+void evenLightTick() {
+  if (!evenOn) return;
+  const unsigned long now = min(millis() - evenLitAt, evenExpMs);
+  if (now > evenTickMs) {
+    evenLagMs = max(evenLagMs, now - evenTickMs);
+    evenTickMs = now;
+  }
+  const int pct = min(99UL, now * 100UL / evenExpMs);
+  if (pct > evenDonePct) { evenBlank(evenDonePct, pct); evenDonePct = pct; }
+}
+
 // Zone test: black out the squares whose time ran out between two moments of the exposure.
 // The check print (even light on, not measuring) shortens all 8 times of a place by its percent,
 // so it shows whether the map works: every place should keep about the same number of squares.
@@ -109,8 +140,6 @@ void turn_on_LED(){
   if (zoneTest) ExposureMillis = zoneLadder ? zoneStepMs(0) : Base_Exposure * 1000L;
   // Even light: regular layers only, the first ones keep their full time for adhesion.
   const bool evenLight = evenLightEnabled && !zoneTest && current_layer > Base_Layer + Transition_Layer;
-  const int evenFirst = evenMinPct(); // the strongest place goes black at this percent
-  int evenDone = evenFirst - 1;       // percent of the exposure already blacked out
   long zoneDone = 0;                  // ms of the exposure already blacked out
 
   // Wait before exposure (resin profile, V 12-08): the plate has settled at the
@@ -161,6 +190,7 @@ void turn_on_LED(){
           esp_timer_start_once(uvOffTimer, (uint64_t)expMs * 1000ULL);
         }
       }
+      if (evenLight) evenLightStart(litAt, expMs);
       if (exposureWaiting) {
         exposureWaiting = false;
         if (current_state == 1) {            // not when a pause/stop already took over
@@ -175,15 +205,9 @@ void turn_on_LED(){
       const long ms = millis() - litAt;
       if (ms > zoneDone) { zoneBlank(zoneDone, ms); zoneDone = ms; }
     }
-    if (evenLight && lit && expMs > 0) {
-      const int pct = min(99UL, (millis() - litAt) * 100UL / expMs);
-      if (pct > evenDone) { evenBlank(evenDone, pct); evenDone = pct; }
-    }
-    // A page being sent blocks this loop, over weak WiFi for seconds, and would
-    // lengthen a square's exposure: the zone test serves no HTTP while it is lit,
-    // even light none from 1 s before the first place goes black.
-    const bool zoneQuiet = lit && (zoneLadder ||
-      (evenLight && millis() - litAt + 1000UL >= expMs * evenFirst / 100));
+    evenLightTick();
+    // The zone test is a measurement: no HTTP at all while its squares are lit.
+    const bool zoneQuiet = lit && zoneLadder;
 
     // Service HTTP while the LED burns. The exposure counts wall time, so
     // this costs it nothing - but without it the dashboard stalled until the
@@ -267,6 +291,8 @@ void turn_on_LED(){
       startTime2 = millis();
     }   
   }
+  evenLightTick();   // a long answer may have run past the end: count that delay too
+  evenOn = false;
   if (uvOffTimer) esp_timer_stop(uvOffTimer);  // don't let it fire into the next phase
   digitalWrite(LED, LOW);
   // A canceled exposure leaves its countdown mid-flight. Zeroing it stopped the
