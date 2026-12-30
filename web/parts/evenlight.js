@@ -169,7 +169,7 @@ const evenSettings=()=>{const i=evenInfo,box=$('evenState');if(!box||!i)return;
   if(j){t=(j.k==='chk'?'Check':'Calibration')+' in progress: '+(j.st==='print'?'the test is printing.':'count the squares on the test.');if(j.st==='count')bt=b('count','Continue')+b('cancel','Cancel '+evenName(j.k),1);}
   else if(!i.calibrated){t='Not calibrated. The screen may be weaker near its edges; one 14 min test print measures it.';bt=b('cal','Calibrate');}
   else if(!h)t='Calibrated'+(i.date?' '+esc(i.date):'')+'.';
-  else if(on){t='<span class="evenOk">Calibrated'+(i.date?' '+esc(i.date):'')+'.</span> Weakest place needs '+evenTimesMore(i.pct)+' more light than the strongest.';bt=b('chk','Check',1)+b('cal','Redo calibration',1)+b('hist','History',1);}
+  else if(on){t='<span class="evenOk">Calibrated'+(i.date?' '+esc(i.date):'')+'.</span> Weakest place needs '+evenTimesMore(i.pct)+' more light than the strongest.';bt=b('chk','Check calibration',1)+b('cal','Redo calibration',1)+b('hist','History',1);}
   else{t='<b>Default: the same light everywhere.</b><br>Your calibrations are kept in History.';bt=b('last','Restore last calibration'+(h[0].date?' ('+esc(h[0].date)+')':''))+b('hist','History',1);}
   box.innerHTML=pic+'<span>'+t+'</span>';$('evenBtns').innerHTML=bt;};
 const evenLoad=async()=>{try{evenInfo=await api('/api/evenlight',null,8000);evenSettings();return true;}catch(e){return false;}};
