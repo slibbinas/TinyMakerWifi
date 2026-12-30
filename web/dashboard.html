@@ -184,6 +184,10 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
 .rbIcon.rbDel{color:var(--dangertxt)}
 /* Even light: the block in Settings > Printer and the calibration window (parts/evenlight.js). */
 .evenBox{grid-column:1/-1;border-top:1px solid var(--line);padding:14px 0 0;margin:4px 0 12px}.evenBox .check{margin:0 0 4px}.evenBox .hint{margin:0 0 10px}
+/* Wide enough for one row: picture, switch with its text, buttons. Measured on the settings card, not the window - a side menu takes its share. */
+.evenWide{container-type:inline-size;grid-column:1/-1}
+@container(min-width:760px){.evenBox{display:grid;grid-template-columns:auto 1fr auto;align-items:center}.evenBox #evenState{display:contents}.evenBox .evenMini{grid-column:1;grid-row:1/3;margin-right:14px}.evenBox .check{grid-column:2;grid-row:1;align-self:end}.evenBox #evenState>span:last-child{grid-column:2;grid-row:2;align-self:start}.evenBox .evenBtns{grid-column:3;grid-row:1/3;margin:0 0 0 14px}}
+.cfgSplit{grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:8px 16px}.cfgSplit>b{grid-column:1/-1}.cfgSplit .check{margin:0}
 .evenBtns,.evenRow{display:flex;gap:10px;flex-wrap:wrap}.evenRow{margin-top:14px}.evenBtns button,.evenRow button{width:auto;margin:0;padding:10px 16px;min-height:44px;font-size:15px}
 .evenCard{max-width:540px;max-height:calc(100vh - 40px);overflow:auto;color:var(--text);font-size:15px;line-height:1.45}.evenCard h2{margin:0 0 10px}.evenCard p{margin:0 0 12px}.evenCard .hint{margin:0 0 12px}
 .evenOk{color:var(--okcol,#5fd08a)}.evenWarn{color:var(--warncol)}
@@ -790,9 +794,11 @@ button.secondary:disabled,.button.secondary:disabled,button.delete:disabled{
     <label><span>Idle screen timeout (s, 0=off)</span><input name='ui_timeout' id='cfgUiTimeout' type='number' min='0' max='3600' step='5'></label>
     <label class='check'><input name='low_resin_pause' id='cfgLowResinPause' type='checkbox' value='1'><span>Low resin stop (mid-print)</span></label>
     <label class='check'><input name='ask_refill' id='cfgAskRefill' type='checkbox' value='1'><span>Ask refill before print</span></label>
-    <div class='evenBox'><label class='check'><input id='cfgEvenLight' type='checkbox' disabled><span>Even light</span></label><div id='evenState' class='hint'></div><div id='evenBtns' class='evenBtns'></div></div>
+    <div class='evenWide'><div class='evenBox'><label class='check'><input id='cfgEvenLight' type='checkbox' disabled><span>Even light</span></label><div id='evenState' class='hint'></div><div id='evenBtns' class='evenBtns'></div></div></div>
+    <div class='cfgSplit'><b>Power loss</b>
     <label class='check'><input name='resume_enabled' id='cfgResumeEnabled' type='checkbox' value='1'><span>Resume after power loss</span></label>
     <label class='check'><input name='resume_precise' id='cfgResumePrecise' type='checkbox' value='1'><span>Precise resume checkpoints (finer recovery, more SD writes)</span></label>
+    </div>
   </div>
   <button type='submit'>Save printer settings</button>
   </div>
