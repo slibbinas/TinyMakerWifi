@@ -1917,7 +1917,13 @@ String configJson() {
   out += "]";
   out += ",\"askRefill\":";
   out += askRefillEnabled ? "true" : "false";
-  out += ",\"previewFlip\":";
+  out += ",\"evenLight\":";
+  out += evenLightEnabled ? "true" : "false";
+  out += ",\"evenLightCalibrated\":";
+  out += evenHistN ? "true" : "false";
+  out += ",\"evenLightDate\":\"";
+  out += evenHistN ? evenHist[evenUse].date : "";
+  out += "\",\"previewFlip\":";
   out += previewFlip ? "true" : "false";
   out += ",\"uiTimeoutSecs\":";
   out += String(uiTimeoutSecs);
@@ -2670,6 +2676,96 @@ void handleApiVatRefilled() {
   sendApiOk(out);
 }
 
+// Even light calibration (Settings > Printer > Even light).
+//   GET  /api/evenlight   state, the test's times and the calibration history (docs/api.md)
+//   POST /api/evenlight   pct=<20 numbers> date= top_ds=   a new calibration, goes into use
+//                         use=<i> date=                    take one from the history
+//                         delete=<i> date=                 remove one that is not in use
+//                         enabled=0|1  measure=0|1  top_ds=<30..600>
+// Its own route, not /api/config fields: every change here is one step of its own, and a
+// config Save must never carry a stale copy of it.
+String evenLightJson() {
+  String out = "\"calibrated\":";
+  out += evenHistN ? "true" : "false";
+  out += ",\"enabled\":";
+  out += evenLightEnabled ? "true" : "false";
+  out += ",\"measure\":";
+  out += evenMeasure ? "true" : "false";
+  out += ",\"date\":\"";
+  out += evenHistN ? evenHist[evenUse].date : "";
+  out += "\",\"topDs\":";
+  out += String(evenTopDs);
+  out += ",\"steps\":[";
+  for (int k = 0; k < ZONE_STEPS; k++) { if (k) out += ','; out += String(zoneStepPct[k]); }
+  out += "],\"pct\":[";
+  out += evenPctText(&evenPct[0][0]);
+  out += "],\"use\":";
+  out += String(evenUse);
+  out += ",\"history\":[";
+  for (int i = 0; i < evenHistN; i++) {
+    if (i) out += ',';
+    out += "{\"date\":\"";
+    out += evenHist[i].date;
+    out += "\",\"topDs\":";
+    out += String(evenHist[i].topDs);
+    out += ",\"pct\":[" + evenPctText(evenHist[i].pct) + "]}";
+  }
+  out += "]";
+  return out;
+}
+
+void handleApiEvenLight() {
+  sendApiOk(evenLightJson());
+}
+
+void handleApiEvenLightSet() {
+  if (rejectIfWebControlOff()) return;
+  if (rejectIfBusy()) return;
+  if (rejectIfResumePending()) return;   // the interrupted print goes on with the light it began with
+  uint8_t m[20];
+  const bool newMap = server.hasArg("pct");
+  if (newMap && !evenMapParse(server.arg("pct"), m)) {
+    sendApiError(400, "pct: 20 numbers of 20..100, the weakest place 100");
+    return;
+  }
+  long top = evenTopDs;
+  if (server.hasArg("top_ds")) {
+    top = server.arg("top_ds").toInt();
+    if (top < EVEN_TOP_DS_MIN || top > EVEN_TOP_DS_MAX) {
+      sendApiError(400, "top_ds: 30..600");
+      return;
+    }
+  }
+  if (server.arg("enabled") == "1" && !newMap && !evenHistN) {
+    sendApiError(409, "not calibrated");
+    return;
+  }
+  // The date goes with the number: another browser may have changed the list meanwhile.
+  const bool del = server.hasArg("delete");
+  int pick = -1;
+  if (del || server.hasArg("use")) {
+    const String n = server.arg(del ? "delete" : "use");
+    if (n.length() == 1 && n[0] >= '0' && n[0] < '0' + evenHistN) pick = n[0] - '0';
+    if (pick < 0 || server.arg("date") != evenHist[pick].date) {
+      sendApiError(409, "the calibration history has changed");
+      return;
+    }
+    if (del && evenLightEnabled && pick == evenUse) {
+      sendApiError(409, "this calibration is in use");
+      return;
+    }
+  }
+  if (newMap) evenAdd(m, server.arg("date"), top);
+  else if (del) evenDrop(pick);
+  else if (pick >= 0) { evenUse = pick; evenLightEnabled = true; evenApply(); }
+  evenTopDs = top;
+  if (server.hasArg("measure")) evenMeasure = server.arg("measure") == "1";
+  if (server.hasArg("enabled") && evenHistN) evenLightEnabled = server.arg("enabled") == "1";
+  saveDeviceConfig();
+  tinymakerConnectScheduleBackup();   // the map is part of the settings backup
+  sendApiOk(evenLightJson());
+}
+
 // POST /api/vat/weight  body: grams=<full vat on the scale>
 // 0.17 0-16: the mark answers "full or not", a scale answers "how much". Its own
 // route rather than a /api/config field, because it is a one-shot action - as a
@@ -3312,6 +3408,8 @@ void handleApiStatus() {
   out += webDashboardRuntimeEnabled() ? "true" : "false";
   out += ",\"askRefill\":";
   out += askRefillEnabled ? "true" : "false";
+  out += ",\"evenLight\":";
+  out += evenLightEnabled ? "true" : "false";
   out += ",\"vatRemainingMl\":";
   out += String(vatRemaining(), 1);
   out += ",\"vatText\":\"";
@@ -6121,6 +6219,8 @@ void network_setup() {
   server.on("/api/discord/test", HTTP_POST, handleApiDiscordTest);
   server.on("/api/print/start", HTTP_POST, handleApiPrintStart);
   server.on("/api/vat/refilled", HTTP_POST, handleApiVatRefilled);
+  server.on("/api/evenlight", HTTP_GET, handleApiEvenLight);
+  server.on("/api/evenlight", HTTP_POST, handleApiEvenLightSet);
   server.on("/api/thanks/seen", HTTP_POST, handleApiThanksSeen);   // 1.0.0 K8
   server.on("/api/vat/weight", HTTP_POST, handleApiVatWeight);   // 0.17 0-16
   server.on("/api/resin/calibrate", HTTP_POST, handleApiResinCalibrate);   // R-cal 0.17

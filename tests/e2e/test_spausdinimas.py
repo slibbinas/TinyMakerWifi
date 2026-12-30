@@ -158,3 +158,22 @@ def test_tesimo_juosta_atmeta(namai, btn, q):
     p.until("document.getElementById('resumeBanner').classList.contains('hidden')")
     p.wait(1500)
     assert p.state() == 'Idle'
+
+
+def test_start_anyway_kai_mazai_dervos(namai):
+    """Printeriui įspėjus apie mažą dervos likutį, „OK“ antrame klausime tikrai paleidžia spausdinimą."""
+    p = namai
+    p.js("""(()=>{const f=window.fetch;window.__st=[];window.fetch=(u,o)=>{u=String(u);
+      if(u.includes('/api/print/start')){__st.push(u);
+        if(!u.includes('force'))return Promise.resolve(new Response(JSON.stringify({ok:true,warning:'low_resin',vatRemainingMl:1})));}
+      return f(u,o)};return 1})()""")
+    n = p.js("api('/api/files').then(r=>r.items.find(i=>i.type==='model').name)")
+    p.js("(()=>{startPrint(%r);return 1})()" % n)
+    assert p.question().startswith('Start this print')
+    p.js("(()=>{uiConfirmClose(true);return 1})()")
+    p.until("document.getElementById('confirmText').textContent.startsWith('VAT filled')")
+    p.answer('No')
+    p.until("document.getElementById('confirmText').textContent.startsWith('Low resin')&&!document.getElementById('confirmModal').classList.contains('hidden')", 20000)
+    p.js("(()=>{uiConfirmClose(true);return 1})()")
+    p.until("statusData.busy", 15000)
+    assert p.js("__st.length") == 2 and 'force=1' in p.js("__st[1]")
