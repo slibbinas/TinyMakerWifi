@@ -75,7 +75,6 @@ static unsigned long evenLitAt = 0;    // when its light came on
 static unsigned long evenExpMs = 0;    // its full exposure
 static unsigned long evenTickMs = 0;   // moment of the exposure at the last tick
 static int evenDonePct = 0;            // percent of the exposure already blacked out
-unsigned long evenLagMs = 0;           // latest a place went black in the last print (upper bound)
 
 static void evenLightStart(unsigned long litAt, unsigned long expMs) {
   const int first = evenMinPct();      // the strongest place goes black at this percent

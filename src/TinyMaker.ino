@@ -284,6 +284,7 @@ bool evenLightEnabled = false;      // shorter light where the screen is bright 
 uint8_t evenPct[4][5] = {};
 uint16_t evenTopDs = 100;           // light-zone test: time of the longest square, deciseconds
 bool evenMeasure = false;           // light-zone test measures the bare screen: evening is left out of it
+unsigned long evenLagMs = 0;         // latest a place went black in the last print (upper bound), see evenLightTick()
 #define EVEN_TOP_DS_MIN 30
 #define EVEN_TOP_DS_MAX 600
 // Share of that time each of the test's 8 squares gets, in percent (UVLED.ino lights them,
