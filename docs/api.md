@@ -302,7 +302,7 @@ things known to depend on it, so consumers are recorded here.
 
 ### TinyStatus (Wear OS watch app)
 
-[github.com/slibbinas/TinyStatus](https://github.com/slibbinas/TinyStatus) - read-only,
+[TinyStatus on Google Play](https://play.google.com/store/apps/details?id=lt.vsid.tinystatus) - read-only,
 no writes. Confirmed against firmware 0.16.2 and 0.17.0.
 
 From `/api/status`, 21 fields: `ok`, `busy`, `paused`, `stopping`, `stateCode`, `state`,
