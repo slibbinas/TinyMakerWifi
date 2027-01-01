@@ -45,7 +45,7 @@ Modified and extended firmware for the open-source **TinyMaker** MSLA resin 3D p
 * **Power-loss resume** - a checkpoint on the SD card lets the printer pick a print back up after an outage instead of starting over, or safely lift the plate off a stuck print (up only, never into the vat). Answer the prompt at the printer **or from the dashboard on your phone** - a first for a resin printer in this class *(checkpoint engine contributed by [@Tann2019](https://github.com/Tann2019))*
 * **MQTT / Home Assistant** - optional integration with auto-discovery: print state, layers, resin used, **resin left + low-resin alert**, run/remaining time as HA sensors
 * **Telegram, WhatsApp or Discord notifications** - the printer messages you when a print **finishes** (with time and resin used), **pauses for low resin**, is **canceled**, or when **power comes back** after an outage interrupted a print. Pick one channel: a Telegram bot, WhatsApp through the free CallMeBot gateway, or a Discord channel webhook - each with inline **?** setup help and a *Send test* button. *(Telegram is tested daily; WhatsApp and Discord ship untested - they ride on your own CallMeBot key or channel webhook, so the only test that proves anything is yours. Reports welcome, working or not.)*
-* **TinyStatus watch app** - a separate Wear OS app, [TinyStatus](https://github.com/slibbinas/TinyStatus), puts time left, the layer, resin left and a progress ring on your wrist and watch face, and buzzes when a print ends or the resin runs low. It only reads - see [On your wrist: TinyStatus](#on-your-wrist-tinystatus)
+* **TinyStatus watch app** - a separate Wear OS app, [TinyStatus on Google Play](https://play.google.com/store/apps/details?id=lt.vsid.tinystatus), puts time left, the layer, resin left and a progress ring on your wrist and watch face, and buzzes when a print ends or the resin runs low. It only reads - see [On your wrist: TinyStatus](#on-your-wrist-tinystatus)
 * **Anonymous usage ping and crash reports** (optional) - once per firmware version the printer sends a one-way hash of its MAC address, the firmware version and the lifetime print hours, so we know how many printers are out there. If it restarts unexpectedly or dies in the middle of a print, it also sends a short crash report: the same hash, the firmware version, why it restarted, the layer the print stopped at and roughly when, and - after a crash - the program addresses where it happened plus a fingerprint of the exact firmware build, so the fix can find the line. No models, settings or network details, ever - switch both off under Settings → Network → *Anonymous usage ping*
 * **Firmware updates over WiFi** - self-update from the printer (System → Update) or from the dashboard's **Settings → Update** pane (install latest, pick **any version** from a list, or upload a file). Self-update follows the stable channel; betas are offered only in that version list, so no printer installs one by itself. PlatformIO OTA for developers. Flashing is blocked while printing.
 * Everything is switchable: WiFi and Web control can be turned off right on the printer (System → Advanced), and build switches still let developers compile the original, network-free firmware from the same code base
@@ -351,9 +351,9 @@ been tried yet.
 
 ## On your wrist: TinyStatus
 
-<p align="center"><a href="https://github.com/slibbinas/TinyStatus"><img src="https://raw.githubusercontent.com/slibbinas/TinyStatus/main/docs/img/tinystatus.gif" width="240" alt="TinyStatus on a Wear OS watch showing the printer's status"></a></p>
+<p align="center"><a href="https://play.google.com/store/apps/details?id=lt.vsid.tinystatus"><img src="https://raw.githubusercontent.com/slibbinas/TinyStatus/main/docs/img/tinystatus.gif" width="240" alt="TinyStatus on a Wear OS watch showing the printer's status"></a></p>
 
-**[TinyStatus](https://github.com/slibbinas/TinyStatus)** is a Wear OS app that shows what
+**[TinyStatus](https://play.google.com/store/apps/details?id=lt.vsid.tinystatus)** is a Wear OS app that shows what
 this printer is doing without reaching for a phone: time left, which layer, how much resin
 is still in the VAT, and a progress ring. It can watch a print in the background and buzz
 your wrist when the print ends or the resin runs low, and it can put those numbers on your
@@ -362,9 +362,10 @@ your wrist when the print ends or the resin runs low, and it can put those numbe
 It is **not firmware** - it installs on the watch, not on the printer, and it only reads.
 It sends no commands, so it cannot start, pause or cancel anything.
 
-* **Download:** [latest release](https://github.com/slibbinas/TinyStatus/releases/latest)
-  (`tinystatus-<version>.apk`). Not on Google Play, so it is **sideloaded** - the release
-  notes walk through it from a phone (no computer needed) or over `adb`.
+* **Install:** free on [Google Play](https://play.google.com/store/apps/details?id=lt.vsid.tinystatus).
+* **Had the older version from GitHub?** Uninstall it from the watch first: the Google Play
+  version is signed with a different key and cannot install over it. Settings do not carry
+  over, so add your printer again.
 * **You need:** a Wear OS 4+ watch, the watch and the printer on the same Wi-Fi, and
   firmware **0.16.2 or newer** - that is what it has been tested against. Two fields
   arrive with **0.17.0**, and without them the app gets less precise rather than
