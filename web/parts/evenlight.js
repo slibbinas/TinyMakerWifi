@@ -108,7 +108,7 @@ const evenRow=b=>'<div class="evenRow">'+b+'</div>';
 
 const evenHistory=()=>{const u=evenUi,h=evenInfo.history,cur=evenInfo.enabled?evenInfo.use:-1;
   const row=(i,p,t,m)=>i>=0&&i===u.ask?'<div class="evenAsk"><b>Delete '+t+'?</b>'+evenBtn('del','Delete')+evenBtn('keep','Keep',1)+'</div>':
-    '<div class="evenHr"><button type="button" class="evenHb'+(i===u.sel?' on':'')+'" data-h="'+i+'">'+evenMini(p)+'<span><b>'+t+'</b><span class="hint">'+m+'</span>'+(i===cur?'<span class="evenOk">In use</span>':i===0?'<span class="hint">Last calibration</span>':'')+'</span></button>'+
+    '<div class="evenHr"><button type="button" class="evenHb'+(i===u.sel?' on':'')+'" data-h="'+i+'">'+evenMini(p)+'<span><b>'+t+'</b><span class="hint">'+m+'</span>'+(i===cur?'<span class="evenOk">In use</span>':cur<0&&i===evenInfo.use?'<span class="hint">Last calibration</span>':'')+'</span></button>'+
     (i>=0&&i!==cur?'<button type="button" class="button secondary" data-d="'+i+'">Delete</button>':'')+'</div>';
   return '<h2>Calibration history</h2><p class="hint">Pick one to use it; nothing has to be printed. The last 5 calibrations are kept; the one in use cannot be deleted.</p>'+
     '<div class="evenLeg hint"><span>weak light</span><i></i><span>strong light</span></div>'+
