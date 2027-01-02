@@ -166,7 +166,7 @@ const rzWho=(p,o,date)=>{                // date: the author is said above the l
 const rzTop=(p,o)=>{const v=o&&o.vals||{};return rzEsc(resinSub(p||{layerHeight:o.lh,baseExposure:v.base_exposure,regularExposure:v.regular_exposure}));};
 const rzSub=(p,o,own,date)=>{const t=p&&rzTested(p.name),w=rzWho(p,o,date);
   return [t&&w.startsWith('tested by Resin lab')?'':rzEsc(w),rzEsc(own),p?rzTesting(rzOpenRun(p.name)):'',t?'tested by you, '+t.done+' of '+t.total:p&&rzChanged(p)?'changed by you':'',p?'':rzUps(o)]
-    .filter(Boolean).map(x=>`<span class='rzNb'>${x}</span>`).join(' · ')+(p?rzShared(p.name):'');};
+    .filter(Boolean).map(x=>`<span class='rzNb'>${x.replace(/\d{4}-[\d-]+$/,d=>`<span class='rzD'>${d}</span>`)}</span>`).join(' · ')+(p?rzShared(p.name):'');};
 const rzActs=(p,o)=>p?(o?rzUp(o):'')+rzVatIcon(p.name)+rzMine(p):rzIcon('inst:'+o.id,RZ_DL,'Install','rzDl');
 const rzFound=()=>{const q=rz.q.trim();return rzAll().filter(g=>(!q||rzLike(g.name,q))&&RZ_FILT[rz.f][1](g));};
 // Whether everything the list has now is unfolded: that is what "Expand all" / "Collapse all" turns over.
