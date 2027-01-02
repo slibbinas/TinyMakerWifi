@@ -85,9 +85,10 @@ const evenStart=async()=>{const u=evenUi,last=statusData&&statusData.lastPrint?s
    check the squares were already shortened by the map, so the map is part of the answer. */
 const evenNeed=(counts,withMap)=>{const t=evenInfo.steps;return counts.map((n,i)=>n?t[n-1]*(withMap?evenInfo.pct[i]/100:1):null);};
 const evenMap=need=>{const mx=Math.max(...need);return need.map(x=>Math.max(20,Math.min(100,Math.round(x/mx*100))));};
-const evenSave=async(need,done)=>{const u=evenUi;
+const evenSave=(need,done)=>evenStore({pct:evenMap(need).join(','),date:evenNow(),top_ds:Math.round(evenUi.top*10),enabled:1},done);
+const evenStore=async(p,done)=>{const u=evenUi;
   u.work='Saving...';u.note='';evenDraw();
-  try{evenInfo=await evenPost({pct:evenMap(need).join(','),date:evenNow(),top_ds:Math.round(u.top*10),enabled:1});
+  try{evenInfo=await evenPost(p);
     u.work='';evenEnd();msg(done);}
   catch(e){u.work='';u.note=e.message||'Could not save.';evenDraw();}};
 /* One change of the stored state from the settings block or the history. */
@@ -138,7 +139,7 @@ const evenDraw=()=>{
   if(u.note)h+='<p class="evenWarn" style="margin-top:12px">'+esc(u.note)+'</p>';
   $('evenBody').innerHTML=h;};
 
-const evenCalResult=cancel=>{const u=evenUi,t=evenTimes(),zero=u.a.filter(n=>n===0).length,full=u.a.filter(n=>n===8).length,back=evenBtn('count','Back to counts',1);
+const evenCalResult=cancel=>{const u=evenUi,t=evenTimes(),zero=u.a.filter(n=>n===0).length,full=u.a.filter(n=>n===8).length,back=evenBtn('count','Change counts',1);
   if(zero){const nt=Math.min(60,Math.round(u.top*3)/2);
     return '<p><b class="evenWarn">'+zero+(zero===1?' place has':' places have')+' no squares at all.</b></p><p>'+evenSec(u.top)+' was not enough there, so the weakest light could not be measured. Print the test again with a longer time.</p><p class="hint">If the plate or the film was dirty in those places, clean them first.</p>'+
       evenRow(evenBtn('again:'+nt,'Print again at '+evenSec(nt))+back+cancel);}
@@ -146,10 +147,13 @@ const evenCalResult=cancel=>{const u=evenUi,t=evenTimes(),zero=u.a.filter(n=>n==
     return '<p><b class="evenWarn">In '+full+(full===1?' place':' places')+' all 8 squares grew.</b></p><p>Even '+evenSec(t[7])+' was enough there, so the strongest light could not be measured. Print the test again with a shorter time.</p>'+
       evenRow(evenBtn('again:'+nt,'Print again at '+evenSec(nt))+back+cancel);}
   const need=evenNeed(u.a),mn=Math.min(...need),k=Math.max(...need)/mn;
+  /* An earlier calibration that is still on would keep dimming places that no longer need it. */
+  if(k<1.25&&evenInfo.enabled)return '<p><b class="evenOk">The light is even.</b> No correction is needed.</p><p>Your calibration'+(evenInfo.date?' from '+esc(evenInfo.date):'')+' is still on and would dim places that no longer need it. Turn it off; it stays in History.</p>'+
+    evenRow(evenBtn('off','Turn even light off')+back+cancel);
   if(k<1.25)return '<p><b class="evenOk">The light is even.</b> Nothing to correct.</p>'+evenRow(evenBtn('cancel','Done')+back);
   return '<p><b>The weakest place needs '+k.toFixed(1)+'&times; more light than the strongest.</b></p><div class="evenUp">&#8593; arrow side</div><div class="evenMap">'+need.map(x=>'<div class="evenZ" style="background:rgba(232,114,12,'+(.12+.68*mn/x*(mn/x)).toFixed(2)+')">'+(x/mn).toFixed(1)+'&times;</div>').join('')+'</div>'+
     '<p class="hint">Strong places go dark earlier, weak ones stay lit to the end. Your resin settings stay the same and a print takes as long as before.</p>'+evenRow(evenBtn('on','Turn on')+back+cancel);};
-const evenCheckResult=cancel=>{const a=evenUi.a,d=Math.max(...a)-Math.min(...a),back=evenBtn('count','Back to counts',1);
+const evenCheckResult=cancel=>{const a=evenUi.a,d=Math.max(...a)-Math.min(...a),back=evenBtn('count','Change counts',1);
   if(a.includes(0))return '<p><b class="evenWarn">Some places have no squares.</b></p><p>The calibration cannot be corrected from that. If the plate was clean, redo the calibration with a longer time.</p>'+evenRow(back+cancel);
   if(d<=1)return '<p><b class="evenOk">Even: every place is within one square.</b></p><p>The calibration is right, nothing to change.</p>'+evenRow(evenBtn('cancel','Done')+back);
   return '<p><b class="evenWarn">The places still differ by '+d+' squares.</b></p><p>The calibration can be corrected from these counts. It is worth checking once more afterwards.</p>'+evenRow(evenBtn('fix','Correct it')+evenBtn('cancel','Keep as it is',1)+back);};
@@ -230,6 +234,7 @@ $('evenBody').addEventListener('click',async e=>{
   if(a==='send')return evenSend();
   if(a==='start')return evenStart();
   if(a==='on')return evenSave(evenNeed(u.a),'Even light is on.');
+  if(a==='off')return evenStore({enabled:0},'Even light is off.');
   if(a==='fix')return evenSave(evenNeed(u.a,true),'Calibration corrected. Check it once more.');
   if(a==='use'){evenHide();return evenSet(u.sel<0?{enabled:0}:{use:u.sel,date:evenInfo.history[u.sel].date});}
   if(a==='del'){const i=u.ask;if(i<0)return;u.ask=-1;await evenSet({delete:i,date:evenInfo.history[i].date});

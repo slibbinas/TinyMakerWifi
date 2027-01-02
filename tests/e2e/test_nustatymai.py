@@ -435,6 +435,36 @@ def test_even_light_kalibravimas(namai):
 
 
 @pytest.mark.stendas(WRITES)
+def test_even_light_sviesa_lygi(namai):
+    """Lygi šviesa, kai senas kalibravimas dar įjungtas: „Cancel“ jį palieka, „Turn even light off“
+    išjungia ir palieka istorijoje. Be įjungto kalibravimo langas siūlo tik „Done“."""
+    p = namai
+    even_seed(p, ['2026-12-30 14:20'])
+    p.js("evenLoad()")
+    for act, on in (('cancel', True), ('off', False)):
+        even_open(p)
+        even_do(p, 'have')
+        even_counts(p, [5] * 20)
+        even_do(p, 'result')
+        assert 'from 2026-12-30 14:20 is still on' in p.text('evenBody')
+        p.shot('Even light: šviesa lygi, senas kalibravimas įjungtas', ('.evenCard',))
+        even_do(p, act)
+        p.until("document.getElementById('evenModal').classList.contains('hidden')")
+        e = p.js(EVEN)
+        assert e['enabled'] is on and len(e['history']) == 1 and not p.js("!!evenJob()")
+    assert not p.js("document.getElementById('cfgEvenLight').checked") and 'the same light everywhere' in p.text('evenState')
+    # no "Redo" while even light is off: the window is opened as the settings button would
+    p.js("evenOpen('cal')")
+    p.until("!document.getElementById('evenModal').classList.contains('hidden')")
+    even_do(p, 'have')
+    even_counts(p, [5] * 20)
+    even_do(p, 'result')
+    assert 'Nothing to correct' in p.text('evenBody') and 'still on' not in p.text('evenBody')
+    assert not p.js("!!document.querySelector(\"#evenBody [data-a='off']\")")
+    even_do(p, 'cancel')
+
+
+@pytest.mark.stendas(WRITES)
 def test_even_light_istorija(namai):
     """Istorijoje galima grįžti į senesnį kalibravimą, į numatytąją šviesą ir ištrinti įrašą;
     naudojamo ištrinti negalima, o varnelė veikia iškart."""
