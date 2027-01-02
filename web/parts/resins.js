@@ -9,6 +9,8 @@ const RZ_US='TinyMakerWiFi',rzUs=o=>o.id.startsWith('lib:');   // ours by where 
 const RZ_PAGE=20,RZ_TESTS=5;          // rows on a page; tests going on at once, postponed ones not counted
 const rz={tab:'lib',page:'',op:{},first:'',f:'all',pg:0,q:'',post:false,all:false,ex:{},srt:false,later:'',want:null};
 const rzEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// A piece of the line under a profile, escaped already: it wraps as a whole, the date at its end never splits.
+const rzNb=x=>`<span class='rzNb'>${x.replace(/\d{4}-[\d-]+$/,d=>`<span class='rzD'>${d}</span>`)}</span>`;
 const rzF1=x=>Number(x).toFixed(1),rzMm=h=>Number(h).toFixed(2)+' mm';
 const rzKey=s=>String(s||'').trim().toLowerCase();
 const rzB=(a,t,sec,off)=>`<button type='button' class='b${sec?' s':''}' data-a='${rzEsc(a)}'${off?' disabled':''}>${t}</button>`;
@@ -166,7 +168,7 @@ const rzWho=(p,o,date)=>{                // date: the author is said above the l
 const rzTop=(p,o)=>{const v=o&&o.vals||{};return rzEsc(resinSub(p||{layerHeight:o.lh,baseExposure:v.base_exposure,regularExposure:v.regular_exposure}));};
 const rzSub=(p,o,own,date)=>{const t=p&&rzTested(p.name),w=rzWho(p,o,date);
   return [t&&w.startsWith('tested by Resin lab')?'':rzEsc(w),rzEsc(own),p?rzTesting(rzOpenRun(p.name)):'',t?'tested by you, '+t.done+' of '+t.total:p&&rzChanged(p)?'changed by you':'',p?'':rzUps(o)]
-    .filter(Boolean).map(x=>`<span class='rzNb'>${x}</span>`).join(' · ')+(p?rzShared(p.name):'');};
+    .filter(Boolean).map(rzNb).join(' · ')+(p?rzShared(p.name):'');};
 const rzActs=(p,o)=>p?(o?rzUp(o):'')+rzVatIcon(p.name)+rzMine(p):rzIcon('inst:'+o.id,RZ_DL,'Install','rzDl');
 const rzFound=()=>{const q=rz.q.trim();return rzAll().filter(g=>(!q||rzLike(g.name,q))&&RZ_FILT[rz.f][1](g));};
 // Whether everything the list has now is unfolded: that is what "Expand all" / "Collapse all" turns over.
