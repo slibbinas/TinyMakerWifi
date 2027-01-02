@@ -759,3 +759,25 @@ def test_telefone(namai_tel):
     press(p, 'tab:labs')
     fits(p)
     p.shot('Resin labs telefone', ('#resinsView',))
+
+
+@online
+@pytest.mark.stendas('fixed data')
+def test_eilute_nelenda_po_mygtukais(namai):
+    """Ilgas „tested by ..., data“ nė vienu lango pločiu nepalenda po tos eilutės mygtukais."""
+    p = namai
+    go(p)
+    lab(p)
+    # Five buttons beside the text: liked, the flask, and the numbers as in the library (no "original values" button).
+    p.js("""(n=>{const q=rzP(n);RZ_CMP.forEach(([a,b])=>{rzLib[n][b]=q[a]});commLibUp[n]=5;resinsDraw()})('anycubic-ww-clear')""")
+    over = {}
+    for w in (360, 412, 481, 520, 560, 600, 660, 700, 760, 900, 999, 1000, 1300):
+        p.page.set_viewport_size({'width': w, 'height': 900})
+        p.wait(150)
+        n = p.js("""[...document.querySelectorAll('#rzBody .rzS')].filter(r=>r.querySelector('.rzA')).filter(r=>{
+          const a=r.querySelector('.rzA').getBoundingClientRect();
+          return [...r.querySelectorAll('.rzNb')].some(e=>[...e.getClientRects()].some(b=>b.right>a.left&&b.bottom>a.top+1&&b.top<a.bottom-1))}).length""")
+        if n:
+            over[w] = n
+        assert p.js("[...document.querySelectorAll('#rzBody .rzD')].every(e=>e.getClientRects().length===1)"), w   # the date stays whole
+    assert over == {}

@@ -2252,7 +2252,7 @@ const renderResinModal=()=>{
     const sub=document.createElement('span');
     sub.className='rbSub';
     const src=rzSrc(p),who=[rzWho(p,src),rzTesting(rzOpenRun(p.name))].filter(Boolean);
-    sub.innerHTML=rzEsc(resinSub(p))+who.map(x=>` · <span class='rzNb'>${rzEsc(x)}</span>`).join('');
+    sub.innerHTML=rzEsc(resinSub(p))+who.map(x=>' · '+rzNb(rzEsc(x))).join('');
     main.appendChild(name);main.insertAdjacentHTML('beforeend',buyLink(p.buyUrl));main.appendChild(sub);
     row.appendChild(main);
     row.insertAdjacentHTML('beforeend',(src?rzUp(src):'')+rzVatIcon(p.name)+(p.builtin?'':rzFlask(p.name)+rzShareIcon(p.name)));
