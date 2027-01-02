@@ -12,9 +12,9 @@ the repo never carries a second copy of the feature lists that drifts out of dat
 
 | Version | State |
 |---|---|
-| **1.0.0** | current **stable** - what the automatic self-update installs. The 0.17-0.18 line promoted: the built-in browser slicer, live 3D progress, named resin profiles, power-loss resume, signed self-updates and drag-and-drop upload |
-| **1.0.x** | fixes only - the features are frozen |
-| **1.1** | next - new features; the list is on the [roadmap page](https://tinymakerwifi.com/roadmap/) |
+| **1.2.4** | current **stable** - what the automatic self-update installs. Since 1.0.0: several WiFi networks and the printer's own, a trash for models, the last print marked in the list, an LCD test, more slicer tools, updates that roll back by themselves |
+| **1.3.0** | next - the resin release: even light, a guide for new resins, resin profiles shared by users |
+| **1.4.0, 1.5.0** | planned - everyday comfort, then safety; the list is on the [roadmap page](https://tinymakerwifi.com/roadmap/) |
 
 New builds normally ship first as **betas** (from the [Releases page](https://github.com/slibbinas/TinyMakerWifi/releases)
 and the dashboard's version picker); the automatic self-update stays on the previous
