@@ -223,8 +223,12 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
         No desktop slicer needed, and a phone is enough.</li>
     <li><b>Named resin profiles</b> - the whole recipe for one resin (both exposures, base and
         transition layers, all four lifts, the density and its weighing calibration) under one name,
-        switched in a single press. Four are built into the firmware - two resins at both layer heights; more can be installed from a
-        published library.</li>
+        switched in a single press. Four are built into the firmware - two resins at both layer heights; more can be installed from the
+        <a href="#resins-page">Resins page</a>, where other owners share theirs too.</li>
+    <li><b>Resin lab</b> - a <a href="#resin-lab">wizard</a> that finds the settings of a new resin with small test
+        prints and saves them as a profile.</li>
+    <li><b>Even light</b> - a <a href="#even-light">calibration</a> that gives the whole build plate the same
+        amount of light, so parts near the edges cure like the ones in the middle.</li>
     <li><b>A real 3D preview, and live print progress</b> - the model turns in the browser before you
         start, and while it prints the shape fills in layer by layer, on any device that opens the
         dashboard.</li>
@@ -476,17 +480,88 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
   <p>With no profile selected the row reads <b>&ldquo;Not set - printing is blocked&rdquo;</b> and
   the printer refuses to start. That is deliberate: printing with nobody&rsquo;s recipe used to run
   on whatever numbers happened to be left in memory.</p>
-  <img class="shot" style="max-width:min(100%,309px)" src="images/resin-profiles.png" alt="The resin picker: the built-in profiles, installed ones, a profile marked tested by with a Buy link, the selected resin ticked, and a line offering ready-made profiles to install">
+  <img class="shot" style="max-width:min(100%,400px)" src="images/resin-profiles.png" alt="The resin window: a search field, one installed profile and the four built-in ones, the resin in the vat in orange, and the Resin library button">
 
-  <h3>Installing a profile from the library</h3>
-  <p>The picker also lists profiles you do <i>not</i> have yet, published by this project. Press
-  <b>Install</b> and the profile is written to the card. A <b>&ldquo;&#10003; tested by&rdquo;</b>
-  badge means someone actually printed with that resin on this printer and wrote down what worked -
-  it saves you an exposure test. Some entries carry a <b>Buy</b> link. These are affiliate links: the shop pays this project a
-  small share and the price stays the same for you - the picker says so right under the list.</p>
-  <p>Your browser fetches the profile and posts the values to the printer, so the printer itself
-  never opens an outside address. Profiles you already have are not shown again - a corrected
-  profile is therefore published under a new name, not silently swapped underneath you.</p>
+  <h3 id="resins-page">The Resins page: install a ready profile (1.3.0)</h3>
+  <p>Press <b>Resins</b> at the top of the dashboard. The <b>Resin library</b> tab lists every resin
+  known so far in one place:</p>
+  <ul>
+    <li><b>On the printer</b> - the profiles on your card.</li>
+    <li><b>TinyMakerWiFi</b> - profiles this project tested on this printer, with photos of the prints.</li>
+    <li><b>Other owners</b> - profiles shared by people who own the same printer.</li>
+    <li><b>No profile yet</b> - resins waiting for a test. You can <a href="#resin-lab">test one yourself</a>.</li>
+  </ul>
+  <img class="shot" style="max-width:min(100%,359px)" src="images/resins-library.png" alt="The Resin library tab: search, filters and a list of resins. One resin is unfolded: its 0.05 mm profile is on the printer, the 0.10 mm one has an orange install button">
+  <p>The arrow unfolds a resin; a press on its name opens its page with the photos and every number,
+  both layer heights side by side. A small printer sign in orange means the profile is on your
+  printer, in grey - not yet. Then:</p>
+  <ul>
+    <li><b>The orange arrow</b> installs the profile on the card.</li>
+    <li><b>The drop</b> tells the printer that this resin is in the vat now.</li>
+    <li><b>The pencil</b> opens the numbers in Settings. If you change them, a <b>&#8634;</b> appears
+      that brings the original values back.</li>
+    <li><b>&#128077;</b> says that it printed well for you. It helps the next person choose.</li>
+    <li><b>&#10005;</b> removes the profile from the printer. You can install it again at any time.</li>
+  </ul>
+  <p>The card holds up to 40 profiles. Your browser fetches the list and the photos, so the phone or
+  computer needs the internet, and the printer itself never opens an outside address. Without the
+  internet you still see the resins on the printer. While a print runs you can look around; changes
+  wait until it is done.</p>
+  <p>Some resins carry a <b>Buy</b> link. These are affiliate links: the shop pays this project a
+  small share and the price stays the same for you.</p>
+
+  <h3 id="resin-lab">Resin lab: find the settings of a new resin (1.3.0)</h3>
+  <p>No profile for your bottle? The <b>Resin labs</b> tab opens a wizard that finds the numbers for
+  you. It tells you what to print, you look at the part and answer a question or two, and it works out
+  the next number. At the end you have a profile with your resin&rsquo;s name.</p>
+  <div class="note">🧪 The wizard is an <b>experimental beta</b>. It is a small module on the SD card
+  (about 0.4&nbsp;MB): press <b>Install Resin labs</b> the first time. Nothing reboots.</div>
+  <ol class="steps">
+    <li><b>Press &ldquo;Test a new resin&rdquo;</b>, type its name and choose the type: <b>Standard</b>,
+      <b>Tough</b> or <b>Rubber</b>. Tick <b>Clear</b>, <b>Water-washable</b> or <b>Thick resin</b> if
+      they fit. The type decides which tests are suggested.</li>
+    <li><b>Do the tests from the top.</b> The ones under <b>Needed</b> give you a working profile; the
+      ones under <b>Extra</b> tell more about the resin, and you may untick them.</li>
+    <li><b>Print, look, answer.</b> <b>Start</b> sends the part to the printer. When it is done, wash it,
+      look at it under a lamp and pick the answer that fits. The <b>?</b> explains each test, and
+      <b>Guide</b> explains them all.</li>
+    <li><b>Save the profile.</b> The result appears once the needed tests are done.</li>
+  </ol>
+  <img class="shot" style="max-width:min(100%,359px)" src="images/resin-lab-tests.png" alt="The list of tests for one resin: Strips is done, First layers is next with a Start button, and the extra tests below have Include boxes">
+  <div class="table-scroll">
+  <table>
+    <tr><th>Needed test</th><th>What it finds</th><th>Time</th></tr>
+    <tr><td><b>Strips</b></td><td>A rough exposure time. Cured right on the vat film, without the build plate.</td><td>about 1 min</td></tr>
+    <tr><td><b>First layers</b></td><td>How long the first layers need to hold on to the plate.</td><td>about 1 h each, usually 2-4 prints</td></tr>
+    <tr><td><b>Wait</b> (thick resin only)</td><td>Whether the resin needs time to flow back before the light comes on.</td><td>about 45 min, 1-2 prints</td></tr>
+    <tr><td><b>Time</b></td><td>The exact exposure, with small cubes full of holes.</td><td>2 h each, usually 2-4 cubes</td></tr>
+    <tr><td><b>Screen edges</b></td><td>Whether the same time is enough near the edges of the screen.</td><td>about 15 min</td></tr>
+    <tr><td><b>Fine details</b></td><td>What the resin can show with the time found.</td><td>about 1 h 30 min</td></tr>
+  </table>
+  </div>
+  <img class="shot" style="max-width:min(100%,359px)" src="images/resin-lab-answer.png" alt="The question after the Strips test: which strip is the first one that is whole and clean, with eight numbered answers, a place for photos and a note">
+  <p>All of the needed tests together take about 9 to 11 hours of printing, most of it without you.
+  You do not have to do them in one go: every answer is saved on the card, so you can stop after any
+  print and continue later, from another device too. A block at the top of the dashboard reminds you
+  which test comes next.</p>
+  <p>You can have up to <b>5 resins in testing</b> at once; one is active, and <b>Switch to this</b>
+  changes over when you change the resin in the vat. <b>Postpone</b> puts a test aside with a note why.
+  The tests print with 0.05&nbsp;mm layers; the profile for 0.10&nbsp;mm is calculated from them, and
+  an extra test checks it.</p>
+  <div class="note">💡 Calibrate <a href="#even-light">Even light</a> first, if you plan to. It changes
+  how much light reaches each place, so a time found before it may need another look.</div>
+
+  <h3 id="resins-share">Sharing your result (1.3.0)</h3>
+  <p>A resin you have tested gets a share sign next to its pencil. Press it, add <b>1 to 3 photos</b> of
+  the print and, if you like, a note and your name.</p>
+  <img class="shot" style="max-width:min(100%,331px)" src="images/resins-share.png" alt="The share window: one photo of the print, a note, an optional name, a box to include the test results, and the Share button">
+  <ul>
+    <li><b>It is checked first.</b> Until then you see <b>In review</b> next to the resin; if it cannot be
+      published, the reason is written there.</li>
+    <li><b>Once published, it is public</b> - the numbers, photos, notes and name are free for anyone to
+      use (CC0). Show only the print: no people and no text.</li>
+    <li><b>Not sent:</b> the printer&rsquo;s address, its serial number or anything else about you.</li>
+  </ul>
 
   <h3>Editing and saving</h3>
   <ul>
@@ -624,12 +699,12 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
   <h3>The Settings tab</h3>
   <p>Settings is split into sections, switched by underline tabs - <b>Print / Network / Notifications / Display / Backup / Update / About</b> - shown one at a time, each with its own <b>Save config</b> button (saving from any section preserves the other sections’ values):</p>
   <ul>
-    <li><b>Print</b> - layer height, exposures, lifts, VAT size, resin profiles and the resin-tracking options.</li>
+    <li><b>Print</b> - layer height, exposures, lifts, VAT size, resin profiles, <a href="#even-light">Even light</a> and the resin-tracking options.</li>
     <li><b>Network</b> - the WiFi / Web control / boot-update-check switches, the <b>Slicer</b> switch, <b>Wait while printing</b>, the <a href="#faq-ping">anonymous usage ping</a>, MQTT, and <b>TinyMaker Connect</b> - including the <b>Auto backup settings to Connect</b> checkbox (it asks to confirm when toggled).</li>
     <li><b>Notifications</b> - one choice of Telegram, WhatsApp or Discord (see <a href="#mqtt">notifications</a>).</li>
     <li><b>Display</b> - <a href="#bootanim">Boot animations</a> and the <b>3D previews</b> card with <i>Prepare 3D for all models</i>.</li>
     <li><b>Backup</b> - just the actions: download / backup to SD / restore (see <a href="#update">Backup &amp; restore</a>).</li>
-    <li><b>Update</b> - firmware install latest / version picker / <b>Choose &amp; flash&hellip;</b>, and the <b>Slicer module</b> card (see <a href="#update">Updating the firmware</a>).</li>
+    <li><b>Update</b> - firmware install latest / version picker / <b>Choose &amp; flash&hellip;</b>, and the <b>Slicer module</b> and <b>Resin lab module</b> cards (see <a href="#update">Updating the firmware</a>).</li>
     <li><b>About</b> - versions, credits and links.</li>
   </ul>
   <p>The <b>Connect</b> tab (shown once TinyMaker Connect is registered) is loaded from the Connect server and uses the same underline sub-tabs; its registration status is shown at the bottom.</p>
@@ -691,6 +766,44 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
     <li>If WiFi is off and you open <b>System → Update</b>, the printer offers to enable WiFi temporarily just for the update.</li>
   </ul>
   <p>Both switches default to <b>On</b> and stay On after upgrading from an older version - nothing changes until you change it.</p>
+
+  <h3 id="even-light">Even light: the same light on the whole plate (1.3.0)</h3>
+  <p>The screen is not equally bright everywhere. Usually the middle gets the most light and the corners
+  the least, so the same exposure can fill small holes in the middle and leave a part in the corner too
+  soft. <b>Even light</b> measures your own screen with one small print and then corrects every layer.</p>
+  <p><b>How it corrects.</b> The weakest place keeps the full exposure. The stronger places of the picture
+  go black a little earlier within the same layer. So your resin settings stay the same, and a print takes
+  as long as before. The first layers and the transition layers are not changed: they need all the light to
+  hold on to the plate.</p>
+  <p>You find it in <b>Settings &rarr; Print &rarr; Even light</b>. It takes one print of about
+  <b>14 minutes</b> and about <b>1&nbsp;ml</b> of resin:</p>
+  <ol class="steps">
+    <li><b>Print.</b> Press <b>Calibrate</b>, then <b>Print the test</b>. The part is a thin plate with 20
+      places, 8 small squares in each. Every square gets less light than the one before it, so fewer squares
+      grow where the light is weak. Leave <b>Longest square</b> as it is: it comes from your resin.</li>
+    <li><b>Count.</b> Wash the plate and hold it with the <b>arrow up</b>. Tap how many squares stand in the
+      marked place; the next one is marked by itself. Closing the window keeps the counts.</li>
+    <li><b>Turn on.</b> The dashboard shows how much more light each place needs. Press <b>Turn on</b>.</li>
+  </ol>
+  <div class="warn">⚠️ <b>Strain the resin after the test.</b> Squares that did not grow can leave bits in the vat.</div>
+  <img class="shot" style="max-width:min(100%,373px)" src="images/even-light-count.png" alt="Step 2, Count: a grid of 20 places, nine of them already counted, the next one framed in orange, and buttons from 0 to 8">
+  <img class="shot" style="max-width:min(100%,373px)" src="images/even-light-result.png" alt="Step 3, Turn on: a map of the plate. The middle places need 1.0 times the light, two corners need 2.0 times">
+  <p>The dashboard tells you if the counts cannot be used: no squares at all in a place means a longer test
+  is needed, all 8 in a place - a shorter one. If all places are close to each other, it says
+  <b>The light is even</b>, and there is nothing to correct.</p>
+  <ul>
+    <li><b>Check calibration</b> prints the same plate once more with Even light on. Now every place should
+      have about the same number of squares. If not, <b>Correct it</b> improves the map.</li>
+    <li><b>Redo calibration</b> starts over - for example after you change the screen or the UV LED.</li>
+    <li><b>History</b> keeps the last 5 calibrations, so you can go back to an older one. <b>Default</b> is the
+      screen without any correction.</li>
+    <li><b>The checkbox</b> turns Even light off and on without losing the calibration.</li>
+  </ul>
+  <p>The printer does the work by itself: once calibrated, Even light works with the browser closed, and with
+  prints started at the printer. The calibrations are part of the <a href="#update">settings backup</a>.</p>
+  <div class="note">💡 An exposure time found before the calibration was usually judged on a part in the middle.
+  With Even light on the middle gets less light than before, so if parts there come out soft, raise
+  <i>Regular exposure</i> a little or repeat the resin test.</div>
 
   <h3>Exposure calibration test</h3>
   <p>Exposure time is the single most important resin parameter - and every resin (even every color) cures differently. The test finds <i>your</i> resin’s time in one go: the printer cures an <b>8-bar strip</b> straight from its masking LCD, each bar with a different exposure. No slicer, no SD file.</p>
@@ -819,7 +932,7 @@ addEventListener("scroll",function(){var t=document.getElementById("toc"),b=docu
   <p>Two comforts while updating: the printer also <b>checks by itself</b> - shortly after WiFi connects at boot it looks for a newer version and shows <i>“Update available - Install / Later”</i> on the screen (choosing Later offers to turn the check off; the switch lives in System → Advanced → Network → Boot update and in dashboard Settings). And when you start an install from the browser, the dashboard locks under an <b>“Updating firmware”</b> overlay and <b>reloads itself</b> when the printer is back - no guessing whether it finished.</p>
   <p><b>The printer checks what it installs.</b> Every release carries our own signature. Before an update from the internet is installed, the printer checks that signature against a key built into its firmware and activates the download only if it matches byte for byte. So it no longer matters which certificate GitHub shows in your region or what the printer’s clock says. If the check fails, nothing is installed: the automatic check reports <i>Version check failed</i>, and a version you picked is refused with <i>Update refused - bad signature</i>. <b>Choose &amp; flash&hellip;</b> (a file you pick) and USB flashing still work.</p>
   <div class="note">✅ <b>Don’t worry about a failed update.</b> The printer keeps two firmware copies (dual OTA partition), so a failed flash falls back to the previous one. Just don’t power off mid-update.</div>
-  <p>The same Settings → Update pane also holds the <b>Slicer module</b> card (shown when the <a href="#dashboard">browser slicer</a> is switched on): the version on the printer vs the latest published, an <b>Install latest</b> button and a version picker. It updates independently of the firmware - a slicer update never reflashes the printer.</p>
+  <p>The same Settings → Update pane also holds the <b>Slicer module</b> card (shown when the <a href="#dashboard">browser slicer</a> is switched on): the version on the printer vs the latest published, an <b>Install latest</b> button and a version picker. It updates independently of the firmware - a slicer update never reflashes the printer. The <b>Resin lab module</b> card next to it does the same for the <a href="#resin-lab">resin test wizard</a> (1.3.0).</p>
 
   <p><b>While a print runs the card is locked</b>, and the printer will not read it
   mid-layer - so the module card does not claim anything about what is installed: it says
