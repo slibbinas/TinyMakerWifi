@@ -484,8 +484,10 @@ def test_even_light_istorija(namai):
     p.until("!evenInfo.enabled")
     assert 'Default' in p.text('evenState') and not p.js("document.getElementById('cfgEvenLight').checked")
     p.shot('Even light: numatytoji šviesa', ('.evenBox',))
+    # back to the one that was on, not to the newest
+    assert '2026-12-28' in p.text('evenBtns')
     p.click('#evenBtns [data-ev=last]')
-    p.until("evenInfo.enabled&&evenInfo.use===0")
+    p.until("evenInfo.enabled&&evenInfo.use===1")
     even_open(p, 'hist')
     p.click("#evenBody [data-d='2']")
     even_do(p, 'keep')

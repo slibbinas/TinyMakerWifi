@@ -174,7 +174,8 @@ const evenSettings=()=>{const i=evenInfo,box=$('evenState');if(!box||!i)return;
   else if(!i.calibrated){t='Not calibrated. The screen may be weaker near its edges; one 14 min test print measures it.';bt=b('cal','Calibrate');}
   else if(!h)t='Calibrated'+(i.date?' '+esc(i.date):'')+'.';
   else if(on){t='<span class="evenOk">Calibrated'+(i.date?' '+esc(i.date):'')+'.</span> Weakest place needs '+evenTimesMore(i.pct)+' more light than the strongest.';bt=b('chk','Check calibration',1)+b('cal','Redo calibration',1)+b('hist','History',1);}
-  else{t='<b>Default: the same light everywhere.</b><br>Your calibrations are kept in History.';bt=b('last','Restore last calibration'+(h[0].date?' ('+esc(h[0].date)+')':''))+b('hist','History',1);}
+  /* Last = the one that was on until it was turned off; with others in the history it need not be the newest. */
+  else{t='<b>Default: the same light everywhere.</b><br>Your calibrations are kept in History.';bt=b('last','Restore last calibration'+(i.date?' ('+esc(i.date)+')':''))+b('hist','History',1);}
   box.innerHTML=pic+'<span>'+t+'</span>';$('evenBtns').innerHTML=bt;};
 const evenLoad=async()=>{try{evenInfo=await api('/api/evenlight',null,8000);evenSettings();return true;}catch(e){return false;}};
 
@@ -215,7 +216,7 @@ const evenOpen=async act=>{
 
 const evenAct=e=>{const b=e.target.closest('[data-ev]');if(!b)return;const a=b.dataset.ev;
   if(a==='cancel')evenEnd();
-  else if(a==='last')evenSet({use:0,date:evenInfo.history[0].date});
+  else if(a==='last')evenSet({use:evenInfo.use,date:evenInfo.date});
   else evenOpen(a);};
 $('evenBtns').addEventListener('click',evenAct);
 $('evenBanner').addEventListener('click',evenAct);
