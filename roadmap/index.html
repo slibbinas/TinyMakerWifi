@@ -104,10 +104,10 @@ TinyMaker MSLA resin printer is headed. Updated at each release.</p>
 
 <h2>Where we are</h2>
 <div class="card">
-<p><b>1.0.0 is out</b> (8 October 2026) - the first stable release, and the automatic
-self-update is on it: printers offer to update by themselves. From here 1.0.x carries fixes
-only; new features come in 1.1. Every version is one press away in the dashboard's
-<i>Update &rarr; version picker</i> (see the
+<p><b>1.2.4 is the current stable release</b> (17 December 2026), and the automatic
+self-update is on it: printers offer to update by themselves. <b>1.3.0</b> is being
+finished now. New versions normally come out as a beta first. Every version is one press
+away in the dashboard's <i>Update &rarr; version picker</i> (see the
 <a href="https://github.com/slibbinas/TinyMakerWifi/releases" rel="noopener">releases</a>
 for what each one adds).</p>
 </div>
@@ -217,56 +217,83 @@ instead of picking the file.</li>
 </ul>
 </div>
 
-<h2>Next fixes <span class="tag now">1.0.1</span></h2>
+<h2>Delivered <span class="tag ship">1.0.1 &rarr; 1.2.4</span></h2>
 <div class="card">
-<p>A sturdier update path, found in the review before 1.0.0:</p>
+<p>Much of what was planned for 1.1, and a good deal that users asked for:</p>
 <ul>
-<li><b>A version that fails to start rolls back by itself</b> - the printer keeps the
-previous firmware until the new one has started and connected, so a bad update never needs
-a USB cable.</li>
-<li><b>No false &ldquo;checksum mismatch&rdquo;</b> in the first minutes after a release, when
-the download servers have not caught up yet.</li>
-<li><b>A steadier download</b> - less memory pressure while an update is fetched.</li>
+<li><b>Several WiFi networks, and the printer's own</b> - it remembers three and joins the
+one in range. Without a router the printer can be a WiFi network itself. Asked for by a
+user who takes the printer to shows.</li>
+<li><b>A trash for models</b> - deleting in the dashboard is instant, and the wrong model
+comes back with one press.</li>
+<li><b>The last print is marked in the SD list</b>, with how it ended: finished, stopped,
+power cut, out of resin or homing error.</li>
+<li><b>Hidden card entries explained</b> - see what else is on the card and why it is not
+in the list.</li>
+<li><b>An LCD test</b> - five patterns on the masking screen tell a faulty screen or
+ribbon cable from a faulty file. Asked for through the feedback form.</li>
+<li><b>Two more settings in every resin profile</b> - a grey threshold, so edge pixels too
+dim to cure no longer blur the edge, and a wait before exposure for thick resins.</li>
+<li><b>More control in the browser slicer</b> - Place on face, any angle, a part stood on
+its corner, a real Stop, and a solid face where you cut the preview.</li>
+<li><b>A version that fails to start rolls back by itself</b>, so a bad update does not
+need a USB cable. Slicer updates are signed too.</li>
+<li><b>A USB installer of our own</b> - <a href="https://flash.tinyowllabs.com/tinymakerwifi" rel="noopener">flash.tinyowllabs.com</a>,
+which can also back up the printer first.</li>
+<li><b>A published resin library</b> - <a href="https://tinymakerwifi.com/resin/" rel="noopener">how each resin was tested</a>,
+with photos and the full parameters.</li>
+<li><b>Buttons the printer would refuse are grey</b>, and a failed import says so in the
+dashboard.</li>
 </ul>
 </div>
 
-<h2>On the way</h2>
+<h2>Next <span class="tag now">1.3.0</span></h2>
 <div class="card">
+<p>The resin release. The features below are built and being tested; a beta comes first:</p>
 <ul>
-<li><b>TinyMaker Connect</b> - a community platform for sharing print-ready models
-straight to the printer.</li>
+<li><b>Even light</b> - the light under the screen is not equally strong everywhere. One
+short test print measures it, and the printer then evens it out, so a part near the edge
+cures like one in the middle.</li>
+<li><b>Resin lab</b> - a guide in the dashboard for a resin you have no settings for. It
+prints small tests one after another, asks what you see and works out the exposure
+times.</li>
+<li><b>Resins shared by users</b> - a Resins page in the dashboard where you can install a
+profile someone else has tested, with photos, and share your own. Every shared profile is
+reviewed before it appears.</li>
+<li><b>The SD card comes back by itself</b> when it loses contact, and the dashboard says
+so.</li>
+<li><b>A steadier model list</b>, and a phone message that says why a print was
+canceled.</li>
 </ul>
 </div>
 
-<h2>Next: 1.1</h2>
+<h2>After that <span class="tag dev">planned</span></h2>
 <div class="card">
-<p>With 1.0.0 out, ideas from the people who print with it shape what comes next - share
-them in the
+<p><b>1.4.0 - everyday comfort</b></p>
+<ul>
+<li><b>The slicer remembers your settings</b> together with the resin.</li>
+<li><b>A lighter 3D view</b> - drawn only when something actually changes, so a phone stays
+cooler.</li>
+<li><b>Messages that stay long enough to read</b>, and buttons that stay locked until the
+printer has taken over an upload.</li>
+<li><b>Betas marked in the version picker.</b></li>
+<li><b>A defect report that says when its picture did not go through.</b></li>
+</ul>
+<p><b>1.5.0 - safety</b></p>
+<ul>
+<li><b>An &ldquo;erase everything for a new owner&rdquo; reset</b> - the WiFi password and every
+stored key go too, before you sell or lend the printer.</li>
+<li><b>More security hardening</b> of the dashboard.</li>
+</ul>
+<p><b>Later, in the 3D preview</b></p>
+<ul>
+<li>Supports in a colour of their own, a flat layer view for models on the card, and
+smoother walls.</li>
+</ul>
+<p class="muted">Plans can move between versions. Got an idea? Share it in the
 <a href="https://www.facebook.com/groups/1486879621729571" rel="noopener">Facebook group</a>
 or through the feedback form in the dashboard. Final calls on what actually ships stay with
 the maintainer.</p>
-<p>Already planned for <b>1.1</b>:</p>
-<ul>
-<li><b>Several remembered WiFi networks</b> - take the printer to a show, a workshop or a
-friend's place and back home without setting WiFi up again.</li>
-<li><b>An &ldquo;erase everything for a new owner&rdquo; reset</b> - the WiFi password and every
-stored key go too, before you sell or lend the printer.</li>
-<li><b>A trash bin for models</b> - deleting becomes instant, and the wrong model comes back
-with one press.</li>
-<li><b>The last print, marked in the SD list</b> - which model ran last and how it ended.</li>
-<li><b>Hidden card entries explained</b> - a damaged or oddly named model can still be found
-and removed.</li>
-<li><b>A real Stop while slicing</b> in the browser.</li>
-<li><b>Sharper thin supports</b> - the slicer stops sending grey levels too dim to cure the
-resin, a threshold measured on this printer.</li>
-<li><b>A faster 3D view</b> - drawn only when something actually changes, so turning and
-cutting the model stays quick, and closed cut faces in the slicer view.</li>
-<li><b>Sharing resin profiles through TinyMaker Connect.</b></li>
-<li><b>A web flasher that retries slower</b> when the first attempt times out.</li>
-<li><b>More security hardening</b> of the dashboard.</li>
-</ul>
-<p class="muted">Got an idea? Post it in the Facebook group - the feedback form in the
-dashboard is open any time.</p>
 </div>
 
 <h2>Contributing</h2>
